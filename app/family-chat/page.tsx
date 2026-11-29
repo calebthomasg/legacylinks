@@ -1,4 +1,4 @@
-import { getFamilyCallConfig } from "@/lib/family-calls/config";
+import { getFamilyCallConfig, groupCallsEnabled } from "@/lib/family-calls/config";
 import { redirect } from "next/navigation";
 import { PROFILE_PHOTO_BUCKET, profileThumbnailPath } from "@/utils/images/profileThumbnail.mjs";
 import AppShell from "@/components/layout/AppShell";
@@ -515,6 +515,7 @@ export default async function FamilyChatPage() {
         initialThreads={initialThreads}
         recipients={recipients}
         callsEnabled={Boolean(getFamilyCallConfig())}
+        groupsEnabled={groupCallsEnabled()}
       />
     </AppShell>
   );

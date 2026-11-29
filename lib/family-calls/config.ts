@@ -14,10 +14,14 @@ export function getFamilyCallConfig() {
     const branch = process.env.VERCEL_GIT_COMMIT_REF;
     if (
       environment === "production" && branch === "main" && origin.hostname !== previewSupabaseHost
-      || environment === "preview" && branch === "feature/stream-calling" && origin.hostname === previewSupabaseHost
+      || environment === "preview" && ["feature/stream-calling", "feature/family-group-calling", "feat/family-chat-group-calls"].includes(branch ?? "") && origin.hostname === previewSupabaseHost
     ) return { apiKey, secret };
   } catch {
     return null;
   }
   return null;
+}
+
+export function groupCallsEnabled() {
+  return process.env.STREAM_GROUP_CALLS_ENABLED === "1" && Boolean(getFamilyCallConfig());
 }
