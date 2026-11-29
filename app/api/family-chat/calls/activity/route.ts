@@ -1,9 +1,5 @@
-import { conversationCallActivity, latestCallByConversation, type CallActivity } from "@/lib/family-calls/activity";
+import { conversationCallActivity, groupCallType, isFamilyCall, latestCallByConversation, type CallActivity } from "@/lib/family-calls/activity";
 import { authorizeFamilyCall, callResponse } from "@/lib/family-calls/server";
-
-const callTypes = ["family_audio", "family_video"] as const;
-const isCallType = (type: string): type is (typeof callTypes)[number] =>
-  type === "family_audio" || type === "family_video";
 
 function timestamp(value: string | Date) {
   return value instanceof Date ? value.getTime() : Date.parse(value);
@@ -28,7 +24,7 @@ export async function POST(request: Request) {
         next,
       });
       for (const { call } of page.calls) {
-        if (!isCallType(call.type) || (!call.session && !call.ended_at)) continue;
+        if (!isFamilyCall(call.type) || (!call.session && !call.ended_at)) continue;
         const activity = conversationCallActivity(call, call.ended_at ?? call.session?.started_at ?? call.created_at);
         if (activity) result.latestCalls.push(activity);
         const isCaller = call.created_by.id === auth.userId;
@@ -36,19 +32,22 @@ export async function POST(request: Request) {
         if (!activity || activity.threadId !== threadId || !call.session) continue;
         const endedAt = call.ended_at ?? call.session.ended_at;
         const accepted = Object.keys(call.session.accepted_by ?? {}).some((id) => id !== call.created_by.id);
-        if (accepted && endedAt && Number.isFinite(timestamp(endedAt))) {
+        const group = call.type === groupCallType;
+        const acceptedByViewer = Boolean(call.session.accepted_by?.[auth.userId]);
+        const viewerMissed = group && !isCaller && !acceptedByViewer &&
+          Boolean(call.session.missed_by?.[auth.userId] ?? call.session.rejected_by?.[auth.userId]);
+        if (accepted && !viewerMissed && endedAt && Number.isFinite(timestamp(endedAt))) {
           result.entries.push({
-            kind: "completed", id: call.id, threadId: activity.threadId,
+            kind: "completed", group, id: call.id, threadId: activity.threadId,
             callerId: call.created_by.id, callerName: call.created_by.name || "a family member",
             createdAt: new Date(timestamp(endedAt)).toISOString(),
           });
           continue;
         }
-        if (isCaller || accepted) continue;
+        if (isCaller || (group ? acceptedByViewer : accepted)) continue;
         const missedAt = call.session.missed_by?.[auth.userId]
           ?? call.session.rejected_by?.[auth.userId]
-          ?? call.session.rejected_by?.[call.created_by.id]
-          ?? call.ended_at;
+          ?? (group ? undefined : call.session.rejected_by?.[call.created_by.id] ?? call.ended_at);
         if (!missedAt) continue;
         const createdAt = timestamp(missedAt);
         if (!Number.isFinite(createdAt)) continue;
@@ -89,7 +88,7 @@ function getIncoming(call: {
   };
 }, userId: string, now: number): CallActivity["incoming"] {
   const session = call.session;
-  if (!isCallType(call.type) || call.ended_at || !session || session.ended_at
+  if (!isFamilyCall(call.type) || call.ended_at || !session || session.ended_at
     || session.accepted_by?.[userId] || session.rejected_by?.[userId]
     || session.rejected_by?.[call.created_by.id] || session.missed_by?.[userId]) return null;
   const expiresAt = timestamp(session.started_at ?? call.created_at) + call.settings.ring.incoming_call_timeout_ms;
