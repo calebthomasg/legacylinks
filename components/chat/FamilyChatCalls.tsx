@@ -467,8 +467,8 @@ function CallSession({ client, request, threadId, groupThread, photoUrls, onCall
         const actualMode = mode ?? request.mode;
         if (actualMode === "audio" || request.mode === "audio") await outgoing.camera.disable();
         const { call } = await outgoing.get({ ring: !group || ring === true, video: actualMode === "video" });
-        if (group) {
-          if (!ring && !outgoing.ringing) await outgoing.accept().catch(() => undefined);
+        if (group && !ring) {
+          if (!outgoing.ringing) await outgoing.accept().catch(() => undefined);
           await outgoing.join();
         }
         const activity = conversationCallActivity(call, call.session?.started_at ?? call.created_at);

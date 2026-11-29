@@ -61,7 +61,8 @@ export function prepareGroupCallType(auth: FamilyCallAuth) {
         await auth.stream.video.createCallType({
           name: groupCallType,
           grants: {
-            user: [], "family-chat-user": [], anonymous: [], guest: [],
+            user: [], anonymous: [], guest: [],
+            ...(process.env.VERCEL_ENV === "production" ? { "family-chat-user": [] } : {}),
             call_member: ["join-call", "read-call", "send-audio", "send-video"],
           },
           settings: {

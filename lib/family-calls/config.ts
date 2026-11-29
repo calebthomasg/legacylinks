@@ -14,7 +14,7 @@ export function getFamilyCallConfig() {
     const branch = process.env.VERCEL_GIT_COMMIT_REF;
     if (
       environment === "production" && branch === "main" && origin.hostname !== previewSupabaseHost
-      || environment === "preview" && ["feature/stream-calling", "feature/family-group-calling", "feat/family-chat-group-calls"].includes(branch ?? "") && origin.hostname === previewSupabaseHost
+      || environment === "preview" && ["feature/stream-calling", "feature/family-group-calling"].includes(branch ?? "") && origin.hostname === previewSupabaseHost
     ) return { apiKey, secret };
   } catch {
     return null;
