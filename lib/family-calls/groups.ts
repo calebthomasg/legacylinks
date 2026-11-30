@@ -52,37 +52,45 @@ export async function reserveGroupCall(auth: FamilyCallAuth, threadId: string, m
 let groupTypeReady: Promise<void> | undefined;
 
 export function prepareGroupCallType(auth: FamilyCallAuth) {
-  groupTypeReady ??= (async () => {
-    try {
-      await auth.stream.video.getCallType({ name: groupCallType });
-    } catch (error) {
-      if (streamFailureCode(error) !== 16) throw error;
-      try {
-        await auth.stream.video.createCallType({
-          name: groupCallType,
-          grants: {
-            user: [], anonymous: [], guest: [],
-            ...(process.env.VERCEL_ENV === "production" ? { "family-chat-user": [] } : {}),
-            call_member: ["join-call", "read-call", "send-audio", "send-video"],
-          },
-          settings: {
-            lifecycle: { mode: "single_use" },
-            ring: { auto_cancel_timeout_ms: 30_000, incoming_call_timeout_ms: 30_000, missed_call_timeout_ms: 33_000 },
-            session: { inactivity_timeout_seconds: 5 },
-            recording: { mode: "disabled" },
-            transcription: { mode: "disabled", closed_caption_mode: "disabled" },
-            screensharing: { enabled: false },
-            thumbnails: { enabled: false },
-          },
-        });
-      } catch (creationError) {
-        // Another preview worker may have created it since the first lookup.
-        await auth.stream.video.getCallType({ name: groupCallType }).catch(() => { throw creationError; });
-      }
-    }
-  })().catch((error) => {
+  groupTypeReady ??= ensureGroupCallType(auth).catch((error) => {
     groupTypeReady = undefined;
     throw error;
   });
   return groupTypeReady;
+}
+
+async function ensureGroupCallType(auth: FamilyCallAuth) {
+  const video = auth.stream.video;
+  // Stream can reject a lookup by name before that custom type exists.
+  const { call_types: types } = await video.listCallTypes();
+  if (types[groupCallType]) return;
+
+  try {
+    await video.createCallType({
+      name: groupCallType,
+      grants: {
+        user: [], anonymous: [], guest: [],
+        ...(process.env.VERCEL_ENV === "production" ? { "family-chat-user": [] } : {}),
+        call_member: ["join-call", "read-call", "send-audio", "send-video"],
+      },
+      settings: {
+        lifecycle: { mode: "single_use" },
+        ring: { auto_cancel_timeout_ms: 30_000, incoming_call_timeout_ms: 30_000, missed_call_timeout_ms: 33_000 },
+        session: { inactivity_timeout_seconds: 5 },
+        recording: { mode: "disabled" },
+        transcription: { mode: "disabled", closed_caption_mode: "disabled" },
+        screensharing: { enabled: false },
+        thumbnails: { enabled: false },
+      },
+    });
+  } catch (error) {
+    const latest = await video.listCallTypes().catch(() => null);
+    if (latest?.call_types[groupCallType]) return;
+
+    console.warn("[family-calls] Stream group call type creation failed", {
+      code: streamFailureCode(error),
+      message: error instanceof Error ? error.message.split("\n")[0].slice(0, 300) : undefined,
+    });
+    throw error;
+  }
 }
