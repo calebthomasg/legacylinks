@@ -562,19 +562,32 @@ export default function FamilyChatShell({
   useEffect(() => {
     if (!threadId || showingDetails || compose) return;
     let active = true;
+    let updating = false;
+    let markedRead = false;
     async function updateReceipts() {
-      if (document.hidden || (!openThread && window.matchMedia("(width < 64rem)").matches)) return;
-      if (newestMessageId && pinnedToBottom.current) {
-        await supabase.rpc("mark_chat_read", { thread_uuid: threadId, message_uuid: newestMessageId });
+      if (!active || updating || document.hidden || !navigator.onLine
+        || (!openThread && window.matchMedia("(width < 64rem)").matches)) return;
+
+      updating = true;
+      try {
+        if (!markedRead && newestMessageId && pinnedToBottom.current) {
+          const { error } = await supabase.rpc("mark_chat_read", {
+            thread_uuid: threadId, message_uuid: newestMessageId,
+          });
+          markedRead = !error;
+        }
+        if (!active) return;
+        const { data } = await supabase.rpc("read_chat_receipts", { thread_uuid: threadId });
+        if (active && data) setReadPositions({ threadId, rows: data });
+      } finally {
+        updating = false;
       }
-      const { data } = await supabase.rpc("read_chat_receipts", { thread_uuid: threadId });
-      if (active && data && threadId) setReadPositions({ threadId, rows: data });
     }
     void updateReceipts();
     const timer = window.setInterval(() => void updateReceipts(), 5000);
     document.addEventListener("visibilitychange", updateReceipts);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", updateReceipts); };
-  }, [compose, newestMessageId, openThread, showingDetails, supabase, threadId]);
+  }, [compose, newestMessageId, openThread, privacy.show_read_receipts, showingDetails, supabase, threadId]);
   const catchUp = useEffectEvent(() => {
     if (document.hidden || !navigator.onLine) return;
     router.refresh();
