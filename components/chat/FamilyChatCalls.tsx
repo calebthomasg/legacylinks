@@ -17,11 +17,12 @@ import { conversationCallActivity, groupCallType, isFamilyCall, type CallActivit
 
 export type CallRequest = { threadId: string; mode: "audio" | "video" };
 
-async function post<T>(path: string, body: object = {}): Promise<T> {
+async function post<T>(path: string, body: object = {}, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
@@ -307,10 +308,21 @@ function CallSession({ client, request, threadId, groupThread, photoUrls, onCall
   useEffect(() => {
     if (!groupThread || !threadId) return;
     let alive = true;
-    const capture = () => {
-      if (document.hidden) return;
-      void post<{ mode: "audio" | "video" | null }>("/api/family-chat/calls", { threadId, mode: "status" })
-        .then(({ mode }) => { if (alive) onGroupStatus({ threadId, mode }); }).catch(() => undefined);
+    let checking = false;
+    const capture = async () => {
+      if (!alive || checking || document.hidden || !navigator.onLine) return;
+
+      checking = true;
+      try {
+        const { mode } = await post<{ mode: "audio" | "video" | null }>(
+          "/api/family-chat/calls", { threadId, mode: "status" }, AbortSignal.timeout(15_000),
+        );
+        if (alive) onGroupStatus({ threadId, mode });
+      } catch {
+        // The next poll can recover from a temporary connection failure.
+      } finally {
+        checking = false;
+      }
     };
     capture();
     const timer = window.setInterval(capture, 6000);
