@@ -48,37 +48,41 @@ export async function reserveGroupCall(auth: FamilyCallAuth, threadId: string, m
   return slot;
 }
 
-
 let groupTypeReady: Promise<void> | undefined;
 
 export function prepareGroupCallType(auth: FamilyCallAuth) {
   groupTypeReady ??= (async () => {
+    const { call_types } = await auth.stream.video.listCallTypes();
+    if (Object.hasOwn(call_types, groupCallType)) return;
+
     try {
-      await auth.stream.video.getCallType({ name: groupCallType });
+      await auth.stream.video.createCallType({
+        name: groupCallType,
+        grants: {
+          user: [], anonymous: [], guest: [],
+          ...(process.env.VERCEL_ENV === "production" ? { "family-chat-user": [] } : {}),
+          call_member: ["join-call", "read-call", "send-audio", "send-video"],
+        },
+        settings: {
+          lifecycle: { mode: "single_use" },
+          ring: { auto_cancel_timeout_ms: 30_000, incoming_call_timeout_ms: 30_000, missed_call_timeout_ms: 33_000 },
+          session: { inactivity_timeout_seconds: 5 },
+          recording: { mode: "disabled" },
+          transcription: { mode: "disabled", closed_caption_mode: "disabled" },
+          screensharing: { enabled: false },
+          thumbnails: { enabled: false },
+        },
+      });
     } catch (error) {
-      if (streamFailureCode(error) !== 16) throw error;
-      try {
-        await auth.stream.video.createCallType({
-          name: groupCallType,
-          grants: {
-            user: [], anonymous: [], guest: [],
-            ...(process.env.VERCEL_ENV === "production" ? { "family-chat-user": [] } : {}),
-            call_member: ["join-call", "read-call", "send-audio", "send-video"],
-          },
-          settings: {
-            lifecycle: { mode: "single_use" },
-            ring: { auto_cancel_timeout_ms: 30_000, incoming_call_timeout_ms: 30_000, missed_call_timeout_ms: 33_000 },
-            session: { inactivity_timeout_seconds: 5 },
-            recording: { mode: "disabled" },
-            transcription: { mode: "disabled", closed_caption_mode: "disabled" },
-            screensharing: { enabled: false },
-            thumbnails: { enabled: false },
-          },
-        });
-      } catch (creationError) {
-        // Another preview worker may have created it since the first lookup.
-        await auth.stream.video.getCallType({ name: groupCallType }).catch(() => { throw creationError; });
-      }
+      // Another worker may have created the type since we listed the types.
+      const latest = await auth.stream.video.listCallTypes().catch(() => null);
+      if (latest && Object.hasOwn(latest.call_types, groupCallType)) return;
+      console.warn("[family-calls] Stream group call type creation failed", {
+        code: streamFailureCode(error),
+        message: error instanceof Error && streamFailureCode(error) === 4
+          ? error.message.replace(/https?:\/\/\S+/g, "[URL]").slice(0, 500) : undefined,
+      });
+      throw error;
     }
   })().catch((error) => {
     groupTypeReady = undefined;
