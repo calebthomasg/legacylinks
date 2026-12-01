@@ -20,6 +20,7 @@ import ChatGroupDetails from "./ChatGroupDetails";
 import MessageActions, { MessageActionIcon, MessagePress, MessageQuote } from "./MessageActions";
 import { chatReactions, useMessageInteractions, type ReactionKey } from "./messageInteractions";
 import ChatAvatarPhoto from "./ChatAvatarPhoto";
+import { membershipRosterKey } from "./membershipRosterKey";
 import { bubbleStyle, getChatTheme, isChatMuted, toneUrl, wallpaperStyle } from "./chatAppearance";
 import { ChatFile, chatFileAccept, uploadChatFile, useMessageFiles } from "./chatFiles";
 import { useChatActivity } from "./useChatActivity";
@@ -39,6 +40,7 @@ export type ChatThreadMemberSummary = {
   userId: string;
   displayName: string;
   nickname?: string | null;
+  rosterKey?: string;
   avatar: ChatAvatar;
 };
 
@@ -616,7 +618,14 @@ export default function FamilyChatShell({
     if (row.thread_id === threadId) setInteractionsRevision((revision) => revision + 1);
   });
 
+  const serverRosterKey = useEffectEvent((threadId: string, userId: string) => {
+    const thread = initialThreads.find(thread => thread.id === threadId);
+    return thread?.members.find(member => member.userId === userId)?.rosterKey
+      ?? thread?.pastMembers.find(member => member.userId === userId)?.rosterKey;
+  });
+
   useEffect(() => {
+    const observedMembers = new Map<string, string>();
     const scheduleRosterRefresh = () => {
       if (document.hidden || rosterRefresh.current) return;
       rosterRefresh.current = setTimeout(() => {
@@ -644,15 +653,28 @@ export default function FamilyChatShell({
       .on("postgres_changes", { schema: "public", table: "chat_threads", event: "UPDATE" },
         ({ new: row }) => onThreadUpdate(row, scheduleRosterRefresh))
       .on("postgres_changes", { schema: "public", table: "chat_thread_members", event: "INSERT" },
-        scheduleRosterRefresh)
+        ({ new: row }) => {
+          observedMembers.delete(row.id);
+          scheduleRosterRefresh();
+        })
       .on("postgres_changes", { schema: "public", table: "chat_thread_members", event: "UPDATE" },
         ({ new: row }) => {
+          const next = membershipRosterKey(row);
+          const previous = observedMembers.get(row.id) ?? serverRosterKey(row.thread_id, row.user_id);
+          if (next !== undefined) observedMembers.set(row.id, next);
+          else observedMembers.delete(row.id);
+          if (next !== undefined && previous === next) return;
           if (row.user_id === currentUserId && row.left_at === null) {
             setLeftThreadIds((ids) => ids.filter((id) => id !== row.thread_id));
           }
           scheduleRosterRefresh();
         })
-      .subscribe((status) => { if (status === "SUBSCRIBED") catchUp(); });
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          observedMembers.clear();
+          catchUp();
+        }
+      });
 
     const reconnect = () => catchUp();
     window.addEventListener("online", reconnect);

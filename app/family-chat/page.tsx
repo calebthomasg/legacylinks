@@ -1,3 +1,6 @@
+import { signStoragePaths } from "@/utils/images/signStoragePaths";
+import { isTemporarySessionError, SessionRetry } from "@/components/auth/SessionRetry";
+import { membershipRosterKey } from "@/components/chat/membershipRosterKey";
 import { getFamilyCallConfig, groupCallsEnabled } from "@/lib/family-calls/config";
 import { redirect } from "next/navigation";
 import { PROFILE_PHOTO_BUCKET, profileThumbnailPath } from "@/utils/images/profileThumbnail.mjs";
@@ -125,17 +128,10 @@ async function loadChatPhotoUrls(
   const photos = (data ?? []) as { user_id: string; photo_path: string }[];
   if (!photos.length) return new Map<string, string>();
 
-  const bucket = supabase.storage.from(PROFILE_PHOTO_BUCKET);
-  async function sign(paths: string[]) {
-    if (!paths.length) return new Map<string | null, string>();
-    const { data: signed } = await bucket.createSignedUrls([...new Set(paths)], 60 * 60);
-    return new Map((signed ?? []).flatMap(({ path, signedUrl }) =>
-      signedUrl ? [[path, signedUrl] as const] : []));
-  }
-
-  const thumbnailUrls = await sign(photos.map(({ photo_path }) => profileThumbnailPath(photo_path)));
-  const originalUrls = await sign(photos.flatMap(({ photo_path }) =>
-    thumbnailUrls.has(profileThumbnailPath(photo_path)) ? [] : [photo_path]));
+  const thumbnailUrls = await signStoragePaths(supabase, PROFILE_PHOTO_BUCKET,
+    photos.map(({ photo_path }) => profileThumbnailPath(photo_path)), 3600);
+  const originalUrls = await signStoragePaths(supabase, PROFILE_PHOTO_BUCKET, photos.flatMap(({ photo_path }) =>
+    thumbnailUrls.has(profileThumbnailPath(photo_path)) ? [] : [photo_path]), 3600);
   const urls = new Map<string, string>();
   for (const { user_id, photo_path } of photos) {
     const url = thumbnailUrls.get(profileThumbnailPath(photo_path)) ?? originalUrls.get(photo_path);
@@ -147,17 +143,15 @@ async function loadChatPhotoUrls(
 function buildAvatar({
   userId,
   displayName,
-  photoUrl,
 }: {
   userId: string;
   displayName: string;
-  photoUrl: string | null;
 }) {
   return {
     userId,
     initials: getInitials(displayName),
     color: getAvatarColor(userId),
-    photoUrl,
+    photoUrl: null,
   };
 }
 
@@ -165,12 +159,10 @@ function buildMemberSummary({
   member,
   profile,
   person,
-  photoUrl,
 }: {
   member: ChatMemberRow;
   profile: ProfileRow | undefined;
   person: LinkedPersonRow | undefined;
-  photoUrl: string | null;
 }): ChatThreadMemberSummary {
   const displayName =
     getProfileName(profile) || getPersonName(person) || "Family member";
@@ -181,7 +173,6 @@ function buildMemberSummary({
     avatar: buildAvatar({
       userId: member.user_id,
       displayName,
-      photoUrl,
     }),
   };
 }
@@ -206,7 +197,6 @@ async function loadCurrentUserSummary({
   const typedPerson = person as LinkedPersonRow | null;
   const personName = getPersonName(typedPerson ?? undefined);
   const resolvedDisplayName = personName || displayName || "LegacyLinks";
-  const photoUrls = await loadChatPhotoUrls(supabase, [currentUserId]);
 
   return {
     userId: currentUserId,
@@ -214,7 +204,6 @@ async function loadCurrentUserSummary({
     avatar: buildAvatar({
       userId: currentUserId,
       displayName: resolvedDisplayName,
-      photoUrl: photoUrls.get(currentUserId) ?? null,
     }),
   };
 }
@@ -231,14 +220,13 @@ async function loadMessageableRecipients({
   const userIds = (data ?? []) as string[];
   if (!userIds.length) return [];
 
-  const [{ data: peopleData }, { data: profilesData }, photoUrls] = await Promise.all([
+  const [{ data: peopleData }, { data: profilesData }] = await Promise.all([
     supabase.from("people")
       .select("id, linked_user_id, first_name, last_name, display_name")
       .eq("created_by_user_id", currentUserId)
       .in("linked_user_id", userIds)
       .order("created_at", { ascending: true }),
     supabase.rpc("read_chat_names", { user_ids: userIds }),
-    loadChatPhotoUrls(supabase, userIds),
   ]);
   const people = new Map(((peopleData ?? []) as LinkedPersonRow[])
     .map((person) => [person.linked_user_id, person]));
@@ -255,7 +243,6 @@ async function loadMessageableRecipients({
       avatar: buildAvatar({
         userId,
         displayName,
-        photoUrl: photoUrls.get(userId) ?? null,
       }),
     };
   }).sort((first, second) => first.displayName.localeCompare(second.displayName));
@@ -351,7 +338,7 @@ async function loadInitialThreads({
   const members = (membersResult.data ?? []) as ChatMemberRow[];
   const userIds = Array.from(new Set(members.map((member) => member.user_id)));
 
-  const [{ data: profilesData }, { data: peopleData }, photoUrls] = await Promise.all([
+  const [{ data: profilesData }, { data: peopleData }] = await Promise.all([
     userIds.length > 0
       ? supabase.rpc("read_chat_names", { user_ids: userIds })
       : Promise.resolve({ data: [] }),
@@ -363,7 +350,6 @@ async function loadInitialThreads({
           )
           .in("linked_user_id", userIds)
       : Promise.resolve({ data: [] }),
-    loadChatPhotoUrls(supabase, userIds),
   ]);
 
   const profilesByUserId = new Map(
@@ -385,8 +371,8 @@ async function loadInitialThreads({
         member,
         profile: profilesByUserId.get(member.user_id),
         person,
-        photoUrl: photoUrls.get(member.user_id) ?? null,
       }),
+      rosterKey: membershipRosterKey(member),
       active: !member.left_at,
       nickname: member.nickname,
       mutedAt: member.muted_at,
@@ -466,20 +452,18 @@ export default async function FamilyChatPage() {
   const supabase = await createClient();
 
   const {
-    data: { user },
+    data: { user }, error: authError,
   } = await supabase.auth.getUser();
 
+  if (!user && isTemporarySessionError(authError)) return <SessionRetry href="/family-chat" />;
   if (!user) {
     redirect("/login?next=/family-chat");
   }
 
-  const profileHref = await getProfileNavHref(user.id);
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("first_name, last_name")
-    .eq("id", user.id)
-    .single();
+  const [profileHref, { data: profile }] = await Promise.all([
+    getProfileNavHref(user.id),
+    supabase.from("profiles").select("first_name, last_name").eq("id", user.id).single(),
+  ]);
 
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
@@ -500,6 +484,11 @@ export default async function FamilyChatPage() {
       supabase,
     }),
   ]);
+
+  // Thread avatar lists reference the member avatars assembled above.
+  const members = [currentUser, ...recipients, ...initialThreads.flatMap(thread => [...thread.members, ...thread.pastMembers])];
+  const photos = await loadChatPhotoUrls(supabase, members.map(member => member.userId));
+  for (const member of members) member.avatar.photoUrl = photos.get(member.userId) ?? null;
 
   return (
     <AppShell

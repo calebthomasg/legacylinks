@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { AuthVerification } from "@/components/AuthVerification";
@@ -19,16 +18,17 @@ function readReturnPath() {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
   const supabase = createClient();
   const returnPath = useSyncExternalStore(subscribeToLocation, readReturnPath, () => null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const verification = useVerifiedAuth();
+  const [openingAccount, setOpeningAccount] = useState(false);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (openingAccount) return;
     const result = await verification.submit((captchaToken) => supabase.auth.signInWithPassword({
       email,
       password,
@@ -36,8 +36,14 @@ export default function LoginPage() {
     }));
     if (!result) return;
 
-    router.push(returnPath ?? "/dashboard");
-    router.refresh();
+    setOpeningAccount(true);
+    // Open the destination with the new session cookies in one request.
+    let destination = "/dashboard";
+    try {
+      const url = new URL(returnPath ?? destination, window.location.origin);
+      if (url.origin === window.location.origin) destination = url.href;
+    } catch { /* Use the dashboard for a malformed return path. */ }
+    window.location.replace(destination);
   }
 
   return (
@@ -106,8 +112,8 @@ export default function LoginPage() {
             <p className="rounded-xl bg-coral/10 px-4 py-3 text-sm text-coral" role="alert">{verification.message}</p>
           )}
 
-          <button type="submit" disabled={verification.busy || !verification.ready} className="button-primary w-full">
-            {verification.busy ? "Logging in..." : "Log in"}
+          <button type="submit" disabled={openingAccount || verification.busy || !verification.ready} className="button-primary w-full">
+            {openingAccount ? "Opening your account…" : verification.busy ? "Logging in..." : "Log in"}
           </button>
         </form>
 

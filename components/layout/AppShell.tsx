@@ -108,15 +108,26 @@ function useUnreadChatCount(userEmail?: string | null) {
     if (!userEmail) return;
     const supabase = createClient();
     let active = true;
-    let version = 0;
+    let refreshing = false;
+    let needsAnotherCount = false;
     let timer: number | undefined;
 
     async function refresh() {
-      if (document.hidden) return;
-      const request = ++version;
-      const { data, error } = await supabase.rpc("count_unread_chat_messages");
-      if (active && request === version && !error && typeof data === "number") {
-        setResult({ account: userEmail!, count: data });
+      if (!active || document.hidden || !navigator.onLine) return;
+      if (refreshing) {
+        needsAnotherCount = true;
+        return;
+      }
+      refreshing = true;
+      try {
+        const { data, error } = await supabase.rpc("count_unread_chat_messages");
+        if (active && !error && typeof data === "number") setResult({ account: userEmail!, count: data });
+      } finally {
+        refreshing = false;
+        if (active && needsAnotherCount) {
+          needsAnotherCount = false;
+          scheduleRefresh();
+        }
       }
     }
 
