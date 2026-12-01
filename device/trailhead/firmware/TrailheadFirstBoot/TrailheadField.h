@@ -9,6 +9,9 @@
 namespace trailheadField {
 constexpr unsigned count=sizeof(boxes)/sizeof(boxes[0]);
 constexpr int size=768, screen=480;
+constexpr int overviewScale=screen*256/size;
+constexpr int maxScale=1024;
+constexpr double nearbyMeters=16093.44;
 constexpr size_t mapBytes=size*size*2;
 struct MapRegion {
   const char *title, *path, *temporaryPath, *url, *sha256;
@@ -32,15 +35,17 @@ static const MapRegion *region=&localRegion;
 enum class View { Map, List, Details, Story, Hint, Found, Compass, NFCIntro, Credits };
 static View view=View::Map;
 static int selected=-1, active=-1;
-static int offsetX=0,offsetY=0,scale=160;
+static int offsetX=0,offsetY=0,scale=overviewScale;
 static lv_obj_t *mapImage=nullptr,*mapButtons[count]{},*position=nullptr,*caption=nullptr,*scanLabel=nullptr;
 static lv_obj_t *compassPrompt=nullptr;
 static lv_obj_t *userHeading=nullptr,*targetNeedle=nullptr,*distanceReadout=nullptr,*cardinalReadout=nullptr;
 static lv_obj_t *routeLine=nullptr,*routeShadow=nullptr;
 static std::vector<fieldWalking::Point> walkingRoute;
 static std::vector<lv_point_t> routeScreen;
-static int routeScale=0,lastRouteBox=-1,lastRouteX=0,lastRouteY=0,listOffset=0,gestureStartY=480;
+static int routeScale=0,lastRouteBox=-1,lastRouteX=0,lastRouteY=0,listOffset=0;
 static uint32_t routeAt=0;
+static bool nearbyOnly=false;
+static lv_point_t lastMapTouch{};
 static bool animateBottom=false,firstLocation=false,bearingOnly=false,compassFromSettings=false;
 static lv_point_t startLink[2]{},endLink[2]{};
 static lv_obj_t *startGuide=nullptr,*endGuide=nullptr;
@@ -371,17 +376,18 @@ static void moveRoute(){
 static void moveMap(){
   if(!mapImage)return;
   const int edge=size*scale/256;
-  if(!follow){
-    offsetX=constrain(offsetX,screen-edge,0);
-    offsetY=constrain(offsetY,screen-edge,0);
-  }
+  offsetX=constrain(offsetX,screen-edge,0);
+  offsetY=constrain(offsetY,screen-edge,0);
   lv_img_set_zoom(mapImage,scale);
   lv_obj_set_pos(mapImage,offsetX,offsetY);
   moveRoute();
   for(unsigned i=0;i<count;i++){
     const int x=offsetX+mapX(boxes[i].longitude)*scale/256;
     const int y=offsetY+mapY(boxes[i].latitude)*scale/256;
-    if(x<0||x>=480||y<0||y>=480)lv_obj_add_flag(mapButtons[i],LV_OBJ_FLAG_HIDDEN);
+    const bool outsideNearby=nearbyOnly&&active<0&&
+        (!hasFix(millis())||distanceMeters(boxes[i])>nearbyMeters);
+    if(outsideNearby||x<0||x>=screen||y<0||y>=screen)
+      lv_obj_add_flag(mapButtons[i],LV_OBJ_FLAG_HIDDEN);
     else{
       lv_obj_clear_flag(mapButtons[i],LV_OBJ_FLAG_HIDDEN);
       lv_obj_set_pos(mapButtons[i],x-22,y-22);
@@ -410,6 +416,14 @@ static void recenter(){
   }else offsetX=offsetY=(screen-size*scale/256)/2;
   moveMap();
 }
+static int nearbyScale(){
+  if(region==&localRegion)return 240;
+  const double latSpan=(region->north-region->south)*111195.0;
+  const double lonSpan=(region->east-region->west)*111195.0*
+      cos(gpsDiagnostic.latitudeDegrees*PI/180.0);
+  return constrain(int(overviewScale*fmin(latSpan,lonSpan)/(nearbyMeters*2)),
+                   overviewScale,maxScale);
+}
 static void refreshMap(uint32_t now){
   if(view!=View::Map||!mapReady||!caption)return;
   const bool fix=hasFix(now);
@@ -429,7 +443,10 @@ static void refreshMap(uint32_t now){
   }
   if(firstLocation&&onMap){
     firstLocation=false;
-    if(follow&&active<0)scale=240;
+    if(follow&&active<0){
+      scale=nearbyScale();
+      nearbyOnly=region==&dfwRegion;
+    }
   }
   if(follow)recenter();
   else moveMap();
@@ -487,10 +504,12 @@ static void switchRegion(lv_event_t*){
   mapReady=false;
   message[0]=0;
   selected=-1;
-  scale=160;
+  scale=overviewScale;
   offsetX=offsetY=0;
-  follow=region==&localRegion;
-  firstLocation=follow;
+  prefs.putUChar("fieldRegion",region==&dfwRegion?2:1);
+  nearbyOnly=false;
+  follow=true;
+  firstLocation=true;
   lv_img_cache_invalidate_src(&mapArt);
   loadMap();
   draw(View::Map);
@@ -516,23 +535,27 @@ static void drawMap(){
   mapImage=lv_img_create(lv_scr_act());
   lv_img_set_src(mapImage,&mapArt);
   lv_img_set_pivot(mapImage,0,0);
-  lv_obj_add_flag(mapImage,LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(mapImage,[](lv_event_t*){
+  auto *mapTouch=surface(lv_scr_act(),0,0,screen,screen,lv_color_black(),LV_OPA_TRANSP);
+  lv_obj_add_flag(mapTouch,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_PRESS_LOCK);
+  if(active<0)lv_obj_clear_flag(mapTouch,LV_OBJ_FLAG_GESTURE_BUBBLE);
+  lv_obj_add_event_cb(mapTouch,[](lv_event_t*){
     if(auto *input=lv_indev_get_act()){
       lv_point_t point{};
       lv_indev_get_point(input,&point);
-      gestureStartY=point.y;
+      lastMapTouch=point;
     }
   },LV_EVENT_PRESSED,nullptr);
-  lv_obj_add_event_cb(mapImage,[](lv_event_t*){
+  lv_obj_add_event_cb(mapTouch,[](lv_event_t*){
     auto *input=lv_indev_get_act();
     if(!input)return;
-    lv_point_t movement{};
-    lv_indev_get_vect(input,&movement);
-    if(!movement.x&&!movement.y)return;
-    follow=false;
-    offsetX+=movement.x;
-    offsetY+=movement.y;
+    lv_point_t point{};
+    lv_indev_get_point(input,&point);
+    const int dx=point.x-lastMapTouch.x,dy=point.y-lastMapTouch.y;
+    lastMapTouch=point;
+    if(!dx&&!dy)return;
+    firstLocation=follow=false;
+    offsetX+=dx;
+    offsetY+=dy;
     moveMap();
   },LV_EVENT_PRESSING,nullptr);
   routeShadow=lv_line_create(lv_scr_act());
@@ -576,6 +599,43 @@ static void drawMap(){
     lv_obj_center(copy(switchMap,region==&localRegion?"DFW overview":"Local test map",
                        &lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
   }
+  static const auto zoom=[](int nextScale){
+    nextScale=constrain(nextScale,overviewScale,maxScale);
+    offsetX=screen/2-(screen/2-offsetX)*nextScale/scale;
+    offsetY=screen/2-(screen/2-offsetY)*nextScale/scale;
+    scale=nextScale;
+    firstLocation=follow=false;
+    moveMap();
+  };
+  auto control=[](const char *label,int x,int y,int width,lv_event_cb_t action){
+    auto *button=target(lv_scr_act(),x,y,width,36,action);
+    lv_obj_set_style_bg_color(button,navSand(),0);
+    lv_obj_set_style_bg_opa(button,LV_OPA_COVER,0);
+    lv_obj_set_style_radius(button,8,0);
+    lv_obj_center(copy(button,label,&lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
+  };
+  control("+",385,129,40,[](lv_event_t*){zoom(scale*3/2);});
+  control("-",385,168,40,[](lv_event_t*){zoom(scale*2/3);});
+  if(active<0){
+    control("Boxes",61,129,58,[](lv_event_t*){listOffset=0;draw(View::List);});
+    if(region==&dfwRegion){
+      control(nearbyOnly?"All DFW":"Nearby",61,168,66,[](lv_event_t*){
+        nearbyOnly=!nearbyOnly;
+        if(nearbyOnly){
+          follow=true;firstLocation=true;
+        }else{
+          firstLocation=follow=false;scale=overviewScale;offsetX=offsetY=0;
+        }
+        selected=-1;
+        draw(View::Map);
+      });
+    }
+  }
+  control("GPS",385,207,40,[](lv_event_t*){
+    follow=true;
+    if(active<0)firstLocation=true;
+    refreshMap(millis());
+  });
   caption=darkLabel("",active>=0?96:71,280,&lv_font_montserrat_14);
   if(active>=0){
     auto *pin=icon(lv_scr_act(),&fieldDistance);
@@ -625,10 +685,7 @@ static void gesture(lv_event_t*){
   auto *input=lv_indev_get_act();
   if(!input)return;
   const auto direction=lv_indev_get_gesture_dir(input);
-  if(view==View::Map&&direction==LV_DIR_BOTTOM&&gestureStartY<158&&active<0){
-    draw(View::List);
-    lv_indev_wait_release(input);
-  }else if(view==View::Map&&direction==LV_DIR_LEFT&&active>=0){
+  if(view==View::Map&&direction==LV_DIR_LEFT&&active>=0){
     selected=active;
     slideScreen(View::Details,110);
     lv_indev_wait_release(input);
@@ -672,9 +729,11 @@ static void draw(View next){
   if(next==View::Map){drawMap();return;}
   panel();
   if(next==View::List){
-    navLabel("Choose an Adventure",70,320,&nav_text);
+    const bool hasPosition=hasFix(millis());
+    navLabel(nearbyOnly?"Within 10 miles":"Choose an Adventure",70,320,&nav_text);
     auto *list=navMenu(&listOffset);
     for(unsigned i=0;i<count;i++){
+      if(nearbyOnly&&(!hasPosition||distanceMeters(boxes[i])>nearbyMeters))continue;
       char title[57];
       listTitle(boxes[i].title,title);
       auto *row=navMenuRow(list,title,[](lv_event_t *e){
@@ -690,6 +749,8 @@ static void draw(View next){
       auto *badge=icon(row,&fieldListBadge);
       lv_obj_align(badge,LV_ALIGN_LEFT_MID,24,0);
     }
+    if(nearbyOnly&&!lv_obj_get_child_cnt(list))
+      navLabel(hasPosition?"No boxes nearby":"Waiting for GPS",200,280,&nav_text);
     lv_obj_add_event_cb(list,[](lv_event_t *event){fadeListIcons(lv_event_get_target(event));},LV_EVENT_SCROLL,nullptr);
     positionMenu(list,listOffset);
     fadeListIcons(list);
@@ -808,7 +869,16 @@ static void showCompass(){
 static void show(){
   message[0]=0;
   selected=active=-1;
-  scale=160;offsetX=offsetY=0;follow=region==&localRegion;firstLocation=follow;
+  const uint8_t preference=prefs.getUChar("fieldRegion",0);
+  const MapRegion *startRegion=&localRegion;
+  if(preference==2||(preference==0&&!downloading&&!petopia::artworkInstallBusy()&&
+      petopia::mountCard()&&SD_MMC.exists(dfwRegion.path)))startRegion=&dfwRegion;
+  if(!downloading&&region!=startRegion){
+    region=startRegion;mapReady=false;
+    lv_img_cache_invalidate_src(&mapArt);
+  }
+  scale=overviewScale;offsetX=offsetY=0;
+  nearbyOnly=false;follow=true;firstLocation=true;
   float calibration[5]{};
   if(!hasNorth&&prefs.getBytesLength("fieldCompass")==sizeof(calibration)&&
      prefs.getBytes("fieldCompass",calibration,sizeof(calibration))==sizeof(calibration)&&
@@ -817,7 +887,7 @@ static void show(){
     centerX=calibration[0];centerY=calibration[1];radiusX=calibration[2];radiusY=calibration[3];
     northAngle=calibration[4];hasCalibration=hasNorth=true;
   }
-  resetGpsDiagnostic();
+  if(!hasFix(millis()))resetGpsDiagnostic();
   loadMap();
   draw(View::Map);
 }
