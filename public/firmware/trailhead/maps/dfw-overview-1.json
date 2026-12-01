@@ -1,0 +1,15 @@
+{
+  "width": 768,
+  "height": 768,
+  "format": "rgb565-le",
+  "projection": "equirectangular",
+  "bounds": {
+    "west": -98.0,
+    "south": 32.2,
+    "east": -96.0,
+    "north": 33.55
+  },
+  "attribution": "U.S. Census Bureau, 2025 TIGER/Line",
+  "source": "https://www2.census.gov/geo/tiger/TIGER2025/PRIMARYROADS/tl_2025_us_primaryroads.zip",
+  "sha256": "e1702842112c1fe4a94ccc520ed90c5fd08b0a6e379921465a385ef8f3008759"
+}

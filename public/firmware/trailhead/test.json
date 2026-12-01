@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.33",
+    "version": "0.1.34",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.33/trailhead-0.1.33-app.bin",
-    "size": 2249184,
-    "sha256": "e655f297367efecf1c1ad04ac2a0d73384fb2d4f3888735d5f64214452c92a50",
-    "notes": "Sharper Treasure Box icons, shorter list titles, and automatic NFC during hunts."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.34/trailhead-0.1.34-app.bin",
+    "size": 2249856,
+    "sha256": "9996660b295f623d70c37cd509b3d61de873cd527c4993c69c3799b61d07b709",
+    "notes": "Download the DFW overview and explore the existing test pins."
   }
 }
