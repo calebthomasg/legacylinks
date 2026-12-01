@@ -578,7 +578,7 @@ export default function FamilyChatShell({
         }
         if (!active) return;
         const { data } = await supabase.rpc("read_chat_receipts", { thread_uuid: threadId });
-        if (active && data) setReadPositions({ threadId, rows: data });
+        if (active && data && threadId) setReadPositions({ threadId, rows: data });
       } finally {
         updating = false;
       }
