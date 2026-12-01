@@ -10,10 +10,25 @@ namespace trailheadField {
 constexpr unsigned count=sizeof(boxes)/sizeof(boxes[0]);
 constexpr int size=768, screen=480;
 constexpr size_t mapBytes=size*size*2;
-constexpr char mapPath[]="/trailhead/field-map-1.rgb565";
-constexpr char tempPath[]="/trailhead/field-map-1.part";
-constexpr char mapUrl[]="https://www.legacylinks.io/firmware/trailhead/maps/field-map-1.rgb565";
-constexpr char mapHash[]="d41f03490d74413a8e09b8d7107703d1092953540096e31880404d663d41dae3";
+struct MapRegion {
+  const char *title, *path, *temporaryPath, *url, *sha256;
+  double west, south, east, north;
+};
+constexpr MapRegion localRegion{
+  "Treasure Box test area", "/trailhead/field-map-1.rgb565",
+  "/trailhead/field-map-1.part",
+  "https://www.legacylinks.io/firmware/trailhead/maps/field-map-1.rgb565",
+  "d41f03490d74413a8e09b8d7107703d1092953540096e31880404d663d41dae3",
+  west, south, east, north
+};
+constexpr MapRegion dfwRegion{
+  "DFW overview", "/trailhead/dfw-overview-1.rgb565",
+  "/trailhead/dfw-overview-1.part",
+  "https://www.legacylinks.io/firmware/trailhead/maps/dfw-overview-1.rgb565",
+  "e1702842112c1fe4a94ccc520ed90c5fd08b0a6e379921465a385ef8f3008759",
+  -98.0, 32.2, -96.0, 33.55
+};
+static const MapRegion *region=&localRegion;
 enum class View { Map, List, Details, Story, Hint, Found, Compass, NFCIntro, Credits };
 static View view=View::Map;
 static int selected=-1, active=-1;
@@ -50,7 +65,7 @@ static void hexHash(const void *data,size_t length,char (&hex)[65]){
 static bool validMap(){
   char hash[65];
   hexHash(pixels,mapBytes,hash);
-  return strcmp(hash,mapHash)==0;
+  return strcmp(hash,region->sha256)==0;
 }
 static bool allocateMap(){
   if(!pixels) pixels=static_cast<uint8_t*>(heap_caps_malloc(mapBytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -58,12 +73,12 @@ static bool allocateMap(){
 }
 static void loadMap(){
   if(mapReady||downloading||petopia::artworkInstallBusy()||!petopia::mountCard()||!allocateMap())return;
-  File file=SD_MMC.open(mapPath,FILE_READ);
+  File file=SD_MMC.open(region->path,FILE_READ);
   mapReady=file&&file.size()==mapBytes&&file.read(pixels,mapBytes)==mapBytes&&validMap();
 }
 static void downloadWorker(void *){
   bool ready=false;
-  auto http=openCloudHTTP(mapUrl);
+  auto http=openCloudHTTP(region->url);
   if(http){
     size_t received=0;
     uint32_t started=millis();
@@ -76,18 +91,18 @@ static void downloadWorker(void *){
     }
     closeCloudHTTP(http);
     if(received==mapBytes&&validMap()){
-      SD_MMC.remove(tempPath);
-      File file=SD_MMC.open(tempPath,FILE_WRITE);
+      SD_MMC.remove(region->temporaryPath);
+      File file=SD_MMC.open(region->temporaryPath,FILE_WRITE);
       if(file){
         const bool written=file.write(pixels,mapBytes)==mapBytes;
         file.flush();
         file.close();
         if(written){
-          SD_MMC.remove(mapPath);
-          ready=SD_MMC.rename(tempPath,mapPath);
+          SD_MMC.remove(region->path);
+          ready=SD_MMC.rename(region->temporaryPath,region->path);
         }
       }
-      if(!ready)SD_MMC.remove(tempPath);
+      if(!ready)SD_MMC.remove(region->temporaryPath);
     }
   }
   downloadResult.store(ready?1:-1);
@@ -104,7 +119,7 @@ static void downloadMap(){
   else {
     SD_MMC.mkdir("/trailhead");
     downloading=xTaskCreate(downloadWorker,"field-map",10240,nullptr,1,nullptr)==pdPASS;
-    snprintf(message,sizeof(message),"%s",downloading?"Downloading test area...":"Could not start the map download");
+    snprintf(message,sizeof(message),"%s",downloading?"Downloading map...":"Could not start the map download");
   }
   draw(View::Map);
 }
@@ -113,9 +128,9 @@ static bool hasFix(uint32_t now){
   return gpsDetected&&gpsReceivedPositionSentence&&now-gpsLastSentenceAt<3500&&gpsDiagnostic.fix&&
          isfinite(gpsDiagnostic.latitudeDegrees)&&isfinite(gpsDiagnostic.longitudeDegrees);
 }
-static int mapX(double lon){return int(lround((lon-west)*size/(east-west)));}
-static int mapY(double lat){return int(lround((north-lat)*size/(north-south)));}
-static bool inside(double lat,double lon){return lat>=south&&lat<=north&&lon>=west&&lon<=east;}
+static int mapX(double lon){return int(lround((lon-region->west)*size/(region->east-region->west)));}
+static int mapY(double lat){return int(lround((region->north-lat)*size/(region->north-region->south)));}
+static bool inside(double lat,double lon){return lat>=region->south&&lat<=region->north&&lon>=region->west&&lon<=region->east;}
 static double distanceMeters(const Box &box){
   const double lat=gpsDiagnostic.latitudeDegrees,lon=gpsDiagnostic.longitudeDegrees;
   const double y=(box.latitude-lat)*111195.0;
@@ -404,7 +419,7 @@ static void refreshMap(uint32_t now){
     if(lastRouteBox!=active||((abs(x-lastRouteX)+abs(y-lastRouteY)>=7)&&now-routeAt>=2500)){
       lastRouteBox=active;lastRouteX=x;lastRouteY=y;routeAt=now;
       const int bx=mapX(boxes[active].longitude),by=mapY(boxes[active].latitude);
-      bearingOnly=!fieldWalking::find(x,y,bx,by,walkingRoute)||walkingRoute.size()<2;
+      bearingOnly=region!=&localRegion||!fieldWalking::find(x,y,bx,by,walkingRoute)||walkingRoute.size()<2;
       if(bearingOnly)walkingRoute={{int16_t(x),int16_t(y)},{int16_t(bx),int16_t(by)}};
       routeScale=0;
     }
@@ -466,14 +481,29 @@ static void panelAction(lv_obj_t *parent,const char *title,int x,int y,int width
   auto *hit=target(parent,x,y,width,34,cb);
   lv_obj_center(copy(hit,title,&lv_font_montserrat_16,color));
 }
+static void switchRegion(lv_event_t*){
+  if(downloading||active>=0)return;
+  region=region==&localRegion?&dfwRegion:&localRegion;
+  mapReady=false;
+  message[0]=0;
+  selected=-1;
+  scale=160;
+  offsetX=offsetY=0;
+  follow=region==&localRegion;
+  firstLocation=follow;
+  lv_img_cache_invalidate_src(&mapArt);
+  loadMap();
+  draw(View::Map);
+}
 static void drawMap(){
   if(!mapReady){
     panel();
     navTitle(6,"Trailhead");
-    navLabel("Treasure Box test area",139,330,&nav_text);
+    navLabel(region->title,139,330,&nav_text);
     navLabel(message[0]?message:"Download the map for offline hunts",190,305,&lv_font_montserrat_16);
     if(!downloading){
-      navAction("Download test area",284,[](lv_event_t*){downloadMap();});
+      navAction("Download map",260,[](lv_event_t*){downloadMap();});
+      navAction(region==&localRegion?"DFW overview":"Local test map",312,switchRegion);
       backArrow([](lv_event_t*){showDashboard();},navSand());
     }
     return;
@@ -540,7 +570,12 @@ static void drawMap(){
     showDashboard();
   },lv_color_hex(0x0f1d3a));
   auto *credit=target(lv_scr_act(),161,active>=0||selected>=0?337:393,158,30,[](lv_event_t*){draw(View::Credits);});
-  lv_obj_center(copy(credit,"OpenStreetMap",&lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
+  lv_obj_center(copy(credit,region==&localRegion?"OpenStreetMap":"U.S. Census Bureau",&lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
+  if(active<0&&selected<0){
+    auto *switchMap=target(lv_scr_act(),166,426,148,33,switchRegion);
+    lv_obj_center(copy(switchMap,region==&localRegion?"DFW overview":"Local test map",
+                       &lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
+  }
   caption=darkLabel("",active>=0?96:71,280,&lv_font_montserrat_14);
   if(active>=0){
     auto *pin=icon(lv_scr_act(),&fieldDistance);
@@ -663,8 +698,13 @@ static void draw(View next){
   }
   if(next==View::Credits){
     navLabel("Map credits",86,320,&nav_row);
-    navLabel("Map data from OpenStreetMap",155,330,&nav_text);
-    navLabel("Open Database License (ODbL)\nopenstreetmap.org/copyright",215,320,&lv_font_montserrat_16);
+    if(region==&localRegion){
+      navLabel("Map data from OpenStreetMap",155,330,&nav_text);
+      navLabel("Open Database License (ODbL)\nopenstreetmap.org/copyright",215,320,&lv_font_montserrat_16);
+    }else{
+      navLabel("U.S. Census Bureau",155,330,&nav_text);
+      navLabel("2025 TIGER/Line primary roads",215,320,&lv_font_montserrat_16);
+    }
     backArrow([](lv_event_t*){draw(View::Map);},navSand());
     return;
   }
@@ -768,7 +808,7 @@ static void showCompass(){
 static void show(){
   message[0]=0;
   selected=active=-1;
-  scale=160;offsetX=offsetY=0;follow=true;firstLocation=true;
+  scale=160;offsetX=offsetY=0;follow=region==&localRegion;firstLocation=follow;
   float calibration[5]{};
   if(!hasNorth&&prefs.getBytesLength("fieldCompass")==sizeof(calibration)&&
      prefs.getBytes("fieldCompass",calibration,sizeof(calibration))==sizeof(calibration)&&
