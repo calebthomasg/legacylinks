@@ -1,42 +1,23 @@
-name: Stage verified Petopia 0.1.36 test payload
+name: Verify live Petopia test channel
 on:
   push:
     branches: [trailhead/stage-petopia-0.1.36]
-permissions:
-  actions: read
-  contents: write
+permissions: {}
 jobs:
-  stage:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: c52389d91ec76acb55d7c12ddebf48e4ff617efe
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 50946991031
-          name: dinglehopper-0.1.36-local-upload
-          path: ${{ runner.temp }}/payload
-      - run: |
+      - name: Verify public manifest and exact OTA bytes
+        run: |
           set -euo pipefail
-          cd public/firmware/trailhead
-          mkdir -p releases/0.1.36
-          bin=releases/0.1.36/trailhead-0.1.36-app.bin
-          test ! -e "$bin"
-          cp "$RUNNER_TEMP/payload/trailhead-0.1.36-app.bin" "$bin"
-          echo "330b1dd229dbe59f3220f9d0e2a9417cee9f96c6826cfb581ebcfb91d46a2083  $bin" | sha256sum -c -
-          python3 - <<'PY'
-          import json,pathlib
-          p=pathlib.Path('test.json')
-          m=json.loads(p.read_text())
-          r=m['release']
-          assert m['channel']=='test' and r['version']=='0.1.35'
-          b=pathlib.Path('releases/0.1.36/trailhead-0.1.36-app.bin')
-          assert 4096<b.stat().st_size<=4194304 and b.read_bytes()[0]==233
-          r.update(version='0.1.36',url='https://www.legacylinks.io/firmware/trailhead/'+str(b),sha256='330b1dd229dbe59f3220f9d0e2a9417cee9f96c6826cfb581ebcfb91d46a2083',size=b.stat().st_size,notes='Petopia Developer Mode lets you replay the intro without changing your saved pet. Removed the floating name label from Pet Home.')
-          p.write_text(json.dumps(m,indent=2)+'\n')
-          PY
-          git add -f -- "$bin" test.json
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Stage Dinglehopper v0.1.36 Petopia replay for Wi-Fi testing'
-          git push origin HEAD:refs/heads/release/dinglehopper-0.1.36-test
+          base=https://www.legacylinks.io/firmware/trailhead
+          for attempt in {1..30}; do
+            if curl --max-time 10 -fsS "$base/test.json" -o catalog && jq -e '.channel=="test" and .release.version=="0.1.36" and .release.sha256=="330b1dd229dbe59f3220f9d0e2a9417cee9f96c6826cfb581ebcfb91d46a2083" and .release.size==2251904 and .release.url=="https://www.legacylinks.io/firmware/trailhead/releases/0.1.36/trailhead-0.1.36-app.bin"' catalog; then
+              curl --max-time 30 -fsS "$base/releases/0.1.36/trailhead-0.1.36-app.bin" -o image
+              echo '330b1dd229dbe59f3220f9d0e2a9417cee9f96c6826cfb581ebcfb91d46a2083  image' | sha256sum -c -
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
