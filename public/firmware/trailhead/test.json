@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.36",
+    "version": "0.1.37",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.36/trailhead-0.1.36-app.bin",
-    "size": 2251904,
-    "sha256": "330b1dd229dbe59f3220f9d0e2a9417cee9f96c6826cfb581ebcfb91d46a2083",
-    "notes": "Petopia Developer Mode lets you replay the intro without changing your saved pet. Removed the floating name label from Pet Home."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.37/trailhead-0.1.37-app.bin",
+    "size": 2254480,
+    "sha256": "f630573f02f78dc0b46011f710433ca058e4aa421f30e4cf710116cd0846d650",
+    "notes": "Petopia adoption, coat-matched snacks and tap-to-zoom. Stay on Wi-Fi for the new artwork."
   }
 }
