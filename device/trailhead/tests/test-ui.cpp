@@ -52,6 +52,10 @@ static void clearPage(Page next){page=next;if(next!=NETWORKS)scanRequested=false
 static lv_img_dsc_t artwork={};
 static void showImage(lv_obj_t *parent){artwork.header.cf=LV_IMG_CF_TRUE_COLOR;artwork.header.w=480;artwork.header.h=480;artwork.data_size=480*480*2;artwork.data=OPENING_PIXELS;image=lv_img_create(parent);lv_img_set_src(image,&artwork);lv_obj_center(image);}
 #include "Petopia.h"
+namespace trailheadField { static void show() {} static void showCompass() {} }
+namespace nfcI2cCheck { static void show() {} }
+static void showGpsDiagnostic() {}
+static void showCompassDiagnostic() {}
 #include "DialUI.h"
 static uint32_t esp_random() {
   static uint32_t deterministic = 41;
@@ -126,6 +130,7 @@ static void testFirstVisit() {
  using namespace petopia;
  showDashboard();
  tap(382,382);
+ tap(240,186);
  step(382,382,false,2000);
  assert(!adoption.adopted() && lineIndex==0 && allocated==1);
  shot("petopia-welcome.ppm");
@@ -164,6 +169,7 @@ static void testFirstVisit() {
  assert(allocated==0);
  adoption=StarterAdoption{};
  tap(382,382);
+ tap(240,186);
  assert(adoption.pet().id==savedId && !strcmp(adoption.pet().name,savedName) &&
         adoption.pet().hasStarterFood);
  prefs.failWrite=true;
@@ -174,8 +180,37 @@ static void testFirstVisit() {
  showDashboard();
  adoption=StarterAdoption{};
  tap(382,382);
+ tap(240,186);
  assert(adoption.pet().id==savedId && !adoption.pet().hasStarterFood);
  tap(56,229);
+ assert(page==DASH && allocated==0);
+ const auto originalSave = prefs.starter;
+ tap(382,382);
+ shot("petopia-menu.ppm");
+ prefs.failWrite=true;
+ tap(240,294);
+ for(int pass=0;pass<3;++pass) {
+   step(240,294,false,2000);
+   assert(replayingIntro && !adoption.adopted() && !lineIndex);
+   for(unsigned i=0;i<sizeof(welcomeLines)/sizeof(*welcomeLines);++i) tap(240,367);
+   tap(240,268);
+   tap(240,362);
+   tap(294,414);
+   assert(adoption.adopted() && adoption.pet().hasStarterFood);
+   tap(240,370);
+   tap(240,370);
+   tap(240,270);
+   assert(!adoption.pet().hasStarterFood && prefs.starter==originalSave);
+   tap(240,147);
+ }
+ step(240,147,false,2000);
+ tap(56,229);
+ assert(!replayingIntro && !adoption.adopted());
+ prefs.failWrite=false;
+ tap(240,186);
+ assert(adoption.pet().id==savedId && !adoption.pet().hasStarterFood && prefs.starter==originalSave);
+ tap(56,229);
+ printf("PASS: replay adoption, feed, restart and restore original pet\n");
  assert(page==DASH && allocated==0);
  printf("PASS: first visit, two-way carousel, cancellation, save retry, first feeding and restart persistence\n");
 }

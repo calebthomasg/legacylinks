@@ -9,6 +9,8 @@ constexpr size_t sceneSize = displaySize * displaySize * sizeof(lv_color_t);
 static_assert(sizeof(lv_color_t) == 2, "Petopia scenes use RGB565");
 constexpr char starterKey[] = "starterPet";
 static StarterAdoption adoption;
+static bool replayingIntro = false;
+static void showEntryMenu();
 static StarterCarousel carousel([](unsigned) { return 0; });
 static lv_obj_t *caption;
 static lv_obj_t *progress;
@@ -27,6 +29,8 @@ static void showCarousel();
 static void showPetHome();
 
 static bool saveStarter(const StarterRecord &record) {
+  // The adoption model holds replay changes in RAM only, including feeding.
+  if (replayingIntro) return true;
   return prefs.putBytes(starterKey, record.data(), record.size()) == record.size();
 }
 
@@ -161,7 +165,10 @@ static lv_obj_t *drawCat(lv_obj_t *parent, CatAppearance appearance, int x, int 
 }
 
 static void addBack() {
-  control(lv_scr_act(), LV_SYMBOL_LEFT, 32, 206, 48, [](lv_event_t *) { showDashboard(); });
+  control(lv_scr_act(), LV_SYMBOL_LEFT, 32, 206, 48, [](lv_event_t *) {
+    if (replayingIntro) showEntryMenu();
+    else showDashboard();
+  });
 }
 
 static void animate(lv_obj_t *target, lv_anim_exec_xcb_t update, int start, int end,
@@ -339,6 +346,13 @@ static void showCarousel() {
   control(carouselControls, LV_SYMBOL_LEFT, 104, 91, 48, [](lv_event_t *) { showOverview(); });
 }
 
+static void startIntro(bool replay) {
+  replayingIntro = replay;
+  adoption = StarterAdoption{};
+  carousel = StarterCarousel([](unsigned bound) { return esp_random() % bound; });
+  showTitle();
+}
+
 static void showPetHome() {
   if (!background("home", showPetHome)) return;
   const auto &pet = adoption.pet();
@@ -346,8 +360,6 @@ static void showPetHome() {
     errorScreen("Cat artwork unavailable. Open Artwork updates to retry.", showPetHome, true);
     return;
   }
-  auto *title = speech(pet.name, 135, 48);
-  lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
   if (pet.hasStarterFood) {
     caption = message(lv_scr_act(), "1 starter snack", 110, 220, 260);
     lv_obj_set_style_text_color(caption, blue(), 0);
@@ -361,6 +373,46 @@ static void showPetHome() {
       }
     }, 0x087d70);
   }
+  if (replayingIntro) {
+    control(lv_scr_act(), "Replay Intro", 142, 123, 196, [](lv_event_t *) { startIntro(true); });
+  }
+  addBack();
+}
+
+static void continueGame() {
+  replayingIntro = false;
+  adoption = StarterAdoption{};
+  StarterRecord record{};
+  const size_t length = prefs.getBytesLength(starterKey);
+  if (length) {
+    if (length != record.size() ||
+        prefs.getBytes(starterKey, record.data(), record.size()) != record.size() ||
+        !adoption.restore(record)) {
+      errorScreen("Couldn't read your saved pet. Try reopening Petopia.", showEntryMenu, false);
+      return;
+    }
+    showPetHome();
+    return;
+  }
+  startIntro(false);
+}
+
+static void showEntryMenu() {
+  replayingIntro = false;
+  adoption = StarterAdoption{};
+  clearPage(PETOPIA_PLAY);
+  auto *root = lv_scr_act();
+  lv_obj_set_style_bg_color(root, navSand(), 0);
+  auto *heading = message(root, "Petopia", 90, 104, 300);
+  lv_obj_set_style_text_font(heading, &lv_font_montserrat_24, 0);
+  lv_obj_set_style_text_color(heading, blue(), 0);
+  control(root, prefs.getBytesLength(starterKey) ? "Continue" : "Start Game",
+          117, 162, 246, [](lv_event_t *) { continueGame(); }, 0x087d70);
+  auto *dev = message(root, "Developer Mode", 80, 239, 320);
+  lv_obj_set_style_text_color(dev, blue(), 0);
+  control(root, "Replay Intro", 117, 270, 246, [](lv_event_t *) { startIntro(true); });
+  auto *note = message(root, "Replay won't change your save.", 80, 335, 320);
+  lv_obj_set_style_text_color(note, blue(), 0);
   addBack();
 }
 
@@ -377,18 +429,5 @@ static void showPetopia() {
     showAssets();
     return;
   }
-  StarterRecord record{};
-  const size_t length = prefs.getBytesLength(starterKey);
-  if (length) {
-    if (length != record.size() ||
-        prefs.getBytes(starterKey, record.data(), record.size()) != record.size() ||
-        !adoption.restore(record)) {
-      errorScreen("Couldn't read your saved pet. Try reopening Petopia.", showPetopia, false);
-      return;
-    }
-    showPetHome();
-    return;
-  }
-  carousel = StarterCarousel([](unsigned bound) { return esp_random() % bound; });
-  showTitle();
+  showEntryMenu();
 }
