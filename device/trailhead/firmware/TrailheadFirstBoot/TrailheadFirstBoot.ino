@@ -168,9 +168,20 @@ static void flush(lv_disp_drv_t *d,const lv_area_t *a,lv_color_t *c){
  if(rgbActive)LCD_addWindow(a->x1,a->y1,a->x2,a->y2,(uint8_t*)c);
  lv_disp_flush_ready(d);
 }
+#include "PetopiaTouch.h"
+static PetopiaTouch petTouch;
 static bool touchDown=false;
 static void touch(lv_indev_drv_t*,lv_indev_data_t *d){
- uint16_t x[5]={},y[5]={};uint8_t n=0;Touch_Read_Data();
+ uint16_t x[5]={},y[5]={};uint8_t n=0;
+ const bool fresh=Touch_Read_Data();
+ if(page==PETOPIA_PLAY) {
+   Touch_Get_XY(x,y,nullptr,&n,5);
+   touchDown=petTouch.sample(lv_tick_get(),fresh,n,x[0],y[0]);
+   d->point.x=petTouch.x; d->point.y=petTouch.y;
+   d->state=touchDown?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
+   return;
+ }
+ petTouch=PetopiaTouch{};
  touchDown=Touch_Get_XY(x,y,nullptr,&n,5)&&n&&x[0]<480&&y[0]<480;
  if(touchDown){d->point.x=x[0];d->point.y=y[0];d->state=LV_INDEV_STATE_PR;}else d->state=LV_INDEV_STATE_REL;
 }

@@ -209,8 +209,8 @@ static void showTitle() {
 static const char *const welcomeLines[] = {
   "Welcome to Petopia, baby. I'm Minnie, and this is my Pet Shop.",
   "Now, I hear you're looking for a little companion to take treasure hunting.",
-  "Well, you're in luck! I've got five of the sweetest little cats waiting for a home.",
-  "Come on over. Let me introduce you to these babies.",
+  "You're in luck! Five sweet little cats need a home.",
+  "Come meet these babies!",
   "Now, don't ask me which one's my favorite. I've managed to narrow it down to five.",
   "Whoever you choose can come treasure hunting with you.",
   "And keep an eye on those treasure boxes. You might find another pet or a variation you've never seen before.",
@@ -253,14 +253,44 @@ static bool sprite(lv_obj_t *parent,const char *stem,int x,int y) {
   return true;
 }
 
+static void nextArrow(lv_event_cb_t advance) {
+  // Keep the tap area clear of the heart and the confirmation buttons.
+  auto *key=hit(lv_scr_act(),325,355,68,68,advance);
+  panel(key,0x0f1d3a,34);
+  static const lv_point_t chevron[]={{26,18},{42,34},{26,50}};
+  auto *line=lv_line_create(key);
+  lv_line_set_points(line,chevron,3);
+  lv_obj_set_style_line_width(line,5,0);
+  lv_obj_set_style_line_color(line,navSand(),0);
+  lv_obj_clear_flag(line,LV_OBJ_FLAG_CLICKABLE);
+}
+
+static void layoutCaption() {
+  if(lineIndex<2) return;
+  const bool busy=lineIndex<4;
+  auto *box=lv_obj_get_parent(caption);
+  lv_obj_update_layout(caption);
+  const int height=lv_obj_get_height(caption)+24;
+  lv_obj_set_height(box,height);
+  lv_obj_set_y(box,busy?252:233-height/2);
+  lv_obj_center(caption);
+}
+
 static void introFrame() {
   const bool counter=lineIndex<2;
   if (!background(counter?"shop":lineIndex<4?"busy":"minnie",introFrame)) return;
-  caption=speech(welcomeLines[lineIndex],counter?72:292,92,320);
-  control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t*){
+  if(counter) caption=speech(welcomeLines[lineIndex],72,92,320);
+  else {
+    const bool busy=lineIndex<4;
+    auto *box=surface(lv_scr_act(),busy?271:299,150,busy?163:153,192);
+    panel(box,0x0f1d3a,17);
+    caption=message(box,welcomeLines[lineIndex],10,12,busy?143:133);
+    layoutCaption();
+  }
+  nextArrow([](lv_event_t*){
     if (++lineIndex==sizeof(welcomeLines)/sizeof(*welcomeLines)) showCarousel();
     else if (lineIndex==2 || lineIndex==4) introFrame();
-    else lv_label_set_text(caption,welcomeLines[lineIndex]);
+    else { lv_label_set_text(caption,welcomeLines[lineIndex]); layoutCaption(); }
   });
   if(counter) addBack();
 }
@@ -310,10 +340,9 @@ static void sparkle(int x,int y,unsigned delayMs) {
 
 static void leaveShop() {
   if (!background("door",leaveShop)) return;
-  auto *tap=hit(lv_scr_act(),0,0,480,480,[](lv_event_t*){showPetHome();});
-  panel(tap,0x0f1d3a,0);
-  animate(tap,coverOpacity,255,0,280,0,[](lv_anim_t *a){
-    animate(static_cast<lv_obj_t*>(a->var),coverOpacity,0,255,310,2100,[](lv_anim_t*){showPetHome();});
+  nextArrow([](lv_event_t*){showPetHome();});
+  animate(fadeCover(),coverOpacity,255,0,280,0,[](lv_anim_t *a){
+    lv_obj_del_async(static_cast<lv_obj_t*>(a->var));
   });
 }
 
@@ -324,8 +353,8 @@ static_assert(sizeof(treats)/sizeof(*treats)==coatCount,"Missing snack artwork")
 
 static void showGift() {
   if(!background(treats[adoption.pet().appearance.coat].gift,showGift)) return;
-  caption=speech("Now hold on, sugar! I always tuck a little snack in for the ride home.",319,66,314);
-  control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t *e){
+  caption=speech("Now hold on, sugar! I always tuck a little snack in for the ride home.",292,66,306);
+  nextArrow([](lv_event_t *e){
     lv_obj_del(lv_event_get_target(e));
     lv_label_set_text_fmt(caption,"This one's for %s. Tap the bag on the shelf at home!",adoption.pet().name);
     control(lv_scr_act(),"Pack 'Em Up!",148,390,184,[](lv_event_t*){leaveShop();},0x087d70);
@@ -335,11 +364,11 @@ static void showGift() {
 static void showAdopted() {
   if(!background("awe",showAdopted)) return;
   for(int i=0;i<6;++i) sparkle(i%2?356+i*6:94-i*9,162+19*i,75*i);
-  caption=speech("Well, would you look at you two!",315,70,316);
-  control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t *e){
+  caption=speech("Well, would you look at you two!",292,66,306);
+  nextArrow([](lv_event_t *e){
     lv_obj_del(lv_event_get_target(e));
     lv_label_set_text_fmt(caption,"That's %s. And yes, %s knows exactly how cute they are!",adoption.pet().name,adoption.pet().name);
-    control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t*){showGift();});
+    nextArrow([](lv_event_t*){showGift();});
   });
 }
 

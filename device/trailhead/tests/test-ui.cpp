@@ -69,11 +69,20 @@ static void settingsAction(unsigned index){visitedRow=index;clearPage(PREVIEW);}
 static void showConnectionStatus(){page=CONNECTION;}
 static uint16_t pixels[480*480];
 static lv_point_t touchPoint;static bool down=false;
-void readTouch(lv_indev_drv_t*,lv_indev_data_t*d){d->point=touchPoint;d->state=down?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;}
+#include "PetopiaTouch.h"
+static PetopiaTouch probe;
+static bool freshReport=true;
+void readTouch(lv_indev_drv_t*,lv_indev_data_t*d){
+ if(page==PETOPIA_PLAY){
+   d->state=probe.sample(lv_tick_get(),freshReport,down, touchPoint.x,touchPoint.y)?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
+   d->point={lv_coord_t(probe.x),lv_coord_t(probe.y)};
+   return;
+ }
+ probe=PetopiaTouch{};d->point=touchPoint;d->state=down?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;}
 void flush(lv_disp_drv_t*d,const lv_area_t*a,lv_color_t*c){for(int y=a->y1;y<=a->y2;y++)for(int x=a->x1;x<=a->x2;x++)pixels[y*480+x]=(c++)->full;lv_disp_flush_ready(d);}
 void step(int x,int y,bool pressed,int time=40){touchPoint={lv_coord_t(x),lv_coord_t(y)};down=pressed;for(int i=0;i<time;i+=5){lv_tick_inc(5);lv_timer_handler();}}
 void shot(const char*name){lv_obj_update_layout(lv_scr_act());lv_refr_now(nullptr);std::ofstream o(name,std::ios::binary);o<<"P6\n480 480\n255\n";for(auto v:pixels){char rgb[3]={char(((v>>11)&31)*255/31),char(((v>>5)&63)*255/63),char((v&31)*255/31)};o.write(rgb,3);}}
-static void tap(int x, int y) { step(x,y,true,75); step(x,y,false,75); }
+static void tap(int x, int y) { if(page==PETOPIA_PLAY)step(x,y,false,310);step(x,y,true,75); step(x,y,false,110); }
 
 static void testArtworkInstall() {
  using namespace petopia;
@@ -143,7 +152,15 @@ static void testFirstVisit() {
      lv_obj_update_layout(caption);
      assert(lv_obj_get_height(caption)<=lv_obj_get_height(lv_obj_get_parent(caption)));
      if(!i)shot(("line"+std::to_string(n)+".ppm").c_str());
-     tap(240,412);
+     step(359,389,false,500);
+     step(359,389,true,90);
+     freshReport=false;step(359,389,false,120);freshReport=true;
+     assert(lineIndex==n);
+     step(359,389,true,120);step(359,389,false,30);
+     step(359,389,true,90);assert(lineIndex==n);
+     step(359,389,false,120);
+     step(359,389,true,75); step(359,389,false,120);
+     assert(lineIndex==n+1 && !carousel.confirming());
    }
    if(!i)shot("choose.ppm");
    tap(435,220);step(435,220,false,300);assert(carousel.position()==1&&!outgoingCat);
@@ -158,14 +175,17 @@ static void testFirstVisit() {
    unsigned coat=adoption.pet().appearance.coat;
    seen|=1u<<coat;
    if(!i)shot("awe.ppm");
-   tap(240,412);
+   tap(359,389);
    if(!i)shot("name.ppm");
-   tap(240,412);
+   tap(359,389);
    shot(("gift"+std::to_string(coat)+".ppm").c_str());
-   tap(240,412);tap(240,412);
+   tap(359,389);tap(240,412);
    step(240,412,false,450);
    if(!i)shot("door.ppm");
-   if(i%2)tap(220,180);else step(220,180,false,3000);
+   step(220,180,false,5500);
+   assert(allocated==1);
+   tap(220,180);assert(allocated==1);
+   tap(359,389);
    shot(("room"+std::to_string(coat)+".ppm").c_str());
    tap(214,359);step(214,359,false,300);
    if(!i)shot("zoom.ppm");
@@ -285,4 +305,5 @@ int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;
  if(getenv("PETOPIA_PACK")) { testArtworkInstall(); testFirstVisit(); }
  for(int i=0;i<100;i++){showOpen();showDashboard();}lv_mem_monitor_t m;lv_mem_monitor(&m);assert(m.free_size>8000);printf("PASS: fixed Home shortcuts, off-center row tap, swipe, center fade, back position, Wi-Fi and Petopia, 100 screen cycles; %u bytes free\n",unsigned(m.free_size));
 }
+
 

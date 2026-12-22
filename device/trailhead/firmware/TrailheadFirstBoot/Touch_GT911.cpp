@@ -11,7 +11,7 @@ bool I2C_Read_Touch(uint8_t Driver_addr, uint16_t Reg_addr, uint8_t *Reg_data, u
     printf("The I2C transmission fails. - I2C Read\r\n");
     return false;
   }
-  Wire.requestFrom(Driver_addr, Length);
+  if (Wire.requestFrom(Driver_addr, Length) != Length) return false;
   for (int i = 0; i < Length; i++) {
     *Reg_data++ = Wire.read();
   }
@@ -74,20 +74,20 @@ uint8_t Touch_Read_Data(void) {
   uint8_t clear = 0;
   uint8_t Over = 0xAB;
   size_t i = 0,num=0;
-  I2C_Read_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG, buf, 1);
-  if ((buf[0] & 0x80) == 0x00) {                                              
-    I2C_Write_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG, &clear, 1);  // No touch data
-  } else {
-    /* Count of touched points */
+  // Return true only for a fresh, complete frame, including zero contacts.
+  touch_data.points = 0;
+  if (!I2C_Read_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG, buf, 1) ||
+      !(buf[0] & 0x80)) return false;
+  {
     touch_cnt = buf[0] & 0x0F;
-    if (touch_cnt > GT911_LCD_TOUCH_MAX_POINTS || touch_cnt == 0) {
+    if (touch_cnt > GT911_LCD_TOUCH_MAX_POINTS) {
       I2C_Write_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG, &clear, 1);
-      return true;
+      return false;
     }
-    /* Read all points */
-    I2C_Read_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG+1, &buf[1], touch_cnt * 8);
-    /* Clear all */
-    I2C_Write_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG, &clear, 1);
+    if (touch_cnt && !I2C_Read_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG+1, &buf[1], touch_cnt * 8))
+      return false;
+    if (!I2C_Write_Touch(GT911_ADDR, ESP_LCD_TOUCH_GT911_READ_XY_REG, &clear, 1)) return false;
+    if (!touch_cnt) return true;
     // printf(" points=%d \r\n",touch_cnt);
     noInterrupts(); 
 
