@@ -419,6 +419,25 @@ static void startIntro(bool replay) {
   showTitle();
 }
 
+// Sky shares the wall color. Outline the silhouette in the blue room.
+static void roomContrast(lv_obj_t *cat) {
+  if(adoption.pet().appearance.coat!=0) return;
+  auto *base=lv_obj_get_child(cat,0);
+  lv_obj_update_layout(cat);
+  const int offset=lv_obj_get_width(cat)>200?3:2;
+  for(int i=0;i<4;i++){
+    auto *edge=lv_img_create(cat);
+    lv_img_set_src(edge,lv_img_get_src(base));
+    lv_img_set_pivot(edge,0,0);
+    lv_img_set_zoom(edge,lv_img_get_zoom(base));
+    lv_obj_set_pos(edge,lv_obj_get_x(base)+(i==0?-offset:i==1?offset:0),
+                        lv_obj_get_y(base)+(i==2?-offset:i==3?offset:0));
+    lv_obj_set_style_img_recolor(edge,lv_color_hex(0x216eb0),0);
+    lv_obj_set_style_img_recolor_opa(edge,LV_OPA_COVER,0);
+    lv_obj_move_background(edge);
+  }
+}
+
 static void showCloseUp() {
   if(!background("zoom",showCloseUp)) return;
   auto *cat=drawCat(lv_scr_act(),adoption.pet().appearance,140,133,248);
@@ -426,6 +445,7 @@ static void showCloseUp() {
     errorScreen("Cat artwork unavailable.",showCloseUp,true);
     return;
   }
+  roomContrast(cat);
   lv_obj_update_layout(cat);
   // Scale every trait together around the cushion as the close-up comes in.
   animate(cat,[](void *p,int32_t size){
@@ -447,10 +467,12 @@ static void showCloseUp() {
 static void showPetHome() {
   if (!background("home", showPetHome)) return;
   const auto &pet=adoption.pet();
-  if(!drawCat(lv_scr_act(),pet.appearance,151,302,127)){
+  auto *cat=drawCat(lv_scr_act(),pet.appearance,151,302,127);
+  if(!cat){
     errorScreen("Cat artwork unavailable.",showPetHome,true);
     return;
   }
+  roomContrast(cat);
   hit(lv_scr_act(),143,288,146,145,[](lv_event_t*){showCloseUp();});
   panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);
   if(pet.hasStarterFood) {
