@@ -53,7 +53,7 @@ static bool getArtworkRelease(PackRecord &pack, char (&digest)[65]) {
   const char *sha = jsonText(root, "sha256");
   unsigned version[3];
   const bool valid = cJSON_IsNumber(schema) && schema->valuedouble == artworkFormat &&
-    cJSON_IsNumber(revision) && revision->valuedouble >= 1 &&
+    cJSON_IsNumber(revision) && revision->valuedouble >= 2 &&
     revision->valuedouble <= INT32_MAX && revision->valuedouble == uint32_t(revision->valuedouble) &&
     cJSON_IsNumber(size) && size->valuedouble > packHeaderBytes &&
     size->valuedouble <= maximumPackSize && size->valuedouble == uint32_t(size->valuedouble) &&
@@ -69,10 +69,14 @@ static bool getArtworkRelease(PackRecord &pack, char (&digest)[65]) {
 static bool validateArtworkDirectory(File &file, uint32_t size) {
   PackDirectory directory;
   if (!readPackDirectory(file, size, directory)) return false;
-  for (const char *name : {"title.rgb565", "shop.rgb565", "overview.rgb565", "carousel.rgb565", "home.rgb565"}) {
+  for (const char *name : {"title.rgb565", "shop.rgb565", "overview.rgb565", "carousel.rgb565", "home.rgb565",
+        "awe.rgb565","busy.rgb565","minnie.rgb565","zoom.rgb565","door.rgb565",
+        "gift0.rgb565","gift1.rgb565","gift2.rgb565","gift3.rgb565"}) {
     const auto *entry = directory.find(name);
     if (!entry || entry->size != sceneSize) return false;
   }
+  for (const char *name : {"love.pet","bag0.pet","bag1.pet","bag2.pet","bag3.pet"})
+    if (!directory.find(name)) return false;
   for (const auto *coatName : coats) {
     char name[packNameBytes];
     snprintf(name, sizeof(name), "%s.pet", coatName);
@@ -190,8 +194,8 @@ static void checkArtworkNow() { assetRetryRequested = true; }
 
 static const char *artworkUpdateSummary() {
   if (petopiaAssetsBusy) return "Petopia artwork: updating";
-  if (assetFailed && activePackSlot < 0) return "Petopia artwork: retry pending";
-  return activePackSlot < 0 ? "Petopia artwork: preparing" : "Petopia artwork: ready";
+  if (assetFailed && (activePackSlot < 0 || activePackRecord.revision < 2)) return "Petopia artwork: retry pending";
+  return (activePackSlot < 0 || activePackRecord.revision < 2) ? "Petopia artwork: preparing" : "Petopia artwork: ready";
 }
 
 static void showAssets() {
@@ -199,7 +203,7 @@ static void showAssets() {
   navBackground();
   navTitle(7, "Petopia artwork");
   assetProgress = navLabel(assetStatus, 154, 300, &nav_text);
-  if (activePackSlot >= 0 && !petopiaAssetsBusy)
+  if (activePackSlot >= 0 && activePackRecord.revision >= 2 && !petopiaAssetsBusy)
     navAction("Open Petopia", 256, [](lv_event_t *) { showPetopia(); });
   if (!petopiaAssetsBusy)
     navAction("Check now", 317, [](lv_event_t *) { assetRetryRequested = true; });

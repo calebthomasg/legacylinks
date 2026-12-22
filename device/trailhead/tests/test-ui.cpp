@@ -129,90 +129,63 @@ static void testArtworkInstall() {
 static void testFirstVisit() {
  using namespace petopia;
  showDashboard();
- tap(382,382);
- tap(240,186);
- step(382,382,false,2000);
- assert(!adoption.adopted() && lineIndex==0 && allocated==1);
- shot("petopia-welcome.ppm");
- for(unsigned i=0;i<sizeof(welcomeLines)/sizeof(*welcomeLines);++i) tap(240,367);
- assert(allocated==4 || allocated==5);
- shot("petopia-overview.ppm");
- tap(240,268);
- shot("petopia-carousel.ppm");
- const auto initialPosition=carousel.position();
- const auto *scene=lv_obj_get_child(lv_scr_act(),0);
- tap(397,207);
- step(397,207,false,300);
- assert(carousel.position()==initialPosition+1 && !outgoingCat);
- assert(scene==lv_obj_get_child(lv_scr_act(),0));
- tap(82,207);
- step(82,207,false,300);
- assert(carousel.position()==initialPosition);
- tap(240,362); assert(carousel.confirming());
- shot("petopia-confirm.ppm");
- tap(184,414); assert(!carousel.confirming() && carousel.position()==initialPosition);
- tap(240,362); assert(carousel.confirming());
- prefs.failWrite=true;
- tap(294,414); assert(carousel.confirming() && !adoption.adopted() && !prefs.starterLength);
- prefs.failWrite=false;
- tap(294,414); assert(adoption.adopted() && adoption.pet().hasStarterFood);
- const auto savedId=adoption.pet().id;
- char savedName[nameCapacity];
- strcpy(savedName,adoption.pet().name);
- shot("petopia-adopted.ppm");
- tap(240,370);
- lv_obj_update_layout(caption);
- assert(lv_obj_get_height(caption) <= lv_obj_get_height(lv_obj_get_parent(caption)));
- tap(240,370);
- shot("petopia-home.ppm");
- showDashboard();
- assert(allocated==0);
- adoption=StarterAdoption{};
- tap(382,382);
- tap(240,186);
- assert(adoption.pet().id==savedId && !strcmp(adoption.pet().name,savedName) &&
-        adoption.pet().hasStarterFood);
- prefs.failWrite=true;
- tap(240,270); assert(adoption.pet().hasStarterFood);
- prefs.failWrite=false;
- tap(240,270); assert(!adoption.pet().hasStarterFood);
- tap(240,270); assert(!adoption.pet().hasStarterFood);
- showDashboard();
- adoption=StarterAdoption{};
- tap(382,382);
- tap(240,186);
- assert(adoption.pet().id==savedId && !adoption.pet().hasStarterFood);
- tap(56,229);
- assert(page==DASH && allocated==0);
- const auto originalSave = prefs.starter;
- tap(382,382);
- shot("petopia-menu.ppm");
- prefs.failWrite=true;
- tap(240,294);
- for(int pass=0;pass<3;++pass) {
-   step(240,294,false,2000);
-   assert(replayingIntro && !adoption.adopted() && !lineIndex);
-   for(unsigned i=0;i<sizeof(welcomeLines)/sizeof(*welcomeLines);++i) tap(240,367);
-   tap(240,268);
-   tap(240,362);
-   tap(294,414);
-   assert(adoption.adopted() && adoption.pet().hasStarterFood);
-   tap(240,370);
-   tap(240,370);
-   tap(240,270);
-   assert(!adoption.pet().hasStarterFood && prefs.starter==originalSave);
-   tap(240,147);
+ tap(382,382); assert(page==PETOPIA_ASSETS);
+ activePackRecord.revision=2;
+ showPetopia();
+ StarterRecord original{};
+ unsigned seen=0;
+ for(int i=0;i<25;i++) {
+   tap(240,i?294:186);
+   step(240,186,false,2000);
+   assert(!adoption.adopted() && lineIndex==0 && replayingIntro==bool(i));
+   for(unsigned n=0;n<sizeof(welcomeLines)/sizeof(*welcomeLines);++n){
+     assert(lineIndex==n);
+     lv_obj_update_layout(caption);
+     assert(lv_obj_get_height(caption)<=lv_obj_get_height(lv_obj_get_parent(caption)));
+     if(!i)shot(("line"+std::to_string(n)+".ppm").c_str());
+     tap(240,412);
+   }
+   if(!i)shot("choose.ppm");
+   tap(435,220);step(435,220,false,300);assert(carousel.position()==1&&!outgoingCat);
+   tap(43,220);step(43,220,false,300);assert(!carousel.position());
+   tap(240,391);assert(carousel.confirming());
+   if(!i)shot("confirm.ppm");
+   tap(178,405);assert(!carousel.confirming());
+   tap(240,391);
+   prefs.failWrite=true;
+   if(!i){tap(300,405);assert(!adoption.adopted());prefs.failWrite=false;}
+   tap(300,405);assert(adoption.adopted()&&adoption.pet().hasStarterFood);
+   unsigned coat=adoption.pet().appearance.coat;
+   seen|=1u<<coat;
+   if(!i)shot("awe.ppm");
+   tap(240,412);
+   if(!i)shot("name.ppm");
+   tap(240,412);
+   shot(("gift"+std::to_string(coat)+".ppm").c_str());
+   tap(240,412);tap(240,412);
+   step(240,412,false,450);
+   if(!i)shot("door.ppm");
+   if(i%2)tap(220,180);else step(220,180,false,3000);
+   shot(("room"+std::to_string(coat)+".ppm").c_str());
+   tap(214,359);step(214,359,false,300);
+   if(!i)shot("zoom.ppm");
+   tap(240,240);
+   if(!i){
+     prefs.failWrite=true;tap(140,150);assert(adoption.pet().hasStarterFood);
+     prefs.failWrite=false;tap(240,253);
+   }
+   tap(140,150);assert(!adoption.pet().hasStarterFood);
+   prefs.failWrite=false;
+   if(!i)original=prefs.starter;
+   assert(original==prefs.starter);
+   tap(56,229);
+   if(!i)tap(382,382);
+   assert(!replayingIntro && allocated==0);
  }
- step(240,147,false,2000);
- tap(56,229);
- assert(!replayingIntro && !adoption.adopted());
- prefs.failWrite=false;
- tap(240,186);
- assert(adoption.pet().id==savedId && !adoption.pet().hasStarterFood && prefs.starter==originalSave);
- tap(56,229);
- printf("PASS: replay adoption, feed, restart and restore original pet\n");
- assert(page==DASH && allocated==0);
- printf("PASS: first visit, two-way carousel, cancellation, save retry, first feeding and restart persistence\n");
+ assert(seen==15);
+ tap(240,186);assert(adoption.adopted()&&!adoption.pet().hasStarterFood);
+ tap(56,229);assert(page==DASH && !allocated);
+ puts("PASS: 4 coats, 25 adoption flows, close-ups, feeding, replay isolation, save retry");
 }
 
 int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;lv_disp_draw_buf_init(&db,buf,nullptr,480*40);static lv_disp_drv_t d;lv_disp_drv_init(&d);d.hor_res=480;d.ver_res=480;d.draw_buf=&db;d.flush_cb=flush;lv_disp_drv_register(&d);static lv_indev_drv_t in;lv_indev_drv_init(&in);in.type=LV_INDEV_TYPE_POINTER;in.read_cb=readTouch;lv_indev_drv_register(&in);
@@ -312,3 +285,4 @@ int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;
  if(getenv("PETOPIA_PACK")) { testArtworkInstall(); testFirstVisit(); }
  for(int i=0;i<100;i++){showOpen();showDashboard();}lv_mem_monitor_t m;lv_mem_monitor(&m);assert(m.free_size>8000);printf("PASS: fixed Home shortcuts, off-center row tap, swipe, center fade, back position, Wi-Fi and Petopia, 100 screen cycles; %u bytes free\n",unsigned(m.free_size));
 }
+

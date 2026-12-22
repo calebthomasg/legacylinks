@@ -13,18 +13,18 @@ static bool replayingIntro = false;
 static void showEntryMenu();
 static StarterCarousel carousel([](unsigned) { return 0; });
 static lv_obj_t *caption;
-static lv_obj_t *progress;
+static lv_obj_t *heading;
 static lv_obj_t *catViewport;
 static lv_obj_t *displayedCat;
 static lv_obj_t *outgoingCat;
 static lv_obj_t *confirmation;
 static lv_obj_t *carouselControls;
-static lv_obj_t *starterFoodButton;
+
 static unsigned lineIndex;
 
 static void showAssets();
 static void showWelcome();
-static void showOverview();
+
 static void showCarousel();
 static void showPetHome();
 
@@ -208,12 +208,14 @@ static void showTitle() {
 
 static const char *const welcomeLines[] = {
   "Welcome to Petopia, baby. I'm Minnie, and this is my Pet Shop.",
-  "Go on, pick one of these little fuzz balls to take home.",
-  "I dare you to pick a favorite. I'm down to five.",
-  "Whoever you pick can come treasure hunting with you.",
-  "Keep an eye on those treasure boxes. You might find another pet or a variation you haven't seen before.",
+  "Now, I hear you're looking for a little companion to take treasure hunting.",
+  "Well, you're in luck! I've got five of the sweetest little cats waiting for a home.",
+  "Come on over. Let me introduce you to these babies.",
+  "Now, don't ask me which one's my favorite. I've managed to narrow it down to five.",
+  "Whoever you choose can come treasure hunting with you.",
+  "And keep an eye on those treasure boxes. You might find another pet or a variation you've never seen before.",
   "I'm still looking for a few myself.",
-  "Use the arrows to meet my babies. When one steals your heart, tap theirs.",
+  "Use the arrows to meet these babies. When one steals your heart, tap theirs.",
 };
 
 static lv_obj_t *speech(const char *line, int y, int height = 92, int width = 292) {
@@ -224,28 +226,51 @@ static lv_obj_t *speech(const char *line, int y, int height = 92, int width = 29
   return words;
 }
 
-static void showWelcome() {
-  if (!background("shop", showWelcome)) return;
-  lineIndex = 0;
-  caption = speech(welcomeLines[0], 80);
-  control(lv_scr_act(), "Continue", 169, 345, 142, [](lv_event_t *) {
-    if (++lineIndex == sizeof(welcomeLines) / sizeof(*welcomeLines)) showOverview();
-    else lv_label_set_text(caption, welcomeLines[lineIndex]);
-  });
-  addBack();
-  animate(fadeCover(), coverOpacity, 255, 0, 300, 0, [](lv_anim_t *fade) {
-    lv_obj_del_async(static_cast<lv_obj_t *>(fade->var));
-  });
+static lv_obj_t *hit(lv_obj_t *parent,int x,int y,int w,int h,lv_event_cb_t cb) {
+  auto *area=surface(parent,x,y,w,h);
+  lv_obj_add_flag(area,LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(area,cb,LV_EVENT_CLICKED,nullptr);
+  return area;
 }
 
-static void showOverview() {
-  if (!background("overview", showOverview)) return;
-  if (!drawCat(lv_scr_act(), carousel.visibleCat(), 275, 348, 75)) {
-    errorScreen("Cat artwork unavailable. Open Artwork updates to retry.", showOverview, true);
-    return;
+static bool sprite(lv_obj_t *parent,const char *stem,int x,int y) {
+  auto *layer=new (std::nothrow) Layer;
+  if (!layer) return false;
+  if (loadLayer(*layer,stem,true)) {
+    heap_caps_free(layer->pixels);
+    delete layer;
+    return false;
   }
-  control(lv_scr_act(), "Meet the cats", 155, 245, 170, [](lv_event_t *) { showCarousel(); });
-  addBack();
+  auto *obj=lv_img_create(parent);
+  lv_img_set_src(obj,&layer->image);
+  lv_obj_set_pos(obj,x,y);
+  lv_obj_add_event_cb(obj,[](lv_event_t *e){
+    auto *l=static_cast<Layer*>(lv_event_get_user_data(e));
+    lv_img_cache_invalidate_src(&l->image);
+    heap_caps_free(l->pixels);
+    delete l;
+  },LV_EVENT_DELETE,layer);
+  return true;
+}
+
+static void introFrame() {
+  const bool counter=lineIndex<2;
+  if (!background(counter?"shop":lineIndex<4?"busy":"minnie",introFrame)) return;
+  caption=speech(welcomeLines[lineIndex],counter?72:292,92,320);
+  control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t*){
+    if (++lineIndex==sizeof(welcomeLines)/sizeof(*welcomeLines)) showCarousel();
+    else if (lineIndex==2 || lineIndex==4) introFrame();
+    else lv_label_set_text(caption,welcomeLines[lineIndex]);
+  });
+  if(counter) addBack();
+}
+
+static void showWelcome() {
+  lineIndex=0;
+  introFrame();
+  animate(fadeCover(),coverOpacity,255,0,300,0,[](lv_anim_t *fade){
+    lv_obj_del_async(static_cast<lv_obj_t*>(fade->var));
+  });
 }
 
 static void moveX(void *cat, int32_t x) { lv_obj_set_x(static_cast<lv_obj_t *>(cat), x); }
@@ -259,10 +284,10 @@ static void browse(bool next) {
   auto *incoming = drawCat(catViewport, carousel.visibleCat(), center + distance, 0, 220);
   if (!incoming) {
     carousel.move(!next);
-    lv_label_set_text(progress, "Cat artwork unavailable. Tap an arrow to retry.");
+    lv_label_set_text(heading, "Try again");
     return;
   }
-  lv_label_set_text_fmt(progress, "%u / %u", carousel.position() + 1, starterCount);
+  lv_label_set_text(heading, "Choose your first pet");
   outgoingCat = displayedCat;
   displayedCat = incoming;
   animate(outgoingCat, moveX, center, center - distance, 225);
@@ -272,17 +297,57 @@ static void browse(bool next) {
   });
 }
 
-static void showAdopted() {
-  // Keep the cat and close-up scene in place throughout the reveal.
-  caption = speech("", 37, 64, 238);
-  lv_label_set_text_fmt(caption, "Well, look at you two! This is %s.", adoption.pet().name);
-  control(lv_scr_act(), "Continue", 169, 346, 142, [](lv_event_t *event) {
-    lv_obj_del(lv_event_get_target(event));
-    lv_label_set_text(caption, "First snack's on me! Come back for food or something for dress-up.");
-    char goTo[nameCapacity + 7];
-    snprintf(goTo, sizeof(goTo), "Go to %s", adoption.pet().name);
-    control(lv_scr_act(), goTo, 130, 346, 220, [](lv_event_t *) { showPetHome(); });
+static void sparkle(int x,int y,unsigned delayMs) {
+  auto *star=surface(lv_scr_act(),x,y,24,24);
+  const uint32_t color=x%3?0xffdc47:0xffffff;
+  for(int k=0;k<5;++k){
+    const int w=4+4*k, h=24-4*k;
+    panel(surface(star,12-w/2,12-h/2,w,h),color,2);
+  }
+  animate(star,[](void *p,int32_t v){lv_obj_set_y(static_cast<lv_obj_t*>(p),v);},
+          y,y-60,650,delayMs,[](lv_anim_t *a){lv_obj_del_async(static_cast<lv_obj_t*>(a->var));});
+}
+
+static void leaveShop() {
+  if (!background("door",leaveShop)) return;
+  auto *tap=hit(lv_scr_act(),0,0,480,480,[](lv_event_t*){showPetHome();});
+  panel(tap,0x0f1d3a,0);
+  animate(tap,coverOpacity,255,0,280,0,[](lv_anim_t *a){
+    animate(static_cast<lv_obj_t*>(a->var),coverOpacity,0,255,310,2100,[](lv_anim_t*){showPetHome();});
   });
+}
+
+// Indexed by coats[] in Petopia.h. Both scenes use the same saved coat.
+struct Treat { const char *gift; const char *bag; };
+static constexpr Treat treats[]={{"gift0","bag0"},{"gift1","bag1"},{"gift2","bag2"},{"gift3","bag3"}};
+static_assert(sizeof(treats)/sizeof(*treats)==coatCount,"Missing snack artwork");
+
+static void showGift() {
+  if(!background(treats[adoption.pet().appearance.coat].gift,showGift)) return;
+  caption=speech("Now hold on, sugar! I always tuck a little snack in for the ride home.",319,66,314);
+  control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t *e){
+    lv_obj_del(lv_event_get_target(e));
+    lv_label_set_text_fmt(caption,"This one's for %s. Tap the bag on the shelf at home!",adoption.pet().name);
+    control(lv_scr_act(),"Pack 'Em Up!",148,390,184,[](lv_event_t*){leaveShop();},0x087d70);
+  });
+}
+
+static void showAdopted() {
+  if(!background("awe",showAdopted)) return;
+  for(int i=0;i<6;++i) sparkle(i%2?356+i*6:94-i*9,162+19*i,75*i);
+  caption=speech("Well, would you look at you two!",315,70,316);
+  control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t *e){
+    lv_obj_del(lv_event_get_target(e));
+    lv_label_set_text_fmt(caption,"That's %s. And yes, %s knows exactly how cute they are!",adoption.pet().name,adoption.pet().name);
+    control(lv_scr_act(),"Continue",160,390,160,[](lv_event_t*){showGift();});
+  });
+}
+
+static void roundKey(lv_obj_t *parent,const char *symbol,int x,lv_event_cb_t cb,uint32_t color,void *data=nullptr) {
+  auto *key=control(parent,symbol,x,368,74,cb,color,data);
+  lv_obj_set_height(key,74);
+  lv_obj_set_style_radius(key,37,0);
+  lv_obj_set_style_text_font(lv_obj_get_child(key,0),&lv_font_montserrat_24,0);
 }
 
 static void showConfirmation() {
@@ -291,17 +356,17 @@ static void showConfirmation() {
   lv_obj_add_flag(carouselControls, LV_OBJ_FLAG_HIDDEN);
   confirmation = surface(lv_scr_act(), 0, 0, displaySize, displaySize);
   lv_obj_add_flag(confirmation, LV_OBJ_FLAG_CLICKABLE);
-  auto *box = surface(confirmation, 94, 328, 292, 53);
+  auto *box = surface(confirmation, 94, 313, 292, 50);
   panel(box, 0x0f1d3a, 14);
   auto *prompt = message(box, "Take this little one home?", 8, 0, 276);
   lv_obj_center(prompt);
-  control(confirmation, LV_SYMBOL_CLOSE, 161, 390, 48, [](lv_event_t *) {
+  roundKey(confirmation, LV_SYMBOL_CLOSE, 143, [](lv_event_t *) {
     carousel.keepBrowsing();
     lv_obj_clear_flag(carouselControls, LV_OBJ_FLAG_HIDDEN);
     lv_obj_del(confirmation);
     confirmation = nullptr;
   }, 0xc44850);
-  control(confirmation, LV_SYMBOL_OK, 271, 390, 48, [](lv_event_t *event) {
+  roundKey(confirmation, LV_SYMBOL_OK, 263, [](lv_event_t *event) {
     static const char *const names[] = {"Biscuit", "Pepper", "Juniper", "Maple", "Pebble", "Clover", "Pippin", "Mochi",
                                          "Fig", "Bean", "Pickle", "Waffles", "Dumpling", "Olive", "Sprout", "Poppy"};
     const uint64_t high = esp_random();
@@ -312,9 +377,6 @@ static void showConfirmation() {
       lv_label_set_text(text, "Couldn't save. Tap the check to retry.");
       return;
     }
-    // The overlay blocks browsing up to the handoff. Keep it as the backdrop
-    // for the reveal and remove its controls once adoption is committed.
-    lv_obj_clean(confirmation);
     showAdopted();
   }, 0x087d70, prompt);
 }
@@ -329,21 +391,25 @@ static void showCarousel() {
     return;
   }
   carouselControls = surface(lv_scr_act(), 0, 0, displaySize, displaySize);
-  progress = message(carouselControls, "", 116, 69, 248);
-  lv_label_set_text_fmt(progress, "%u / %u", carousel.position() + 1, starterCount);
-  control(carouselControls, LV_SYMBOL_LEFT, 58, 184, 48, [](lv_event_t *) { browse(false); });
-  control(carouselControls, LV_SYMBOL_RIGHT, 374, 184, 48, [](lv_event_t *) { browse(true); });
-  auto *heart = control(carouselControls, "", 216, 340, 48, [](lv_event_t *) { showConfirmation(); }, 0xc44850);
-  static const lv_point_t heartShape[] = {
-    {0, 6}, {2, 2}, {6, 0}, {10, 2}, {12, 5}, {14, 2}, {18, 0},
-    {22, 2}, {24, 6}, {23, 10}, {12, 21}, {1, 10}, {0, 6}
-  };
-  auto *mark = lv_line_create(heart);
-  lv_line_set_points(mark, heartShape, sizeof(heartShape) / sizeof(*heartShape));
-  lv_obj_set_style_line_color(mark, navSand(), 0);
-  lv_obj_set_style_line_width(mark, 3, 0);
-  lv_obj_center(mark);
-  control(carouselControls, LV_SYMBOL_LEFT, 104, 91, 48, [](lv_event_t *) { showOverview(); });
+  heading=message(carouselControls,"Choose your first pet",82,61,316);
+  lv_obj_set_style_text_font(heading,&lv_font_montserrat_24,0);
+  lv_obj_set_style_text_color(heading,blue(),0);
+  static const lv_point_t left[]={{20,0},{0,20},{20,40}};
+  static const lv_point_t right[]={{0,0},{20,20},{0,40}};
+  for(int side=0;side<2;++side){
+    auto *arrow=lv_line_create(carouselControls);
+    lv_line_set_points(arrow,side?right:left,3);
+    lv_obj_set_style_line_width(arrow,6,0);
+    lv_obj_set_style_line_color(arrow,navSand(),0);
+    lv_obj_set_pos(arrow,side?428:32,203);
+  }
+  hit(carouselControls,6,170,86,106,[](lv_event_t*){browse(false);});
+  hit(carouselControls,388,170,86,106,[](lv_event_t*){browse(true);});
+  if(!sprite(carouselControls,"love",152,317)){
+    errorScreen("Heart artwork unavailable.",showCarousel,true);
+    return;
+  }
+  hit(carouselControls,172,335,136,118,[](lv_event_t*){showConfirmation();});
 }
 
 static void startIntro(bool replay) {
@@ -353,28 +419,55 @@ static void startIntro(bool replay) {
   showTitle();
 }
 
-static void showPetHome() {
-  if (!background("home", showPetHome)) return;
-  const auto &pet = adoption.pet();
-  if (!drawCat(lv_scr_act(), pet.appearance, 154, 305, 114)) {
-    errorScreen("Cat artwork unavailable. Open Artwork updates to retry.", showPetHome, true);
+static void showCloseUp() {
+  if(!background("zoom",showCloseUp)) return;
+  auto *cat=drawCat(lv_scr_act(),adoption.pet().appearance,140,133,248);
+  if(!cat){
+    errorScreen("Cat artwork unavailable.",showCloseUp,true);
     return;
   }
-  if (pet.hasStarterFood) {
-    caption = message(lv_scr_act(), "1 starter snack", 110, 220, 260);
-    lv_obj_set_style_text_color(caption, blue(), 0);
-    starterFoodButton = control(lv_scr_act(), "Feed", 176, 246, 128, [](lv_event_t *) {
-      if (adoption.feedStarterFood(saveStarter) == StarterAction::Saved) {
-        lv_label_set_text_fmt(caption, "%s enjoyed the snack!", adoption.pet().name);
-        lv_obj_del(starterFoodButton);
-        starterFoodButton = nullptr;
-      } else {
-        lv_label_set_text(caption, "Couldn't save. Tap Feed to retry.");
-      }
-    }, 0x087d70);
+  lv_obj_update_layout(cat);
+  // Scale every trait together around the cushion as the close-up comes in.
+  animate(cat,[](void *p,int32_t size){
+    auto *group=static_cast<lv_obj_t*>(p);
+    for(unsigned i=0;i<lv_obj_get_child_cnt(group);++i){
+      auto *part=lv_obj_get_child(group,i);
+      lv_img_set_pivot(part,124-lv_obj_get_x(part),240-lv_obj_get_y(part));
+      // Pivot is only for the transition. End on the exact original transform.
+      if(size==256) lv_img_set_pivot(part,0,0);
+      lv_img_set_zoom(part,(size*265+128)/256);
+    }
+  },165,256,245);
+  hit(lv_scr_act(),0,0,480,480,[](lv_event_t*){showPetHome();});
+  animate(fadeCover(),coverOpacity,160,0,160,0,[](lv_anim_t *a){
+    lv_obj_del_async(static_cast<lv_obj_t*>(a->var));
+  });
+}
+
+static void showPetHome() {
+  if (!background("home", showPetHome)) return;
+  const auto &pet=adoption.pet();
+  if(!drawCat(lv_scr_act(),pet.appearance,151,302,127)){
+    errorScreen("Cat artwork unavailable.",showPetHome,true);
+    return;
   }
-  if (replayingIntro) {
-    control(lv_scr_act(), "Replay Intro", 142, 123, 196, [](lv_event_t *) { startIntro(true); });
+  hit(lv_scr_act(),143,288,146,145,[](lv_event_t*){showCloseUp();});
+  panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);
+  if(pet.hasStarterFood) {
+    if(!sprite(lv_scr_act(),treats[pet.appearance.coat].bag,119,144)){
+      errorScreen("Snack artwork unavailable.",showPetHome,true);
+      return;
+    }
+    hit(lv_scr_act(),107,129,94,90,[](lv_event_t*){
+      if(adoption.feedStarterFood(saveStarter)!=StarterAction::Saved) {
+        errorScreen("Couldn't save the feeding. Your snack is still here.",showPetHome,false);
+        return;
+      }
+      showPetHome();
+      sparkle(174,300,0);
+      sparkle(220,292,110);
+      sparkle(245,314,220);
+    });
   }
   addBack();
 }
@@ -425,7 +518,7 @@ static void showPetopia() {
     return;
   }
   restoreAssetPack();
-  if (activePackSlot < 0) {
+  if (activePackSlot < 0 || activePackRecord.revision < 2) {
     showAssets();
     return;
   }
