@@ -1,0 +1,57 @@
+name: Stage verified Petopia adoption payload
+on:
+  push:
+    branches: [trailhead/stage-petopia-0.1.37]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7df48ada9e6d31c4a66c3b9338fb65307a2fb671
+      - uses: actions/checkout@v4
+        with:
+          ref: ec1a8460025ed97c20ba084f548847bc09699365
+          path: artwork-source
+          sparse-checkout-cone-mode: false
+          sparse-checkout: device/trailhead/artwork/petopia-2.pack.gz
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50968236499
+          name: dinglehopper-0.1.37-local-upload
+          path: ${{ runner.temp }}/payload
+      - run: |
+          set -euo pipefail
+          cd public/firmware/trailhead
+          mkdir -p releases/0.1.37
+          bin=releases/0.1.37/trailhead-0.1.37-app.bin
+          pack=petopia/releases/petopia-2.pack
+          test ! -e "$bin" && test ! -e "$pack" || exit 1
+          cp "$RUNNER_TEMP/payload/trailhead-0.1.37-app.bin" "$bin"
+          gzip -dc "$GITHUB_WORKSPACE/artwork-source/device/trailhead/artwork/petopia-2.pack.gz" > "$pack"
+          echo "f630573f02f78dc0b46011f710433ca058e4aa421f30e4cf710116cd0846d650  $bin" | sha256sum -c -
+          echo "c831afa64c4ae2371ebaaf11db38e47f93e7e440b6fbecc1c568bcd218110d3e  $pack" | sha256sum -c -
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('test.json')
+          m=json.loads(p.read_text())
+          r=m['release']
+          assert m['channel']=='test' and r['version']=='0.1.36'
+          b=pathlib.Path('releases/0.1.37/trailhead-0.1.37-app.bin')
+          assert 4096<b.stat().st_size<=4194304 and b.read_bytes()[0]==233
+          r.update(version='0.1.37',url='https://www.legacylinks.io/firmware/trailhead/'+str(b),sha256='f630573f02f78dc0b46011f710433ca058e4aa421f30e4cf710116cd0846d650',size=b.stat().st_size,notes='Petopia adoption, coat-matched snacks and tap-to-zoom. Stay on Wi-Fi for the new artwork.')
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          p=pathlib.Path('petopia/test.json')
+          a=json.loads(p.read_text())
+          assert a['revision']==1
+          a.update(revision=2,sha256='c831afa64c4ae2371ebaaf11db38e47f93e7e440b6fbecc1c568bcd218110d3e',size=7422621)
+          p.write_text(json.dumps(a,indent=2)+'\n')
+          PY
+          git add -f -- "$bin" "$pack" test.json petopia/test.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Stage Dinglehopper v0.1.37 and compatible Petopia artwork pack 2'
+          git push origin HEAD:refs/heads/release/dinglehopper-0.1.37-test
