@@ -157,7 +157,7 @@ static void startRadio();static bool setWifiEnabled(bool enabled);static void sh
 namespace petopia {
  static const char *artworkUpdateSummary();
  static bool artworkInstallBusy();
- static void checkArtworkNow();
+
 }
 static void showConnectionStatus();static void showPetopia();
 static void showGpsDiagnostic();
@@ -589,6 +589,7 @@ document.getElementById('upload').onclick=()=>{
  });server.begin();
 }
 
+static bool catalogPending=false;
 static lv_obj_t *cloudProgress=nullptr, *cloudArtworkStatus=nullptr;
 static void showUpdates(){
  clearPage(UPDATES);navBackground();navTitle(4,"Firmware Updates");
@@ -614,8 +615,14 @@ static void showUpdates(){
   navLabel(cloudRelease.notes,346,270,&lv_font_montserrat_16);
  }else{
   navMenuRow(menu,"Check for updates",[](lv_event_t*){
-   petopia::checkArtworkNow();
-   startCloudJob(false);showUpdates();
+   if(petopia::artworkInstallBusy()){
+    catalogPending=true;
+    snprintf(cloudMessage,sizeof(cloudMessage),"Finishing artwork check first...");
+   }else{
+    catalogPending=false;
+    startCloudJob(false);
+   }
+   showUpdates();
   });
  }
  cloudArtworkStatus=navLabel(petopia::artworkUpdateSummary(),400,230,&lv_font_montserrat_14);
@@ -624,13 +631,19 @@ static void showUpdates(){
  backArrow([](lv_event_t*){showSettings();},navSand());
 }
 static void serviceCloudUpdates(uint32_t now){
+ if(page!=UPDATES)catalogPending=false;
+ if(catalogPending&&!cloudBusy&&!petopia::artworkInstallBusy()){
+  catalogPending=false;
+  startCloudJob(false);
+  showUpdates();
+ }
  bool changed=receiveCloudEvent();
  if(changed){if(page==UPDATES){if(cloudBusy&&cloudProgress)lv_label_set_text(cloudProgress,cloudMessage);else showUpdates();}else if(page==SETTINGS)showSettings();}
  if(cloudRestart){rebootPending=true;rebootAt=now+2000;cloudRestart=false;}
  static bool wasOnline=false;static uint32_t onlineAt=0,lastCheck=0;static bool checked=false;
  bool online=WiFi.status()==WL_CONNECTED;
  if(online&&!wasOnline){onlineAt=now;checked=false;}wasOnline=online;
- if(online&&time(nullptr)>=firstValidClockTime&&!petopia::artworkInstallBusy()&&!cloudBusy&&!otaEnabled&&!uploadAllowed&&!rebootPending&&!connecting&&!scanning&&!scheduledAction&&((!checked&&now-onlineAt>10000)||(checked&&now-lastCheck>21600000))){
+ if(page!=UPDATES&&page!=LOCAL_UPDATES&&online&&time(nullptr)>=firstValidClockTime&&!petopia::artworkInstallBusy()&&!cloudBusy&&!otaEnabled&&!uploadAllowed&&!rebootPending&&!connecting&&!scanning&&!scheduledAction&&((!checked&&now-onlineAt>10000)||(checked&&now-lastCheck>21600000))){
   if(startCloudJob(false)){checked=true;lastCheck=now;if(page==UPDATES)showUpdates();}
  }
 }
@@ -768,7 +781,7 @@ void loop(){
  nfcI2cCheck::service(millis());
  trailheadField::service(millis());
  if(!trailheadField::downloading)serviceCloudUpdates(now);
- petopia::serviceAssetUpdates(now,trailheadField::downloading||cloudBusy||otaEnabled||uploadAllowed||rebootPending||connecting||scanning||scheduledAction);
+ petopia::serviceAssetUpdates(now,page==UPDATES||page==LOCAL_UPDATES||trailheadField::downloading||cloudBusy||otaEnabled||uploadAllowed||rebootPending||connecting||scanning||scheduledAction);
  if(page==UPDATES && cloudArtworkStatus)updateLabel(cloudArtworkStatus,petopia::artworkUpdateSummary());
  if(browsingNetworks && !cloudBusy && !otaEnabled && !scanning && !connecting && !scheduledAction && now-scanCompletedAt>=15000)scanRequested=true;
  serviceRequestedScan(browsingNetworks);

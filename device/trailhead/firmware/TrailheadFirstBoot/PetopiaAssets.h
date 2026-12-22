@@ -190,10 +190,10 @@ static void assetWorker(void *) {
 }
 
 static bool artworkInstallBusy() { return petopiaAssetsBusy; }
-static void checkArtworkNow() { assetRetryRequested = true; }
+
 
 static const char *artworkUpdateSummary() {
-  if (petopiaAssetsBusy) return "Petopia artwork: updating";
+  if (petopiaAssetsBusy) return "Checking artwork...";
   if (assetFailed && (activePackSlot < 0 || activePackRecord.revision < 2)) return "Petopia artwork: retry pending";
   return (activePackSlot < 0 || activePackRecord.revision < 2) ? "Petopia artwork: preparing" : "Petopia artwork: ready";
 }

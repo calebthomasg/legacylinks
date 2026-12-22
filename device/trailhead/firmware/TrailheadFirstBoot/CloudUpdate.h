@@ -9,7 +9,7 @@
 #include <mbedtls/sha256.h>
 #include <cJSON.h>
 #include "ReleasePolicy.h"
-#define TRAILHEAD_VERSION "0.1.38"
+#define TRAILHEAD_VERSION "0.1.39"
 static const char *CATALOG_URL="https://www.legacylinks.io/firmware/trailhead/test.json";
 struct CloudRelease { char version[24],url[200],sha256[65],notes[161];uint32_t size; };
 struct CloudEvent { bool done,available,restart; char text[160];CloudRelease release; };
@@ -43,12 +43,24 @@ static bool parseRelease(const char *body,CloudRelease &out,bool &empty){
  if(ok){snprintf(out.version,sizeof(out.version),"%s",version);snprintf(out.url,sizeof(out.url),"%s",url);snprintf(out.sha256,sizeof(out.sha256),"%s",sha);snprintf(out.notes,sizeof(out.notes),"%s",notes);out.size=(uint32_t)size->valuedouble;}
  cJSON_Delete(root);return ok;
 }
-static esp_http_client_handle_t openCloudHTTP(const char *url){
+static esp_http_client_handle_t openCloudHTTP(const char *url, char *reason=nullptr, size_t cap=0){
  esp_http_client_config_t cfg={};cfg.url=url;cfg.crt_bundle_attach=esp_crt_bundle_attach;cfg.timeout_ms=15000;cfg.disable_auto_redirect=true;cfg.buffer_size=4096;cfg.user_agent="Trailhead/" TRAILHEAD_VERSION;
- auto client=esp_http_client_init(&cfg);if(!client)return nullptr;
+ auto client=esp_http_client_init(&cfg);if(!client){if(reason)snprintf(reason,cap,"Cannot start secure client. Restart and retry.");return nullptr;}
  esp_http_client_set_header(client,"Accept-Encoding","identity");esp_http_client_set_header(client,"Cache-Control","no-cache");
- if(esp_http_client_open(client,0)!=ESP_OK){esp_http_client_cleanup(client);return nullptr;}
- if(esp_http_client_fetch_headers(client)<0||esp_http_client_get_status_code(client)!=200){esp_http_client_close(client);esp_http_client_cleanup(client);return nullptr;}
+ esp_err_t result=esp_http_client_open(client,0);
+ if(result!=ESP_OK){
+  if(reason)snprintf(reason,cap,"Secure connection failed (0x%x). Try Local upload.",unsigned(result));
+  esp_http_client_cleanup(client);return nullptr;
+ }
+ const auto headers=esp_http_client_fetch_headers(client);
+ const int status=esp_http_client_get_status_code(client);
+ if(headers<0||status!=200){
+  if(reason){
+   if(headers<0)snprintf(reason,cap,"Catalog reply incomplete. Try Local upload.");
+   else snprintf(reason,cap,"Catalog HTTP %d. Try Local upload.",status);
+  }
+  esp_http_client_close(client);esp_http_client_cleanup(client);return nullptr;
+ }
  return client;
 }
 static void closeCloudHTTP(esp_http_client_handle_t client){esp_http_client_close(client);esp_http_client_cleanup(client);}
@@ -96,8 +108,14 @@ static void cloudWorker(void*){
        millis()-clockWaitStarted<20000)vTaskDelay(pdMS_TO_TICKS(100));
  if(time(nullptr)<firstValidClockTime){cloudPost("Cannot set clock for secure updates. Check internet and retry.",true);vTaskDelete(nullptr);return;}
  if(job.install){downloadCloudRelease(job.release);vTaskDelete(nullptr);return;}
- auto client=openCloudHTTP(CATALOG_URL);
- if(!client){cloudPost("Cannot reach update catalog. Check internet or try later.",true);vTaskDelete(nullptr);return;}
+ char reason[112]={};
+ auto client=openCloudHTTP(CATALOG_URL,reason,sizeof(reason));
+ if(!client && WiFi.status()==WL_CONNECTED){
+  cloudPost("Retrying catalog once...");
+  vTaskDelay(pdMS_TO_TICKS(1500));
+  client=openCloudHTTP(CATALOG_URL,reason,sizeof(reason));
+ }
+ if(!client){cloudPost(WiFi.status()==WL_CONNECTED?reason:"Wi-Fi disconnected. Reconnect in Settings.",true);vTaskDelete(nullptr);return;}
  char body[4097];
  const bool ok = readCloudIndex(client, body, sizeof(body));
  closeCloudHTTP(client);
