@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.38",
+    "version": "0.1.39",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.38/trailhead-0.1.38-app.bin",
-    "size": 2254880,
-    "sha256": "d8b5c16524908050204a505ef01f4ed15293ca7584b63afdb83513e999d230eb",
-    "notes": "Petopia touch fix, arrow navigation and clearer dialogue. Tap the arrow to leave the shop."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.39/trailhead-0.1.39-app.bin",
+    "size": 2255376,
+    "sha256": "2e0b35da1814cbfa30b6a683b0c2f8535596843bd915c7e6e01fcf627bec36a8",
+    "notes": "Independent firmware and artwork checks, improved connection errors and Petopia touch fixes."
   }
 }
