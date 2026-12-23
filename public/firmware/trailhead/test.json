@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.41",
+    "version": "0.1.42",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.41/trailhead-0.1.41-app.bin",
-    "size": 3542304,
-    "sha256": "8e68a39572b2bed61250729da9431339a6b39f890cb0f697c1e755d2934b3036",
-    "notes": "Petopia: tap your cat to zoom in and watch it settle, blink, sniff and sway its tail. Tap again to return."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.42/trailhead-0.1.42-app.bin",
+    "size": 3594192,
+    "sha256": "965f850070a73a1cc54314f00fe9158ce602fc63c9b7fb77017d05d1c113f9be",
+    "notes": "Backup DNS option for Wi-Fi updates. Petopia: tap the bag to feed your cat and see its glow."
   }
 }
