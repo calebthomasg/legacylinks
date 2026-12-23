@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.40",
+    "version": "0.1.41",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.40/trailhead-0.1.40-app.bin",
-    "size": 3539648,
-    "sha256": "a3489ca95dfd6408337a9c5bca4d9fbcf52906ad19e11bfcfc530fe197626031",
-    "notes": "Petopia: redesigned adoption story, speech bubbles and tap arrows. Try Developer Mode to replay without changing your pet."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.41/trailhead-0.1.41-app.bin",
+    "size": 3542304,
+    "sha256": "8e68a39572b2bed61250729da9431339a6b39f890cb0f697c1e755d2934b3036",
+    "notes": "Petopia: tap your cat to zoom in and watch it settle, blink, sniff and sway its tail. Tap again to return."
   }
 }
