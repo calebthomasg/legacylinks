@@ -120,6 +120,9 @@ enum class StarterAction { Saved, Unavailable, InvalidIdentity, SaveFailed };
 class StarterAdoption {
  public:
   const StarterPet &pet() const { return pet_; }
+  // A consumed snack is the only possible charge source until abilities
+  // can be spent. Preserve the version 1 save layout, including older meals.
+  bool charged() const { return adopted() && !pet_.hasStarterFood; }
   bool adopted() const { return pet_.id != 0; }
   bool restore(const StarterRecord &bytes) { return decodeStarterPet(bytes, pet_); }
 

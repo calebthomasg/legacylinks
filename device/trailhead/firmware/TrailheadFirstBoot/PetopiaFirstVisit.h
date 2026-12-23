@@ -70,6 +70,24 @@ static lv_obj_t *message(lv_obj_t *parent, const char *text, int x, int y, int w
   return out;
 }
 
+#include "IntroBoards.h"
+// Same navy pixels and 90-degree join as the selection artboard.
+static void petArrow(bool right,lv_event_cb_t action){
+  static lv_img_dsc_t icons[2]{};
+  auto &icon=icons[right?1:0];
+  icon.header.cf=LV_IMG_CF_TRUE_COLOR_ALPHA;
+  icon.header.w=32;icon.header.h=50;
+  icon.data_size=sizeof(boards::back);
+  icon.data=right?boards::next:boards::back;
+  auto *key=surface(lv_scr_act(),right?390:0,185,90,110);
+  lv_obj_add_flag(key,LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(key,action,LV_EVENT_CLICKED,nullptr);
+  auto *img=lv_img_create(key);
+  lv_img_set_src(img,&icon);
+  lv_obj_set_pos(img,right?33:25,30);
+  lv_obj_clear_flag(img,LV_OBJ_FLAG_CLICKABLE);
+}
+
 static void errorScreen(const char *text, void (*retry)(), bool cardRelated) {
   clearPage(PETOPIA_PLAY);
   navBackground();
@@ -83,7 +101,7 @@ static void errorScreen(const char *text, void (*retry)(), bool cardRelated) {
       assetRepairRequested = true;
       showAssets();
     });
-  backArrow([](lv_event_t *) { showDashboard(); }, navSand());
+  petArrow(false,[](lv_event_t *) { showDashboard(); });
 }
 
 struct SceneImage {
@@ -91,7 +109,7 @@ struct SceneImage {
   uint8_t *pixels = nullptr;
 };
 
-#include "IntroBoards.h"
+
 
 // Decode directly into the same PSRAM buffer used for SD scenes.
 static bool decodeBoard(uint16_t *dst,unsigned index) {
@@ -197,7 +215,7 @@ static lv_obj_t *drawCat(lv_obj_t *parent, CatAppearance appearance, int x, int 
 }
 
 static void addBack() {
-  control(lv_scr_act(), LV_SYMBOL_LEFT, 32, 206, 48, [](lv_event_t *) {
+  petArrow(false,[](lv_event_t *) {
     if (replayingIntro) showEntryMenu();
     else showDashboard();
   });
@@ -323,15 +341,7 @@ static void sparkle(int x,int y,unsigned delayMs) {
 
 static void leaveShop() {
   if (!background("door",leaveShop)) return;
-  // One continuous right-angle chevron, matching the artboards.
-  auto *key=hit(lv_scr_act(),390,185,90,110,[](lv_event_t*){showPetHome();});
-  panel(surface(key,15,23,64,64),0xf6f3e9,32);
-  for(int y=-22;y<=22;++y) {
-    int a=y<0?-y:y;
-    int left=a-4 < -2 ? -2 : a-4;
-    int right=a+4 > 40-a ? 40-a : a+4;
-    panel(surface(key,57-right,55+y,right-left+1,1),0x0b2b52,0);
-  }
+  petArrow(true,[](lv_event_t*){showPetHome();});
   animate(fadeCover(),coverOpacity,255,0,280,0,[](lv_anim_t *a){
     lv_obj_del_async(static_cast<lv_obj_t*>(a->var));
   });
@@ -461,6 +471,54 @@ static void showCloseUp() {
   });
 }
 
+static void showFood();
+static void playMeal(){
+  if(!background("home",showPetHome)) return;
+  panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);
+  auto *cat=roomCat(false,true);
+  if(!cat || !cat->timer || !sprite(lv_scr_act(),bags[adoption.pet().appearance.coat],119,144)){
+    showPetHome();
+    return;
+  }
+  cat->bag=lv_obj_get_child(lv_scr_act(),-1);
+  lv_img_set_pivot(cat->bag,35,33);
+  for(int i=0;i<6;i++){
+    cat->bites[i]=surface(lv_scr_act(),0,0,9,9);
+    panel(cat->bites[i],i%2?0x965024:0xf4b44c,5);
+  }
+  if(sprite(lv_scr_act(),"love",105,208)){
+    cat->heart=lv_obj_get_child(lv_scr_act(),-1);
+    lv_img_set_pivot(cat->heart,88,80);
+    lv_obj_add_flag(cat->heart,LV_OBJ_FLAG_HIDDEN);
+  }
+  cat->start=lv_tick_get();
+  cat->mealFrame(0);
+}
+
+static void showFood(){
+  if(!adoption.pet().hasStarterFood){showPetHome();return;}
+  if(!background(nullptr,showFood,22)) return;
+  if(!sprite(lv_scr_act(),bags[adoption.pet().appearance.coat],199,214)){
+    errorScreen("Snack artwork unavailable.",showFood,true);
+    return;
+  }
+  auto *bag=lv_obj_get_child(lv_scr_act(),-1);
+  lv_img_set_pivot(bag,35,33);
+  animate(bag,[](void *p,int32_t z){lv_img_set_zoom(static_cast<lv_obj_t*>(p),z);},256,582,260);
+  auto *text=message(lv_scr_act(),"",95,82,290);
+  lv_obj_set_style_text_color(text,blue(),0);
+  lv_label_set_text_fmt(text,"Do you want to feed\n%s?",adoption.pet().name);
+  hit(lv_scr_act(),114,342,104,102,[](lv_event_t*){showPetHome();});
+  hit(lv_scr_act(),262,342,104,102,[](lv_event_t*){
+    // Commit inventory and charge together before the first animation frame.
+    if(adoption.feedStarterFood(saveStarter)!=StarterAction::Saved){
+      errorScreen("Couldn't save. Your snack is still here.",showFood,false);
+      return;
+    }
+    playMeal();
+  });
+}
+
 static void showPetHome() {
   if (!background("home", showPetHome)) return;
   const auto &pet=adoption.pet();
@@ -476,16 +534,7 @@ static void showPetHome() {
       errorScreen("Snack artwork unavailable.",showPetHome,true);
       return;
     }
-    hit(lv_scr_act(),107,129,94,90,[](lv_event_t*){
-      if(adoption.feedStarterFood(saveStarter)!=StarterAction::Saved) {
-        errorScreen("Couldn't save the feeding. Your snack is still here.",showPetHome,false);
-        return;
-      }
-      showPetHome();
-      sparkle(174,300,0);
-      sparkle(220,292,110);
-      sparkle(245,314,220);
-    });
+    hit(lv_scr_act(),107,129,94,90,[](lv_event_t*){showFood();});
   }
   addBack();
 }

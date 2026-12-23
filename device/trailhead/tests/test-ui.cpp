@@ -209,11 +209,25 @@ static void testFirstVisit() {
      }
    }
    tap(240,240);step(240,240,false,250);
+   assert(!adoption.charged());
+   tap(140,150);step(0,0,false,400);
+   shot(("food"+std::to_string(coat)+".ppm").c_str());
+   tap(164,392);assert(adoption.pet().hasStarterFood && !adoption.charged());
+   tap(140,150);
    if(!i){
-     prefs.failWrite=true;tap(140,150);assert(adoption.pet().hasStarterFood);
+     prefs.failWrite=true;tap(314,392);assert(adoption.pet().hasStarterFood);
      prefs.failWrite=false;tap(240,253);
    }
-   tap(140,150);assert(!adoption.pet().hasStarterFood);
+   tap(314,392);assert(!adoption.pet().hasStarterFood && adoption.charged());
+   tap(314,392);
+   step(0,0,false,750);
+   if(!i)shot("pour.ppm");
+   step(0,0,false,840);
+   if(!i)shot("heart.ppm");
+   step(0,0,false,1600);
+   shot(("charged"+std::to_string(coat)+".ppm").c_str());
+   tap(214,359);step(0,0,false,1000);if(!i)shot("chargedZoom.ppm");
+   tap(240,240);step(0,0,false,300);
    prefs.failWrite=false;
    if(!i)original=prefs.starter;
    assert(original==prefs.starter);

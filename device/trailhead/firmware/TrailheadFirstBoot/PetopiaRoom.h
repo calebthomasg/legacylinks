@@ -130,8 +130,55 @@ struct RoomCat {
     return -1;
   }
 
+  bool feeding=false;
+  lv_obj_t *bag=nullptr,*heart=nullptr,*bites[6]{},*glow[4]{};
+  void mealFrame(int t){
+    if(!bag) return;
+    if(t>=2650){showPetHome();return;}
+    int retreat=t<300?t:300;
+    int flight=t<300?0:t<880?t-300:580;
+    int tilt=t<640?0:t<960?t-640:320;
+    int x=199-80*retreat/300-35*flight/580;
+    int y=214-70*retreat/300+82*flight/580-42*pulse(flight,580)/100;
+    lv_obj_set_pos(bag,x,y);
+    lv_img_set_zoom(bag,582-326*retreat/300);
+    lv_img_set_angle(bag,1230*tilt/320);
+    if(t>=1580) lv_obj_add_flag(bag,LV_OBJ_FLAG_HIDDEN);
+    for(int i=0;i<6;i++){
+      int u=t-900-100*i;
+      if(u<0 || u>=440){lv_obj_add_flag(bites[i],LV_OBJ_FLAG_HIDDEN);continue;}
+      lv_obj_clear_flag(bites[i],LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_pos(bites[i],143+44*u/440+(i%3)*3,270+80*u*u/(440*440));
+    }
+    int chew=t<1290?0:pulse((t-1290)%310,310);
+    pose(foot-14*chew/100,2*chew/100,chew,0);
+    if(heart && t>=1950){
+      lv_obj_clear_flag(heart,LV_OBJ_FLAG_HIDDEN);
+      lv_img_set_zoom(heart,75+35*pulse(t-1950,650)/100);
+      lv_obj_set_y(heart,205-(t-1950)/12);
+    }
+  }
+  void addAura(){
+    static const uint32_t colors[]={0xcfffff,0xffef79,0xc8a9ff,0xffd0a4};
+    int offset=close?6:4;
+    for(int i=0;i<4;i++){
+      auto *edge=lv_img_create(group);
+      glow[i]=edge;
+      lv_img_set_src(edge,&image);
+      lv_obj_set_pos(edge,20+(i==0?-offset:i==1?offset:0),22+(i==2?-offset:i==3?offset:0));
+      lv_obj_set_style_img_recolor(edge,lv_color_hex(colors[adoption.pet().appearance.coat]),0);
+      lv_obj_set_style_img_recolor_opa(edge,LV_OPA_COVER,0);
+      lv_obj_move_background(edge);
+    }
+  }
+
   void tick(){
     uint32_t age=lv_tick_elaps(start);
+    if(feeding && bag){mealFrame(age);return;}
+    if(glow[0]){
+      int opacity=85+pulse(age%2100,2100);
+      for(auto *edge:glow)lv_obj_set_style_img_opa(edge,opacity,0);
+    }
     if(leaving){
       uint32_t t=lv_tick_elaps(exitAt);
       if(t>=220){ showPetHome(); return; }
@@ -160,10 +207,10 @@ struct RoomCat {
   }
 };
 
-static RoomCat *roomCat(bool close){
+static RoomCat *roomCat(bool close,bool feeding=false){
   auto *cat=new (std::nothrow) RoomCat;
   if(!cat || !cat->prepare(adoption.pet().appearance)){delete cat;return nullptr;}
-  cat->close=close;
+  cat->close=close; cat->feeding=feeding;
   cat->start=lv_tick_get();
   cat->wagAt=700+esp_random()%550;
   cat->blinkAt=1300+esp_random()%1500;
@@ -176,6 +223,7 @@ static RoomCat *roomCat(bool close){
   lv_img_set_src(image,&cat->image);
   lv_obj_set_pos(image,20,22);
   roomContrast(cat->group);
+  if(!feeding && adoption.charged()) cat->addAura();
   for(unsigned i=0;i<lv_obj_get_child_cnt(cat->group);i++)
     lv_img_set_pivot(lv_obj_get_child(cat->group,i),120,RoomCat::foot);
   lv_obj_add_event_cb(cat->group,[](lv_event_t *e){

@@ -38,3 +38,13 @@ Pending card-removal check: with power off, remove the card, boot once, then pow
 Use Settings → Firmware updates to install test-channel builds. On wall power, confirm a clean boot and saved Wi-Fi reconnect. Open Pets, change each feature, mix coat and pattern, and return via Back to dial. Repeat after a restart. Test the embedded fallback by powering down, removing the card, and rebooting. Power down before reinserting the card. Check the screen for drift and touch offset, and verify Settings, Wi-Fi, local upload, and Check for updates. Check GPS separately in the workflow actually used with the prototype. The supplied sketch has no GNSS receiver driver. Record observations before promoting this image.
 
 The fallback USB recovery procedure may be needed if the application cannot boot. The repository's existing OTA implementation does not automatically roll back a valid but nonbooting image.
+
+### Petopia navigation and feeding · 0.1.42
+
+Use the artist's shop chevrons from tools/intro.cjs throughout Petopia, including home, close-ups, menus and the doorway. Preserve the right angle, orientation and proportions. Use a contrasting foreground on the illustration and an invisible touch target. Never add circular backplates or substitute text glyphs. Preserve the supplied speech bubbles and tap-by-tap progression.
+
+Tap the shelf bag to preview the matching snack. Cancel leaves inventory alone. Confirmation must save before pouring, chewing and showing the charged aura. Replay stays isolated. With one starter meal, adopted pets without that meal count as charged, including existing saves. Before adding repeatable food or spending an ability, migrate to an independent persisted charge state.
+
+### Firmware Updates · 0.1.42
+
+Backup DNS is opt-in and saved. If the network cannot resolve the update host, enable Backup DNS on the idle Firmware Updates screen and check again. This temporarily tries Cloudflare 1.1.1.1 for the lookup and restores the network resolver. HTTPS verification and checksum validation remain mandatory. It requires working Wi-Fi and a network that permits that DNS traffic. Older builds may need Local upload or another network once.

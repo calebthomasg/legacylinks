@@ -207,7 +207,7 @@ static void showAssets() {
     navAction("Open Petopia", 256, [](lv_event_t *) { showPetopia(); });
   if (!petopiaAssetsBusy)
     navAction("Check now", 317, [](lv_event_t *) { assetRetryRequested = true; });
-  backArrow([](lv_event_t *) { showDashboard(); }, navSand());
+  petArrow(false,[](lv_event_t *) { showDashboard(); });
 }
 
 static void serviceAssetUpdates(uint32_t now, bool otherUpdateBusy) {

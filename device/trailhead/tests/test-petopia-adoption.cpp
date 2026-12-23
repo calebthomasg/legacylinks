@@ -62,11 +62,14 @@ int main() {
   assert(reopened.pet().hasStarterFood);
   assert(reopened.feedStarterFood(fail) == StarterAction::SaveFailed);
   assert(reopened.pet().hasStarterFood);
+  assert(!reopened.charged());
   assert(reopened.feedStarterFood(save) == StarterAction::Saved);
+  assert(!reopened.charged());
   assert(reopened.feedStarterFood(save) == StarterAction::Unavailable);
 
   StarterAdoption afterFeeding;
   assert(afterFeeding.restore(stored));
+  assert(afterFeeding.charged());
   assert(afterFeeding.pet().id == id && !afterFeeding.pet().hasStarterFood && writes == 2);
   stored[9] = coatCount;
   assert(!afterFeeding.restore(stored));
