@@ -64,7 +64,7 @@ int main() {
   assert(reopened.pet().hasStarterFood);
   assert(!reopened.charged());
   assert(reopened.feedStarterFood(save) == StarterAction::Saved);
-  assert(!reopened.charged());
+  assert(reopened.charged());
   assert(reopened.feedStarterFood(save) == StarterAction::Unavailable);
 
   StarterAdoption afterFeeding;
