@@ -141,51 +141,64 @@ static void testFirstVisit() {
  tap(382,382); assert(page==PETOPIA_ASSETS);
  activePackRecord.revision=2;
  showPetopia();
+ for(const char *name:starterNames) {
+   for(bool gift:{false,true}) {
+     auto *label=personalize(gift,name);
+     lv_obj_update_layout(label);
+     assert(lv_obj_get_y(label)+lv_obj_get_height(label)<(gift?175:137));
+     lv_obj_del(label);
+   }
+ }
  StarterRecord original{};
  unsigned seen=0;
  for(int i=0;i<25;i++) {
    tap(240,i?294:186);
    step(240,186,false,2000);
    assert(!adoption.adopted() && lineIndex==0 && replayingIntro==bool(i));
-   for(unsigned n=0;n<sizeof(welcomeLines)/sizeof(*welcomeLines);++n){
+   for(unsigned n=0;n<10;++n){
      assert(lineIndex==n);
-     lv_obj_update_layout(caption);
-     assert(lv_obj_get_height(caption)<=lv_obj_get_height(lv_obj_get_parent(caption)));
      if(!i)shot(("line"+std::to_string(n)+".ppm").c_str());
-     step(359,389,false,500);
-     step(359,389,true,90);
-     freshReport=false;step(359,389,false,120);freshReport=true;
+     step(435,240,false,500);
+     step(435,240,true,90);
+     freshReport=false;step(435,240,false,120);freshReport=true;
      assert(lineIndex==n);
-     step(359,389,true,120);step(359,389,false,30);
-     step(359,389,true,90);assert(lineIndex==n);
-     step(359,389,false,120);
-     step(359,389,true,75); step(359,389,false,120);
+     step(435,240,true,120);step(435,240,false,30);
+     step(435,240,true,90);assert(lineIndex==n);
+     step(435,240,false,120);
+     step(435,240,true,75); step(435,240,false,120);
      assert(lineIndex==n+1 && !carousel.confirming());
    }
+   step(240,391,false,3000);
+   assert(!carousel.confirming() && !adoption.adopted());
    if(!i)shot("choose.ppm");
    tap(435,220);step(435,220,false,300);assert(carousel.position()==1&&!outgoingCat);
    tap(43,220);step(43,220,false,300);assert(!carousel.position());
    tap(240,391);assert(carousel.confirming());
    if(!i)shot("confirm.ppm");
+   tap(435,240);assert(!carousel.confirming() && carousel.position()==1);
+   tap(43,240);step(43,240,false,300);tap(240,391);
    tap(178,405);assert(!carousel.confirming());
    tap(240,391);
    prefs.failWrite=true;
-   if(!i){tap(300,405);assert(!adoption.adopted());prefs.failWrite=false;}
+   if(!i){tap(300,405);assert(!adoption.adopted());prefs.failWrite=false;tap(240,253);}
    tap(300,405);assert(adoption.adopted()&&adoption.pet().hasStarterFood);
    unsigned coat=adoption.pet().appearance.coat;
    seen|=1u<<coat;
    if(!i)shot("awe.ppm");
-   tap(359,389);
+   tap(435,240);
+   assert(reaction==1);
+   tap(43,240);assert(reaction==0);
+   tap(435,240);assert(reaction==1);
    if(!i)shot("name.ppm");
-   tap(359,389);
+   tap(435,240);
    shot(("gift"+std::to_string(coat)+".ppm").c_str());
-   tap(359,389);tap(240,412);
+   tap(435,240);shot(("pack"+std::to_string(coat)+".ppm").c_str());tap(240,365);
    step(240,412,false,450);
    if(!i)shot("door.ppm");
    step(220,180,false,5500);
    assert(allocated==1);
    tap(220,180);assert(allocated==1);
-   tap(359,389);
+   tap(435,240);
    shot(("room"+std::to_string(coat)+".ppm").c_str());
    tap(214,359);step(214,359,false,300);
    if(!i)shot("zoom.ppm");
