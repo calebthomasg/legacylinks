@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.39",
+    "version": "0.1.40",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.39/trailhead-0.1.39-app.bin",
-    "size": 2255376,
-    "sha256": "2e0b35da1814cbfa30b6a683b0c2f8535596843bd915c7e6e01fcf627bec36a8",
-    "notes": "Independent firmware and artwork checks, improved connection errors and Petopia touch fixes."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.40/trailhead-0.1.40-app.bin",
+    "size": 3539648,
+    "sha256": "a3489ca95dfd6408337a9c5bca4d9fbcf52906ad19e11bfcfc530fe197626031",
+    "notes": "Petopia: redesigned adoption story, speech bubbles and tap arrows. Try Developer Mode to replay without changing your pet."
   }
 }
