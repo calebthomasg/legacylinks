@@ -627,6 +627,15 @@ static void showUpdates(){
  }
  cloudArtworkStatus=navLabel(petopia::artworkUpdateSummary(),400,230,&lv_font_montserrat_14);
  navMenuRow(menu,"Local upload",[](lv_event_t*){showLocalUpdates();});
+ if(!cloudAvailable){
+  navMenuRow(menu,prefs.getBool("backupDNS",false)?"Backup DNS on":"Backup DNS off",[](lv_event_t*){
+   if(cloudBusy) return;
+   bool enable=!prefs.getBool("backupDNS",false);
+   const bool saved=prefs.putBool("backupDNS",enable);
+   snprintf(cloudMessage,sizeof(cloudMessage),"%s",!saved?"Could not save DNS setting.":enable?"Backup DNS on (1.1.1.1)":"Use network DNS only");
+   showUpdates();
+  },nullptr,&nav_text);
+ }
  positionMenu(menu);
  backArrow([](lv_event_t*){showSettings();},navSand());
 }

@@ -9,7 +9,8 @@
 #include <mbedtls/sha256.h>
 #include <cJSON.h>
 #include "ReleasePolicy.h"
-#define TRAILHEAD_VERSION "0.1.41"
+#include "UpdateResolver.h"
+#define TRAILHEAD_VERSION "0.1.42"
 static const char *CATALOG_URL="https://www.legacylinks.io/firmware/trailhead/test.json";
 struct CloudRelease { char version[24],url[200],sha256[65],notes[161];uint32_t size; };
 struct CloudEvent { bool done,available,restart; char text[160];CloudRelease release; };
@@ -17,7 +18,7 @@ static CloudRelease cloudRelease={};
 static bool cloudBusy=false,cloudAvailable=false,cloudRestart=false;
 static char cloudMessage[160]="Ready to check for updates";
 static QueueHandle_t cloudEvents=nullptr;
-struct CloudJob {bool install;CloudRelease release;};
+struct CloudJob {bool install,backup;CloudRelease release;};
 static CloudJob cloudJob;
 // A length-one queue owns communication with LVGL's thread. The worker never touches UI or preferences.
 static void cloudPost(const char *text,bool done=false,const CloudRelease *release=nullptr,bool restart=false){
@@ -49,7 +50,7 @@ static esp_http_client_handle_t openCloudHTTP(const char *url, char *reason=null
  esp_http_client_set_header(client,"Accept-Encoding","identity");esp_http_client_set_header(client,"Cache-Control","no-cache");
  esp_err_t result=esp_http_client_open(client,0);
  if(result!=ESP_OK){
-  if(reason)snprintf(reason,cap,"Secure connection failed (0x%x). Try Local upload.",unsigned(result));
+  if(reason)snprintf(reason,cap,"Server connect failed (0x%x). Check Wi-Fi or clock.",unsigned(result));
   esp_http_client_cleanup(client);return nullptr;
  }
  const auto headers=esp_http_client_fetch_headers(client);
@@ -76,11 +77,44 @@ static bool readCloudIndex(esp_http_client_handle_t client, char *body, size_t c
  body[used] = 0;
  return true;
 }
+// All retries finish before opening the flash partition.
+static esp_http_client_handle_t openUpdate(const char *url,char *reason,size_t cap){
+ using updateResolver::Result;
+ for(unsigned attempt=0;attempt<2;++attempt){
+  if(attempt){
+   cloudPost("Retrying connection (2/2)...");
+   vTaskDelay(pdMS_TO_TICKS(2500));
+  }
+  cloudPost("Looking up update server...");
+  const auto result=updateResolver::lookup(cloudJob.backup);
+  if(result==Result::Offline){
+   snprintf(reason,cap,"Wi-Fi disconnected. Reconnect in Settings.");
+   break;
+  }
+  if(result==Result::RestoreFailed){
+   snprintf(reason,cap,"Reconnect Wi-Fi to reset DNS.");
+   break;
+  }
+  if(result==Result::Unresolved){
+   snprintf(reason,cap,"%s",cloudJob.backup?"DNS failed. Try Local upload.":"DNS failed. Try Backup DNS.");
+   if(cloudJob.backup) break;
+   continue;
+  }
+  cloudPost("Checking secure connection...");
+  auto client=openCloudHTTP(url,reason,cap);
+  if(client) return client;
+  if(WiFi.status()!=WL_CONNECTED){
+   snprintf(reason,cap,"Wi-Fi disconnected. Reconnect in Settings.");
+   break;
+  }
+ }
+ return nullptr;
+}
 static bool downloadCloudRelease(const CloudRelease &r){
  const esp_partition_t *next=esp_ota_get_next_update_partition(nullptr),*running=esp_ota_get_running_partition();
  if(!next||!running||next->size!=0x400000||running->size!=0x400000||!((next->address==0x10000&&running->address==0x410000)||(next->address==0x410000&&running->address==0x10000))||r.size>next->size){cloudPost("Incompatible storage layout. Use USB recovery.",true);return false;}
- cloudPost("Starting download...\nKeep power connected");auto client=openCloudHTTP(r.url);
- if(!client){cloudPost("Download unavailable. Check Wi-Fi and try again.",true,&r);return false;}
+ cloudPost("Starting download...\nKeep power connected");char reason[112]={};auto client=openUpdate(r.url,reason,sizeof(reason));
+ if(!client){cloudPost(reason,true,&r);return false;}
  if(esp_http_client_get_content_length(client)!=r.size){closeCloudHTTP(client);cloudPost("Download size mismatch. Update stopped.",true,&r);return false;}
  if(!Update.begin(r.size,U_FLASH)){closeCloudHTTP(client);cloudPost("Could not prepare update storage.",true,&r);return false;}
  mbedtls_sha256_context hash;mbedtls_sha256_init(&hash);mbedtls_sha256_starts(&hash,0);
@@ -102,21 +136,16 @@ static bool downloadCloudRelease(const CloudRelease &r){
  cloudPost("Update complete. Restarting...",true,nullptr,true);return true;
 }
 static void cloudWorker(void*){
- CloudJob job=cloudJob;cloudPost("Checking secure connection...");
+ CloudJob job=cloudJob;cloudPost("Checking device clock...");
  const uint32_t clockWaitStarted=millis();
  while(time(nullptr)<firstValidClockTime && WiFi.status()==WL_CONNECTED &&
        millis()-clockWaitStarted<20000)vTaskDelay(pdMS_TO_TICKS(100));
  if(time(nullptr)<firstValidClockTime){cloudPost("Cannot set clock for secure updates. Check internet and retry.",true);vTaskDelete(nullptr);return;}
  if(job.install){downloadCloudRelease(job.release);vTaskDelete(nullptr);return;}
  char reason[112]={};
- auto client=openCloudHTTP(CATALOG_URL,reason,sizeof(reason));
- if(!client && WiFi.status()==WL_CONNECTED){
-  cloudPost("Retrying catalog once...");
-  vTaskDelay(pdMS_TO_TICKS(1500));
-  client=openCloudHTTP(CATALOG_URL,reason,sizeof(reason));
- }
+ auto client=openUpdate(CATALOG_URL,reason,sizeof(reason));
  if(!client){cloudPost(WiFi.status()==WL_CONNECTED?reason:"Wi-Fi disconnected. Reconnect in Settings.",true);vTaskDelete(nullptr);return;}
- char body[4097];
+ static char body[4097];
  const bool ok = readCloudIndex(client, body, sizeof(body));
  closeCloudHTTP(client);
  CloudRelease release={};bool empty=false;
@@ -132,6 +161,6 @@ static bool startCloudJob(bool install){
  if(install&&!cloudAvailable)return false;
  if(!cloudEvents)cloudEvents=xQueueCreate(1,sizeof(CloudEvent));
  if(!cloudEvents){snprintf(cloudMessage,sizeof(cloudMessage),"Not enough memory to check updates.");return false;}
- cloudJob.install=install;cloudJob.release=cloudRelease;cloudBusy=true;snprintf(cloudMessage,sizeof(cloudMessage),"%s",install?"Preparing download...":"Checking for updates...");
+ cloudJob.backup=prefs.getBool("backupDNS",false);cloudJob.install=install;cloudJob.release=cloudRelease;cloudBusy=true;snprintf(cloudMessage,sizeof(cloudMessage),"%s",install?"Preparing download...":"Checking for updates...");
  if(xTaskCreate(cloudWorker,"cloud-update",12288,nullptr,1,nullptr)!=pdPASS){cloudBusy=false;snprintf(cloudMessage,sizeof(cloudMessage),"Not enough memory. Restart and retry.");return false;}return true;
 }
