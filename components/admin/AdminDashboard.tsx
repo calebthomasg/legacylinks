@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import SitewideNoticeManager from "@/components/admin/SitewideNoticeManager";
@@ -163,6 +164,9 @@ export default function AdminDashboard({ initialAdmins, isSuperAdmin }: Props) {
         Internal fulfillment, physical-item provisioning, and administrative
         access.
       </p>
+      <Link className="button-primary mt-5 mb-3" href="/admin/dinglehopper/simulator">
+        Open Dinglehopper simulator →
+      </Link>
       <AdminNotifications />
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <ProvisionCard
