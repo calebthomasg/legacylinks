@@ -48,3 +48,22 @@ Tap the shelf bag to preview the matching snack. Cancel leaves inventory alone. 
 ### Firmware Updates · 0.1.42
 
 Backup DNS is opt-in and saved. If the network cannot resolve the update host, enable Backup DNS on the idle Firmware Updates screen and check again. This temporarily tries Cloudflare 1.1.1.1 for the lookup and restores the network resolver. HTTPS verification and checksum validation remain mandatory. It requires working Wi-Fi and a network that permits that DNS traffic. Older builds may need Local upload or another network once.
+
+### GPS reception diagnostic · 0.1.43 (test candidate)
+
+Target is the round Waveshare ESP32-S3-Touch-LCD-2.8C, not the separate 4.3-inch firmware.
+Settings → GPS Diagnostic. Original position parsing remains in place for Trailhead and Compass. The independent monitor validates NMEA checksums and distinguishes **unknown/stale** GSV data from a completed report of zero satellites. It tracks complete GSV sequences by talker (uses a combined GN report instead of adding it to constellation reports), sorts up to ten strongest positive reported C/N0 values, reads GGA satellites used/fix quality, GSA fix mode, RMC validity, and counts I2C address-probe failures, valid/invalid checksums and parser errors. Counts reflect reported receiver data; they are not direct RF measurements. Original display of position is preserved in Compass, and raw GGA/RMC are accessible from Details. Details → Next cycles receiver stats and latest valid GGA/RMC/GSA/GSV/PMTK response. Raw messages may contain coordinates; they remain local.
+
+On diagnostic entry only, send PMTK314 to request GGA/RMC/GSA every fix and GSV every five fixes, PMTK220 for 1 Hz, then PMTK414 to query the active output configuration. Check ACK results and confirm messages actually arrive; no receiver reset, forced cold start, or flash write. A missing response does not mean the command succeeded. The firmware sends commands again only on reentry or reconnect.
+
+Isolate radios temporarily turns off Wi-Fi without saving a new preference or deleting network credentials. Bluetooth is not started by this firmware; it checks controller status and refuses to claim isolation if Bluetooth is unexpectedly active. Blocks isolation while a firmware/artwork/map download or reboot is active. Automatically releases the temporary override on leaving the GPS screen; normal Wi-Fi reconnection follows the saved setting. The radio elapsed timer restarts when toggled; the receiver is not power-cycled. Automatic background update checks are suppressed during GPS testing.
+
+Field acceptance:
+1. Install the app-only test image using the established 2.8C update path. Go outdoors with antenna upward, clear sky view, on battery with USB disconnected. Leave GPS antenna at least several inches from the display and antenna path clear.
+2. Enter diagnostic. Wait for the GSV report; if unavailable, inspect raw data and PMTK acknowledgments rather than concluding zero satellites.
+3. Observe 5–10 minutes with Wi-Fi on (ensure it is actually on in Settings). Record in-view/in-use, signal bars, elapsed time, LED PPS, and receiver details. Do not move hardware.
+4. Tap Isolate radios; verify the screen reads Wi-Fi off and BT off. Record after an equal period. Restore Wi-Fi and repeat to control for satellites becoming available naturally. Compare repeated patterns rather than a single change. If either test obtains a first fix, cold-start acquisition times across windows are not directly comparable.
+5. If no fix and usable GSV, compare C/N0 and counts. If GSV is absent despite ACKs or all satellites remain undetected, proceed to independent receiver tests on clean power. If raw GGA/RMC show a fix but screen/map disagrees, investigate the position parser.
+6. Exit diagnostics and verify Wi-Fi reconnects if previously enabled. Reopen Trailhead and Compass; check real position, live map updates and heading. Confirm update screen and Petopia still work.
+
+Host parser regression: `c++ -std=c++11 -Wall -Wextra -Werror tests/test-gps-reception.cpp -o /tmp/gps-reception && /tmp/gps-reception`. Hardware acceptance is pending.

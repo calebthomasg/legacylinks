@@ -200,80 +200,15 @@ static void initLVGL(){
 }
 static lv_obj_t* label(const char *text,int y,int width=330){auto *o=lv_label_create(lv_scr_act());lv_label_set_text(o,text);lv_obj_set_width(o,width);lv_obj_set_style_text_align(o,LV_TEXT_ALIGN_CENTER,0);lv_obj_set_style_text_color(o,blue(),0);lv_obj_align(o,LV_ALIGN_TOP_MID,0,y);return o;}
 static lv_obj_t* button(const char *text,int y,lv_event_cb_t cb,int width=240){auto *o=lv_btn_create(lv_scr_act());lv_obj_set_size(o,width,46);lv_obj_align(o,LV_ALIGN_TOP_MID,0,y);lv_obj_set_style_bg_color(o,blue(),0);lv_obj_set_style_text_color(o,sand(),0);lv_obj_set_style_radius(o,23,0);auto *l=lv_label_create(o);lv_label_set_text(l,text);lv_obj_center(l);lv_obj_add_event_cb(o,cb,LV_EVENT_CLICKED,nullptr);return o;}
-static void clearPage(Page next){page=next;if(next!=NETWORKS)scanRequested=false;statusLabel=passwordBox=networkList=image=nullptr;lv_obj_clean(lv_scr_act());lv_obj_clear_flag(lv_scr_act(),LV_OBJ_FLAG_SCROLLABLE);lv_obj_set_style_bg_color(lv_scr_act(),sand(),0);lv_obj_set_style_bg_grad_dir(lv_scr_act(),LV_GRAD_DIR_NONE,0);lv_obj_set_style_text_font(lv_scr_act(),&lv_font_montserrat_16,0);}
+static void endGpsRadioTest();
+static void clearPage(Page next){if(page==GPS_DIAGNOSTIC&&next!=GPS_DIAGNOSTIC)endGpsRadioTest();page=next;if(next!=NETWORKS)scanRequested=false;statusLabel=passwordBox=networkList=image=nullptr;lv_obj_clean(lv_scr_act());lv_obj_clear_flag(lv_scr_act(),LV_OBJ_FLAG_SCROLLABLE);lv_obj_set_style_bg_color(lv_scr_act(),sand(),0);lv_obj_set_style_bg_grad_dir(lv_scr_act(),LV_GRAD_DIR_NONE,0);lv_obj_set_style_text_font(lv_scr_act(),&lv_font_montserrat_16,0);}
 static void showImage(lv_obj_t *parent){artwork.header.cf=LV_IMG_CF_TRUE_COLOR;artwork.header.w=480;artwork.header.h=480;artwork.data_size=FRAME_BYTES;artwork.data=artPixels;lv_img_cache_invalidate_src(&artwork);image=lv_img_create(parent);lv_img_set_src(image,&artwork);lv_obj_center(image);}
 #include "PetopiaTestAssets.h"
 namespace trailheadField { static void show(); static void showCompass(); }
 #include "DialUI.h"
 #include "NfcI2cCheck.h"
 
-static Adafruit_GPS gpsDiagnostic(&Wire);
-static constexpr uint8_t gpsAddress = 0x10;
-static bool gpsDetected = false;
-static bool gpsReceivedPositionSentence = false;
-static uint32_t gpsProbeAt = 0;
-static uint32_t gpsLastSentenceAt = 0;
-static uint32_t gpsRenderAt = 0;
-
-static void resetGpsDiagnostic() {
-  gpsDetected = false;
-  gpsReceivedPositionSentence = false;
-  gpsProbeAt = millis() - 1000;
-}
-
-static void showGpsDiagnostic() {
-  clearPage(GPS_DIAGNOSTIC);
-  navBackground();
-  navTitle(6, "GPS Diagnostic");
-  statusLabel = navLabel("Checking GPS...", 135, 340, &nav_text);
-  navLabel("I2C address 0x10", 272, 280, &lv_font_montserrat_16);
-  navLabel("For a fix, face the antenna up outside.", 302, 325, &lv_font_montserrat_16);
-  backArrow([](lv_event_t*) { showSettings(); }, navSand());
-  resetGpsDiagnostic();
-}
-
-static void serviceGpsDiagnostic(uint32_t now) {
-  if (page != GPS_DIAGNOSTIC && page != COMPASS_DIAGNOSTIC && page != FIELD_TRAILHEAD) return;
-
-  if (!gpsDetected && now - gpsProbeAt >= 1000) {
-    gpsProbeAt = now;
-    gpsDetected = gpsDiagnostic.begin(gpsAddress);
-  }
-
-  if (gpsDetected) {
-    const uint32_t started = millis();
-    for (unsigned i = 0; i < 64 && millis() - started < 8; ++i) {
-      gpsDiagnostic.read();
-      if (!gpsDiagnostic.newNMEAreceived()) continue;
-      char *sentence = gpsDiagnostic.lastNMEA();
-      if (strlen(sentence) < 6) continue;
-      const bool positionSentence = strncmp(sentence + 3, "RMC", 3) == 0 ||
-                                    strncmp(sentence + 3, "GGA", 3) == 0;
-      if (!positionSentence || !gpsDiagnostic.parse(sentence)) continue;
-      gpsReceivedPositionSentence = true;
-      gpsLastSentenceAt = millis();
-    }
-  }
-
-  if (page == FIELD_TRAILHEAD) return;
-  const uint32_t current = millis();
-  if (current - gpsRenderAt < 250) return;
-  gpsRenderAt = current;
-  if (!gpsDetected) {
-    updateLabel(statusLabel, "GPS not detected\nCheck the I2C cable");
-  } else if (!gpsReceivedPositionSentence) {
-    updateLabel(statusLabel, "GPS detected\nWaiting for GPS data");
-  } else if (current - gpsLastSentenceAt > 3500) {
-    updateLabel(statusLabel, "GPS data interrupted");
-  } else if (!gpsDiagnostic.fix) {
-    updateLabel(statusLabel, "GPS data received\nWaiting for satellite fix");
-  } else {
-    char position[100];
-    snprintf(position, sizeof(position), "Position received\nLat %.5f\nLon %.5f",
-             double(gpsDiagnostic.latitudeDegrees), double(gpsDiagnostic.longitudeDegrees));
-    updateLabel(statusLabel, position);
-  }
-}
+#include "GpsReceptionUI.h"
 
 static Adafruit_LIS3MDL compassDiagnostic;
 static constexpr uint8_t compassAddress = LIS3MDL_I2CADDR_DEFAULT;
@@ -641,7 +576,7 @@ static void showUpdates(){
 }
 static void serviceCloudUpdates(uint32_t now){
  if(page!=UPDATES)catalogPending=false;
- if(catalogPending&&!cloudBusy&&!petopia::artworkInstallBusy()){
+ if(page!=GPS_DIAGNOSTIC&&catalogPending&&!cloudBusy&&!petopia::artworkInstallBusy()){
   catalogPending=false;
   startCloudJob(false);
   showUpdates();
@@ -652,7 +587,7 @@ static void serviceCloudUpdates(uint32_t now){
  static bool wasOnline=false;static uint32_t onlineAt=0,lastCheck=0;static bool checked=false;
  bool online=WiFi.status()==WL_CONNECTED;
  if(online&&!wasOnline){onlineAt=now;checked=false;}wasOnline=online;
- if(page!=UPDATES&&page!=LOCAL_UPDATES&&online&&time(nullptr)>=firstValidClockTime&&!petopia::artworkInstallBusy()&&!cloudBusy&&!otaEnabled&&!uploadAllowed&&!rebootPending&&!connecting&&!scanning&&!scheduledAction&&((!checked&&now-onlineAt>10000)||(checked&&now-lastCheck>21600000))){
+ if(page!=GPS_DIAGNOSTIC&&page!=UPDATES&&page!=LOCAL_UPDATES&&online&&time(nullptr)>=firstValidClockTime&&!petopia::artworkInstallBusy()&&!cloudBusy&&!otaEnabled&&!uploadAllowed&&!rebootPending&&!connecting&&!scanning&&!scheduledAction&&((!checked&&now-onlineAt>10000)||(checked&&now-lastCheck>21600000))){
   if(startCloudJob(false)){checked=true;lastCheck=now;if(page==UPDATES)showUpdates();}
  }
 }
@@ -703,6 +638,27 @@ static bool setWifiEnabled(bool enabled){
 #include "PetopiaAssets.h"
 #include "DeviceSettings.h"
 #include "TrailheadField.h"
+
+static void endGpsRadioTest(){
+ gpsRadioIsolation=false;gpsRadioError="";
+ // loop() restarts the radio only if the user had Wi-Fi enabled.
+}
+static bool setGpsRadioIsolation(bool off){
+ if(off==gpsRadioIsolation)return true;
+ if(!off){endGpsRadioTest();gpsRadioChangedAt=millis();return true;}
+ if(cloudBusy||petopia::artworkInstallBusy()||trailheadField::downloading||uploadAllowed||rebootPending){
+  gpsRadioError="Wait for download to finish";return false;
+ }
+ // This firmware never starts Bluetooth. Do not disrupt an unexpected BT session.
+ if(gpsBluetoothActive()){gpsRadioError="Bluetooth active; test blocked";return false;}
+ otaEnabled=false;
+ if(radioStarted)cancelNetwork();
+ if(WiFi.getMode()!=WIFI_OFF&&!WiFi.mode(WIFI_OFF)){
+  gpsRadioError="Could not turn Wi-Fi off";if(radioStarted)retryStoredNetwork();return false;
+ }
+ server.stop();radioStarted=false;gpsRadioIsolation=true;
+ gpsRadioChangedAt=millis();gpsRadioError="";return true;
+}
 
 static void serviceNetwork(uint32_t now){
  if(!wifiEnabled||!radioStarted)return;
@@ -768,7 +724,7 @@ void setup(){
 void loop(){
  uint32_t now=millis();
  static uint32_t radioRetryAt=1500;
- if(wifiEnabled&&!radioStarted&&int32_t(now-radioRetryAt)>=0){radioRetryAt=now+1000;startRadio();}
+ if(!gpsRadioIsolation&&wifiEnabled&&!radioStarted&&int32_t(now-radioRetryAt)>=0){radioRetryAt=now+1000;startRadio();}
  if(rebootPending&&int32_t(now-rebootAt)>=0)ESP.restart();
  if(!rebootPending&&radioStarted&&!cloudBusy)server.handleClient();
  if(otaEnabled&&!uploadAllowed&&now-otaStarted>600000){otaEnabled=false;if(page==LOCAL_UPDATES)showLocalUpdates();}
@@ -790,7 +746,7 @@ void loop(){
  nfcI2cCheck::service(millis());
  trailheadField::service(millis());
  if(!trailheadField::downloading)serviceCloudUpdates(now);
- petopia::serviceAssetUpdates(now,page==UPDATES||page==LOCAL_UPDATES||trailheadField::downloading||cloudBusy||otaEnabled||uploadAllowed||rebootPending||connecting||scanning||scheduledAction);
+ petopia::serviceAssetUpdates(now,page==GPS_DIAGNOSTIC||page==UPDATES||page==LOCAL_UPDATES||trailheadField::downloading||cloudBusy||otaEnabled||uploadAllowed||rebootPending||connecting||scanning||scheduledAction);
  if(page==UPDATES && cloudArtworkStatus)updateLabel(cloudArtworkStatus,petopia::artworkUpdateSummary());
  if(browsingNetworks && !cloudBusy && !otaEnabled && !scanning && !connecting && !scheduledAction && now-scanCompletedAt>=15000)scanRequested=true;
  serviceRequestedScan(browsingNetworks);
