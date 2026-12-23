@@ -437,27 +437,25 @@ static void roomContrast(lv_obj_t *cat) {
   }
 }
 
+#include "PetopiaRoom.h"
+
 static void showCloseUp() {
   if(!background("zoom",showCloseUp)) return;
-  auto *cat=drawCat(lv_scr_act(),adoption.pet().appearance,140,133,248);
+  auto *cat=roomCat(true);
   if(!cat){
     errorScreen("Cat artwork unavailable.",showCloseUp,true);
     return;
   }
-  roomContrast(cat);
-  lv_obj_update_layout(cat);
-  // Scale every trait together around the cushion as the close-up comes in.
-  animate(cat,[](void *p,int32_t size){
-    auto *group=static_cast<lv_obj_t*>(p);
-    for(unsigned i=0;i<lv_obj_get_child_cnt(group);++i){
-      auto *part=lv_obj_get_child(group,i);
-      lv_img_set_pivot(part,124-lv_obj_get_x(part),240-lv_obj_get_y(part));
-      // Pivot is only for the transition. End on the exact original transform.
-      if(size==256) lv_img_set_pivot(part,0,0);
-      lv_img_set_zoom(part,(size*265+128)/256);
+  auto *area=surface(lv_scr_act(),0,0,480,480);
+  lv_obj_add_flag(area,LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(area,[](lv_event_t *e){
+    auto *cat=static_cast<RoomCat*>(lv_event_get_user_data(e));
+    if(!cat->timer){showPetHome();return;}
+    if(!cat->leaving){
+      cat->leaving=true;
+      cat->exitAt=lv_tick_get();
     }
-  },165,256,245);
-  hit(lv_scr_act(),0,0,480,480,[](lv_event_t*){showPetHome();});
+  },LV_EVENT_CLICKED,cat);
   animate(fadeCover(),coverOpacity,160,0,160,0,[](lv_anim_t *a){
     lv_obj_del_async(static_cast<lv_obj_t*>(a->var));
   });
@@ -466,12 +464,11 @@ static void showCloseUp() {
 static void showPetHome() {
   if (!background("home", showPetHome)) return;
   const auto &pet=adoption.pet();
-  auto *cat=drawCat(lv_scr_act(),pet.appearance,151,302,127);
+  auto *cat=roomCat(false);
   if(!cat){
     errorScreen("Cat artwork unavailable.",showPetHome,true);
     return;
   }
-  roomContrast(cat);
   hit(lv_scr_act(),143,288,146,145,[](lv_event_t*){showCloseUp();});
   panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);
   if(pet.hasStarterFood) {

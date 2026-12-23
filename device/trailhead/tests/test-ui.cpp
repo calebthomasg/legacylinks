@@ -202,7 +202,13 @@ static void testFirstVisit() {
    shot(("room"+std::to_string(coat)+".ppm").c_str());
    tap(214,359);step(214,359,false,300);
    if(!i)shot("zoom.ppm");
-   tap(240,240);
+   if(i==1){
+     for(int n=0;n<125;++n){
+       step(0,0,false,40);
+       if(n%10==0)shot(("idle"+std::to_string(n)+".ppm").c_str());
+     }
+   }
+   tap(240,240);step(240,240,false,250);
    if(!i){
      prefs.failWrite=true;tap(140,150);assert(adoption.pet().hasStarterFood);
      prefs.failWrite=false;tap(240,253);
@@ -219,6 +225,37 @@ static void testFirstVisit() {
  tap(240,186);assert(adoption.adopted()&&!adoption.pet().hasStarterFood);
  tap(56,229);assert(page==DASH && !allocated);
  puts("PASS: 4 coats, 25 adoption flows, close-ups, feeding, replay isolation, save retry");
+}
+
+static void testRoomMotion(){
+ using namespace petopia;
+ assert(!allocated);
+ for(unsigned i=0;i<appearanceCount;++i){
+   RoomCat cat;
+   const auto traits=appearanceFromIndex(i);
+   assert(cat.prepare(traits));
+   for(int h:{209,233,239}){
+     cat.pose(h,3,100,-10);
+     // Paw line fixed. No overflow at either edge or below the cushion.
+     auto alpha=[&](int x,int y){return cat.frame[(y*canvas+x)*3+2];};
+     assert(alpha(90,232)>200 && !alpha(90,233));
+     for(int y=0;y<canvas;++y)assert(!alpha(0,y)&&!alpha(239,y));
+   }
+   cat.pose(233,0,0,14);
+   assert(memcmp(cat.rest+232*720,cat.frame+232*720,720)==0);
+ }
+ assert(!allocated);
+ for(int i=0;i<20;i++){
+   showPetHome();
+   step(0,0,false,100);
+   tap(214,359);
+   step(0,0,false,i?450:8500);
+   tap(240,240);
+   step(0,0,false,350);
+   tap(56,229);
+   assert(page==DASH && !allocated);
+ }
+ puts("PASS: 1200 appearances, paw contact, tail bounds, 20 zoom/return/exit cycles");
 }
 
 int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;lv_disp_draw_buf_init(&db,buf,nullptr,480*40);static lv_disp_drv_t d;lv_disp_drv_init(&d);d.hor_res=480;d.ver_res=480;d.draw_buf=&db;d.flush_cb=flush;lv_disp_drv_register(&d);static lv_indev_drv_t in;lv_indev_drv_init(&in);in.type=LV_INDEV_TYPE_POINTER;in.read_cb=readTouch;lv_indev_drv_register(&in);
@@ -315,7 +352,7 @@ int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;
  petopia::coat=petopia::pattern=petopia::nose=petopia::eye=0;
  petopia::restoreCat();assert(!petopia::coat && !petopia::pattern && !petopia::nose && !petopia::eye);
  for(int i=0;i<100;i++){showPetopiaTest();showDashboard();assert(allocated==0);}
- if(getenv("PETOPIA_PACK")) { testArtworkInstall(); testFirstVisit(); }
+ if(getenv("PETOPIA_PACK")) { testArtworkInstall(); testFirstVisit();testRoomMotion(); }
  for(int i=0;i<100;i++){showOpen();showDashboard();}lv_mem_monitor_t m;lv_mem_monitor(&m);assert(m.free_size>8000);printf("PASS: fixed Home shortcuts, off-center row tap, swipe, center fade, back position, Wi-Fi and Petopia, 100 screen cycles; %u bytes free\n",unsigned(m.free_size));
 }
 
