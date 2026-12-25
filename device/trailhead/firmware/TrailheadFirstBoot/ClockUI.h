@@ -47,7 +47,7 @@ static void wheel(int i,int count,int value,int y,const char *unit,bool twelve=f
   for(int n=0;n<count;++n){
     if(n)strcat(buf,"\n");
     if(count==2)strcat(buf,n?"PM":"AM");
-    else sprintf(buf+strlen(buf),"%02d",n+int(twelve));
+    else snprintf(buf+strlen(buf),sizeof buf-strlen(buf),"%02d",n+int(twelve));
   }
   int x=116*(i-1);
   caption(lv_scr_act(),unit,x,y-32);
@@ -62,6 +62,12 @@ static void wheel(int i,int count,int value,int y,const char *unit,bool twelve=f
   lv_obj_align(r,LV_ALIGN_TOP_MID,x,y);lv_roller_set_selected(r,value,LV_ANIM_OFF);
 }
 static int val(int i){return lv_roller_get_selected(pickers[i]);}
+// Saving or enabling during the selected minute schedules the next occurrence.
+static void arm(Alarm &a){
+  time_t u=time(nullptr);tm t{};
+  if(u>=firstValidClockTime&&localtime_r(&u,&t)&&a.minute==t.tm_hour*60+t.tm_min)
+    a.lastDay=t.tm_year*400+t.tm_yday;
+}
 static void listAlarms();
 static void cancelEdit(lv_event_t*){listAlarms();}
 static void edit(lv_event_t *e){
@@ -82,7 +88,7 @@ static void edit(lv_event_t *e){
   key(lv_scr_act(),"Save",248,360,131,[](lv_event_t*){
     int minute=((val(0)+1)%12+12*val(2))*60+val(1);
     if(minute!=draft.minute)draft.lastDay=0;
-    draft.minute=minute;draft.enabled=1;alarms[editing]=draft;
+    draft.minute=minute;draft.enabled=1;arm(draft);alarms[editing]=draft;
     snooze[editing]=0;save();listAlarms();
   },0,true);
 }
@@ -104,7 +110,7 @@ static void listAlarms(){
       !a.days?"Once":a.days==127?"Daily":a.days==62?"Weekdays":a.days==65?"Weekend":days);
     key(list,s,0,n*56,244,edit,i);
     alarmStates[i]=key(list,"",251,n*56,88,[](lv_event_t *ev){
-      int j=arg(ev);alarms[j].enabled=!(alarms[j].enabled||snooze[j]);snooze[j]=0;save();state(j);
+      int j=arg(ev);alarms[j].enabled=!(alarms[j].enabled||snooze[j]);snooze[j]=0;if(alarms[j].enabled)arm(alarms[j]);save();state(j);
     },i);state(i);n++;
   }
   if(!n)caption(list,"No alarms",0,91,&nav_row);
@@ -116,8 +122,8 @@ static void refreshWorld(){
     if(u<firstValidClockTime){updateLabel(cityRows[i],"Sync Wi-Fi");continue;}
     time_t shifted=u+60*offset(cities[i],u);tm city{};gmtime_r(&shifted,&city);
     int diff=dayDelta(city,home);
-    char s[40];snprintf(s,sizeof s,"%s  %d:%02d %s",diff<0?"Yesterday":diff>0?"Tomorrow":"Today",
-      (city.tm_hour+11)%12+1,city.tm_min,city.tm_hour>=12?"PM":"AM");
+    char s[40];snprintf(s,sizeof s,"%d:%02d %s\n%s",
+      (city.tm_hour+11)%12+1,city.tm_min,city.tm_hour>=12?"PM":"AM",diff<0?"Yesterday":diff>0?"Tomorrow":"Today");
     updateLabel(cityRows[i],s);
   }
 }
@@ -128,7 +134,7 @@ static void world(){
     cityRows[i]=nullptr;if(!(favorites&(1u<<i)))continue;
     auto *row=target(list,0,60*n++,340,56,nullptr);
     auto *name=caption(row,cities[i].name,0,0);lv_obj_align(name,LV_ALIGN_LEFT_MID,4,0);
-    cityRows[i]=caption(row,"",0,0);lv_obj_align(cityRows[i],LV_ALIGN_RIGHT_MID,-4,0);
+    cityRows[i]=caption(row,"",0,0);lv_obj_set_style_text_align(cityRows[i],LV_TEXT_ALIGN_RIGHT,0);lv_obj_align(cityRows[i],LV_ALIGN_RIGHT_MID,-4,0);
   }
   if(!n)caption(list,"Choose cities below",0,90);
   refreshWorld();
@@ -143,8 +149,8 @@ static void world(){
 }
 static void format(char *s,int64_t ms,bool fraction){
   long sec=ms/1000;
-  int n=sprintf(s,"%02ld:%02ld:%02ld",sec/3600,sec/60%60,sec%60);
-  if(fraction)sprintf(s+n,".%02d",int(ms/10%100));
+  int n=snprintf(s,48,"%02ld:%02ld:%02ld",sec/3600,sec/60%60,sec%60);
+  if(fraction)snprintf(s+n,48-n,".%02d",int(ms/10%100));
 }
 static bool timerActive;
 static lv_obj_t *timerHint;
@@ -227,7 +233,8 @@ static void alert(int64_t now){
   else {time_t u=time(nullptr);tm t{};localtime_r(&u,&t);strftime(s,sizeof s,"%I:%M %p",&t);}
   caption(overlay,s,0,157,&nav_row);
   key(overlay,showing==256?"Repeat":"Snooze 9 min",115,238,250,dismiss,1,true);
-  key(overlay,"Stop",115,310,250,dismiss);
+  auto *stop=key(overlay,"Stop",115,310,250,dismiss);
+  lv_obj_set_style_bg_color(stop,lv_color_hex(0x485875),0);
 }
 static void service(){
   int64_t now=nowMs();time_t utc=time(nullptr);
