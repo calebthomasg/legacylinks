@@ -78,3 +78,6 @@ Acceptance on the physical prototype: verify a short tap, repeated taps, long ho
 Tap a cat in the room, then a category on the right. The chevrons cycle through ten items and the empty slot. Switch categories to combine pieces. Cancel discards the whole draft. Save writes four IDs to one versioned key per pet in device preferences. Replay uses only RAM. Items are unlocked for testing, with no coin or account changes.
 
 Regenerate artwork with Node and sharp using node tools/wardrobe.cjs. The SVGs share a viewBox of -60 -80 300 320. Align (0,0) to the 240px cat canvas and the floor at y=233. Keep transparent padding. Respect the separate head, eye, chest and foreground toy layers. Preserve catalog order across releases because the IDs are saved. Use the original Petopia chevrons for both directions.
+
+### Wardrobe art and controls · 0.1.47
+Keep Petopia confirmations consistent. Use the coral X and leaf-green check from the feeding art, both circular with generous tap areas. Keep text labels off these controls. Item names sit directly between the original chevrons. Preserve the existing cat silhouette and eye line. Use full RGB565 and smooth alpha coverage for the wardrobe, including category icons. Each sprite is a sequence of 4-byte runs (count, low/high color bytes, opacity). The generator reads artwork/feed-controls.png, sampled from the feeding board.

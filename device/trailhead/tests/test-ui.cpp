@@ -286,7 +286,7 @@ static void testWardrobe(){
  using namespace petopia;
  using namespace petopia::closet;
  replayingIntro=false;
- StarterPet sample{};sample.id=1234;strcpy(sample.name,"Waffles");sample.appearance={3,0,1,0};sample.hasStarterFood=true;
+ StarterPet sample{};sample.id=1234;strcpy(sample.name,"Waffles");sample.appearance={3,0,1,2};sample.hasStarterFood=true;
  assert(adoption.restore(encodeStarterPet(sample)));
  auto record=prefs.starter;
  showPetHome();tap(214,359);step(0,0,false,800);shot("tabs.ppm");
@@ -302,6 +302,23 @@ static void testWardrobe(){
  }
  Look all{1,1,1,1};
  assert(editor.cat->look==all);shot("look.ppm");
+ for(int n=1;n<=10;n++){
+   editor.choose(n);
+   for(int slot=0;slot<4;slot++)assert(editor.cat->equip(slot,n));
+   editor.cat->pose(233,0,0,0);
+   lv_obj_update_layout(lv_scr_act());assert(lv_obj_get_height(editor.title)<32);
+   shot(("combo"+std::to_string(n)+".ppm").c_str());
+ }
+ const Look examples[]={{4,0,3,1},{1,0,6,0},{6,2,10,0},{10,8,7,4},{5,5,5,0},{7,1,9,2}};
+ int n=0;
+ for(auto example:examples){
+   for(int i=0;i<4;i++)assert(editor.cat->equip(i,example[i]));
+   editor.active=0;editor.refresh();editor.cat->pose(233,0,0,0);
+   assert(lv_obj_get_height(editor.title)<32);
+   shot(("example"+std::to_string(n++)+".ppm").c_str());
+ }
+ editor.active=3;editor.refresh();
+ for(int slot=0;slot<4;slot++)assert(editor.cat->equip(slot,1));
  tap(177,414);step(0,0,false,800);assert(editor.cat->look==Look{});
  for(int i=0;i<4;i++){tap(i==0||i==3?390:413,138+68*i);tap(336,71);}
  prefs.failWrite=true;tap(297,414);assert(editor.cat->look==all && closet::read()==Look{});

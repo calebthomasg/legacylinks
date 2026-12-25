@@ -36,9 +36,9 @@ static lv_obj_t *draw(lv_obj_t *parent,const Item &art){
   im.data=dst;
   auto *run=runs+art.offset;
   while(dst<im.data+im.data_size){
-    int n=*run++,k=*run++;
-    uint16_t rgb=lv_color_hex(inks[k]).full;
-    while(n--){*dst++=uint8_t(rgb);*dst++=rgb>>8;*dst++=k?255:0;}
+    int n=run[0];
+    while(n--){*dst++=run[1];*dst++=run[2];*dst++=run[3];}
+    run+=4;
   }
   auto *obj=lv_img_create(parent);
   lv_obj_clear_flag(obj,LV_OBJ_FLAG_CLICKABLE);

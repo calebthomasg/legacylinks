@@ -10,8 +10,10 @@ struct RoomCat {
     for(int i=0;i<4;i++)if(gear[i]){
       const auto &a=closet::catalog[10*i+look[i]-1];
       int dy=i==3?0:(foot-height)*(foot-a.y-a.h/2)/foot;
-      lv_img_set_pivot(gear[i],120-a.x,foot-a.y-dy);
-      lv_obj_set_pos(gear[i],20+a.x,22+a.y+dy);
+      if(i==1 && parts[3].y>=52 && (look[1]==1||look[1]==6||look[1]==7||look[1]==8))dy+=5;
+      int dx=i==1 && look[1]==8 && parts[3].y>=52?-10:0;
+      lv_img_set_pivot(gear[i],120-a.x-dx,foot-a.y-dy);
+      lv_obj_set_pos(gear[i],20+a.x+dx,22+a.y+dy);
     }
   }
   bool equip(int slot,int id){
@@ -24,7 +26,11 @@ struct RoomCat {
     if(gear[slot])lv_obj_del(gear[slot]);
     gear[slot]=next;look[slot]=id;
     for(auto *piece:gear)if(piece)lv_obj_move_foreground(piece);
-    alignGear(lastHeight);
+    if(slot==1){
+      const int h=lastHeight;
+      lastHeight=-1;
+      pose(h,lastSniff,lastBlink,lastTail);
+    }else alignGear(lastHeight);
     return true;
   }
   static constexpr int foot=233, joint=157, stride=canvas*3;
@@ -133,12 +139,14 @@ struct RoomCat {
     int h=eyes.image.header.h;
     int open=h-(h-2)*blink/100;
     int top=foot-(foot-eyes.y)*height/foot;
-    overlay(frame,eyes,top+(h-open)*2/3,open);
+    // Avoid showing the upper edges of tall eyes above filled sunglasses.
+    if(look[1]!=2 && look[1]!=3 && look[1]!=5 && look[1]!=9 && look[1]!=10)
+      overlay(frame,eyes,top+(h-open)*2/3,open);
     if(group) lv_obj_invalidate(group);
   }
 
   void scale(int zoom){
-    if(dressing && zoom>233)zoom=233;
+    if(dressing && zoom>256)zoom=256;
     if(zoom==lastZoom) return;
     lastZoom=zoom;
     for(unsigned i=0;i<lv_obj_get_child_cnt(group);i++)
