@@ -3,6 +3,30 @@
 // Revision 2 cats use a 240px canvas, with the cushion at row 233.
 // Keep all motion local to the room. No writes to the card or starter record.
 struct RoomCat {
+  closet::Look look{};
+  lv_obj_t *gear[4]{};
+  bool dressing=false;
+  void alignGear(int height){
+    for(int i=0;i<4;i++)if(gear[i]){
+      const auto &a=closet::catalog[10*i+look[i]-1];
+      int dy=i==3?0:(foot-height)*(foot-a.y-a.h/2)/foot;
+      lv_img_set_pivot(gear[i],120-a.x,foot-a.y-dy);
+      lv_obj_set_pos(gear[i],20+a.x,22+a.y+dy);
+    }
+  }
+  bool equip(int slot,int id){
+    lv_obj_t *next=nullptr;
+    if(id){
+      next=closet::draw(group,closet::catalog[slot*10+id-1]);
+      if(!next)return false;
+      lv_img_set_zoom(next,lastZoom>0?lastZoom:256);
+    }
+    if(gear[slot])lv_obj_del(gear[slot]);
+    gear[slot]=next;look[slot]=id;
+    for(auto *piece:gear)if(piece)lv_obj_move_foreground(piece);
+    alignGear(lastHeight);
+    return true;
+  }
   static constexpr int foot=233, joint=157, stride=canvas*3;
   Layer parts[4]{};
   uint8_t *rest=nullptr, *frame=nullptr;
@@ -68,6 +92,7 @@ struct RoomCat {
   void pose(int height,int sniff,int blink,int tail){
     if(height==lastHeight && sniff==lastSniff && blink==lastBlink && tail==lastTail) return;
     lastHeight=height; lastSniff=sniff; lastBlink=blink; lastTail=tail;
+    alignGear(height);
     // Rows above the head and beneath the feet stay transparent.
     memset(frame,0,(foot-height+8)*stride);
     memset(frame+foot*stride,0,(canvas-foot)*stride);
@@ -113,6 +138,7 @@ struct RoomCat {
   }
 
   void scale(int zoom){
+    if(dressing && zoom>233)zoom=233;
     if(zoom==lastZoom) return;
     lastZoom=zoom;
     for(unsigned i=0;i<lv_obj_get_child_cnt(group);i++)
@@ -219,6 +245,7 @@ static RoomCat *roomCat(bool close,bool feeding=false){
   // Fixed pivot at bottom center. Extra margins accommodate the moving tip.
   const int cx=close?261:214, bottom=close?374:425;
   cat->group=surface(lv_scr_act(),cx-140,bottom-255,280,270);
+  lv_obj_add_flag(cat->group,LV_OBJ_FLAG_OVERFLOW_VISIBLE);
   auto *image=lv_img_create(cat->group);
   lv_img_set_src(image,&cat->image);
   lv_obj_set_pos(image,20,22);
@@ -229,6 +256,8 @@ static RoomCat *roomCat(bool close,bool feeding=false){
   lv_obj_add_event_cb(cat->group,[](lv_event_t *e){
     delete static_cast<RoomCat*>(lv_event_get_user_data(e));
   },LV_EVENT_DELETE,cat);
+  auto outfit=closet::read();
+  for(int i=0;i<4;i++)if(outfit[i])cat->equip(i,outfit[i]);
   cat->tick();
   cat->timer=lv_timer_create([](lv_timer_t *timer){
     static_cast<RoomCat*>(timer->user_data)->tick();

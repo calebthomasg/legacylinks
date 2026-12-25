@@ -74,7 +74,7 @@ async function build(){
  for(const right of [false,true]){
    const sprite=[]
    for(let y=215;y<265;y++)for(let x=25;x<57;x++){
-     const k=(480*y+(right?479-x:x))*3
+     const k=(480*y+(right?81-x:x))*3
      const alpha=Math.max(0,Math.min(255,Math.round(255*(201-ref[k+1])/159)))
      sprite.push(0x4a,0x09,alpha)
    }

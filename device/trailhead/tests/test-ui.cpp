@@ -6,7 +6,7 @@
 #include <map>
 #include <vector>
 #include "OpeningArtwork.h"
-enum Page {OPEN,DASH,SETTINGS,NETWORKS,PREVIEW,CONNECTION,CLOCK_VIEW,PETOPIA_PLAY,PETOPIA_ASSETS};
+enum Page {CLOCK_TOOLS,OPEN,DASH,SETTINGS,NETWORKS,PREVIEW,CONNECTION,CLOCK_VIEW,PETOPIA_PLAY,PETOPIA_ASSETS};
 static Page page=OPEN;static bool scanRequested=false,cloudAvailable=true;
 static lv_obj_t *statusIcon=nullptr,*statusGlyph=nullptr,*statusLabel=nullptr,*passwordBox=nullptr,*networkList=nullptr,*image=nullptr;
 static void showPetopia();
@@ -16,6 +16,7 @@ static void showDashboard();static void showConnectionStatus();static void showD
  std::array<uint8_t,38> starter{};
  size_t starterLength=0;
  bool failWrite=false;
+ unsigned getUInt(const char*,unsigned v){return v;} void putUInt(const char*,unsigned){}
  std::map<std::string,std::vector<uint8_t>> packs;
  bool remove(const char *key){return packs.erase(key)>0;}
  size_t getBytesLength(const char *key){
@@ -56,6 +57,15 @@ namespace trailheadField { static void show() {} static void showCompass() {} }
 namespace nfcI2cCheck { static void show() {} }
 static void showGpsDiagnostic() {}
 static void showCompassDiagnostic() {}
+void setScreenAwake(bool){}
+int64_t esp_timer_get_time(){return lv_tick_get()*1000;}
+const int TCA9554_ADDRESS=32,TCA9554_OUTPUT_REG=1,EXIO_PIN8=8,firstValidClockTime=1735689600;
+uint8_t latch=13;
+struct Bus{
+ void beginTransmission(int){} void write(int){} int endTransmission(){return 0;}
+ int requestFrom(int,size_t){return 1;}int read(){return latch;}
+}Wire;
+bool I2C_Write(int,int,uint8_t *b,int){latch=*b;return false;}
 #include "DialUI.h"
 static uint32_t esp_random() {
   static uint32_t deterministic = 41;
@@ -272,6 +282,40 @@ static void testRoomMotion(){
  puts("PASS: 1200 appearances, paw contact, tail bounds, 20 zoom/return/exit cycles");
 }
 
+static void testWardrobe(){
+ using namespace petopia;
+ using namespace petopia::closet;
+ replayingIntro=false;
+ StarterPet sample{};sample.id=1234;strcpy(sample.name,"Waffles");sample.appearance={3,0,1,0};sample.hasStarterFood=true;
+ assert(adoption.restore(encodeStarterPet(sample)));
+ auto record=prefs.starter;
+ showPetHome();tap(214,359);step(0,0,false,800);shot("tabs.ppm");
+ for(int i=0;i<4;i++){
+   tap(i==0||i==3?390:413,138+68*i);
+   assert(editor.active==i);
+   for(int j=1;j<=11;j++){
+     tap(336,71);assert(editor.cat->look[i]==j%11);
+     if(j<11)shot(("item"+std::to_string(10*i+j)+".ppm").c_str());
+   }
+   tap(140,71);assert(editor.cat->look[i]==10);
+   tap(336,71);tap(336,71);
+ }
+ Look all{1,1,1,1};
+ assert(editor.cat->look==all);shot("look.ppm");
+ tap(177,414);step(0,0,false,800);assert(editor.cat->look==Look{});
+ for(int i=0;i<4;i++){tap(i==0||i==3?390:413,138+68*i);tap(336,71);}
+ prefs.failWrite=true;tap(297,414);assert(editor.cat->look==all && closet::read()==Look{});
+ prefs.failWrite=false;tap(297,414);assert(closet::read()==all);shot("saved.ppm");
+ tap(214,359);step(0,0,false,800);assert(editor.cat->look==all);
+ tap(412,206);tap(140,71);tap(297,414);
+ assert(closet::read()==(Look{1,0,1,1}));
+ replayingIntro=true;assert(save(all));assert(closet::read()==all);
+ replayingIntro=false;assert(closet::read()==(Look{1,0,1,1}));
+ sample.id+=UINT64_C(1)<<63;assert(adoption.restore(encodeStarterPet(sample)));
+ assert(closet::read()==Look{} && prefs.starter==record);
+ showDashboard();assert(!allocated);
+ puts("PASS: 40 wardrobe pieces, wrapping, cancel, save failure, re-open, unequip, replay, per-pet isolation");
+}
 int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;lv_disp_draw_buf_init(&db,buf,nullptr,480*40);static lv_disp_drv_t d;lv_disp_drv_init(&d);d.hor_res=480;d.ver_res=480;d.draw_buf=&db;d.flush_cb=flush;lv_disp_drv_register(&d);static lv_indev_drv_t in;lv_indev_drv_init(&in);in.type=LV_INDEV_TYPE_POINTER;in.read_cb=readTouch;lv_indev_drv_register(&in);
  showOpen();
  step(240,400,false);
@@ -305,9 +349,7 @@ int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;
  step(382,98,true); step(382,98,false);
  assert(page==PREVIEW);
  step(240,240,true); step(240,240,false);
- assert(page==PREVIEW);
- auto *alarms=lv_obj_get_child(lv_scr_act(),2);
- assert(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_child(alarms,2),0)), "6:45am")==0);
+ assert(page==CLOCK_TOOLS);
  shot("alarm-preview.ppm");
  step(30,239,true); step(30,239,false);
  assert(page==PREVIEW);
@@ -366,7 +408,7 @@ int main(){lv_init();static lv_color_t buf[480*40];static lv_disp_draw_buf_t db;
  petopia::coat=petopia::pattern=petopia::nose=petopia::eye=0;
  petopia::restoreCat();assert(!petopia::coat && !petopia::pattern && !petopia::nose && !petopia::eye);
  for(int i=0;i<100;i++){showPetopiaTest();showDashboard();assert(allocated==0);}
- if(getenv("PETOPIA_PACK")) { testArtworkInstall(); testFirstVisit();testRoomMotion(); }
+ if(getenv("PETOPIA_PACK")) { testArtworkInstall(); testFirstVisit();testWardrobe();testRoomMotion(); }
  for(int i=0;i<100;i++){showOpen();showDashboard();}lv_mem_monitor_t m;lv_mem_monitor(&m);assert(m.free_size>8000);printf("PASS: fixed Home shortcuts, off-center row tap, swipe, center fade, back position, Wi-Fi and Petopia, 100 screen cycles; %u bytes free\n",unsigned(m.free_size));
 }
 

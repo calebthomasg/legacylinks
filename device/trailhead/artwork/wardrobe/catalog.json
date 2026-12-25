@@ -1,0 +1,242 @@
+[
+  {
+    "category": "Headwear",
+    "id": 1,
+    "name": "Park ranger",
+    "file": "Headwear/01-Park-ranger.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 2,
+    "name": "Ball cap",
+    "file": "Headwear/02-Ball-cap.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 3,
+    "name": "Crown",
+    "file": "Headwear/03-Crown.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 4,
+    "name": "Pom beanie",
+    "file": "Headwear/04-Pom-beanie.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 5,
+    "name": "Sun hat",
+    "file": "Headwear/05-Sun-hat.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 6,
+    "name": "Wildflowers",
+    "file": "Headwear/06-Wildflowers.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 7,
+    "name": "Headlamp",
+    "file": "Headwear/07-Headlamp.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 8,
+    "name": "Stargazer",
+    "file": "Headwear/08-Stargazer.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 9,
+    "name": "Ribbon",
+    "file": "Headwear/09-Ribbon.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 10,
+    "name": "Pirate",
+    "file": "Headwear/10-Pirate.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 1,
+    "name": "Bookworm",
+    "file": "Eyewear/01-Bookworm.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 2,
+    "name": "Heart shades",
+    "file": "Eyewear/02-Heart-shades.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 3,
+    "name": "Star shades",
+    "file": "Eyewear/03-Star-shades.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 4,
+    "name": "Snorkel",
+    "file": "Eyewear/04-Snorkel.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 5,
+    "name": "Aviators",
+    "file": "Eyewear/05-Aviators.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 6,
+    "name": "Cat eye",
+    "file": "Eyewear/06-Cat-eye.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 7,
+    "name": "Lime frames",
+    "file": "Eyewear/07-Lime-frames.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 8,
+    "name": "Monocle",
+    "file": "Eyewear/08-Monocle.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 9,
+    "name": "Snow goggles",
+    "file": "Eyewear/09-Snow-goggles.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 10,
+    "name": "Pixel shades",
+    "file": "Eyewear/10-Pixel-shades.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 1,
+    "name": "Paw bandana",
+    "file": "Neck and torso/01-Paw-bandana.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 2,
+    "name": "Bow tie",
+    "file": "Neck and torso/02-Bow-tie.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 3,
+    "name": "Snow scarf",
+    "file": "Neck and torso/03-Snow-scarf.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 4,
+    "name": "Bell collar",
+    "file": "Neck and torso/04-Bell-collar.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 5,
+    "name": "Trail compass",
+    "file": "Neck and torso/05-Trail-compass.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 6,
+    "name": "Trail scout",
+    "file": "Neck and torso/06-Trail-scout.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 7,
+    "name": "Sailor",
+    "file": "Neck and torso/07-Sailor.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 8,
+    "name": "Raincoat",
+    "file": "Neck and torso/08-Raincoat.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 9,
+    "name": "Field vest",
+    "file": "Neck and torso/09-Field-vest.svg"
+  },
+  {
+    "category": "Neck and torso",
+    "id": 10,
+    "name": "Flower lei",
+    "file": "Neck and torso/10-Flower-lei.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 1,
+    "name": "Yarn ball",
+    "file": "Toys/01-Yarn-ball.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 2,
+    "name": "Windup mouse",
+    "file": "Toys/02-Windup-mouse.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 3,
+    "name": "Feather wand",
+    "file": "Toys/03-Feather-wand.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 4,
+    "name": "Catnip fish",
+    "file": "Toys/04-Catnip-fish.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 5,
+    "name": "Jingle ball",
+    "file": "Toys/05-Jingle-ball.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 6,
+    "name": "Bendy snake",
+    "file": "Toys/06-Bendy-snake.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 7,
+    "name": "Butterfly",
+    "file": "Toys/07-Butterfly.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 8,
+    "name": "Hideaway",
+    "file": "Toys/08-Hideaway.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 9,
+    "name": "Scratch post",
+    "file": "Toys/09-Scratch-post.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 10,
+    "name": "Carrot plush",
+    "file": "Toys/10-Carrot-plush.svg"
+  }
+]

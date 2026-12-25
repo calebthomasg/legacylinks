@@ -421,8 +421,10 @@ static void showCarousel() {
   }
 }
 
+#include "Wardrobe.h"
 static void startIntro(bool replay) {
   replayingIntro = replay;
+  closet::rehearsal={};
   adoption = StarterAdoption{};
   carousel = StarterCarousel([](unsigned bound) { return esp_random() % bound; });
   showTitle();
@@ -448,6 +450,8 @@ static void roomContrast(lv_obj_t *cat) {
 }
 
 #include "PetopiaRoom.h"
+static void showCloseUp();
+#include "WardrobeUI.h"
 
 static void showCloseUp() {
   if(!background("zoom",showCloseUp)) return;
@@ -460,12 +464,14 @@ static void showCloseUp() {
   lv_obj_add_flag(area,LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(area,[](lv_event_t *e){
     auto *cat=static_cast<RoomCat*>(lv_event_get_user_data(e));
+    if(cat->dressing)return;
     if(!cat->timer){showPetHome();return;}
     if(!cat->leaving){
       cat->leaving=true;
       cat->exitAt=lv_tick_get();
     }
   },LV_EVENT_CLICKED,cat);
+  closet::attach(cat);
   animate(fadeCover(),coverOpacity,160,0,160,0,[](lv_anim_t *a){
     lv_obj_del_async(static_cast<lv_obj_t*>(a->var));
   });
