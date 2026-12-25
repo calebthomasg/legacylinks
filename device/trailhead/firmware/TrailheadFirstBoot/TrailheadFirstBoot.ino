@@ -169,20 +169,28 @@ static void flush(lv_disp_drv_t *d,const lv_area_t *a,lv_color_t *c){
  lv_disp_flush_ready(d);
 }
 #include "PetopiaTouch.h"
+#include "ScreenPower.h"
+static constexpr uint8_t SCREEN_BUTTON_PIN=0; // BOOT: active low, also a startup strap
+static ScreenPower screenPower;
+static lv_indev_t *pointerInput=nullptr;
+static void setScreenAwake(bool awake);
 static PetopiaTouch petTouch;
 static bool touchDown=false;
 static void touch(lv_indev_drv_t*,lv_indev_data_t *d){
  uint16_t x[5]={},y[5]={};uint8_t n=0;
  const bool fresh=Touch_Read_Data();
+ const bool hasPoints=Touch_Get_XY(x,y,nullptr,&n,5);
+ if(!screenPower.acceptTouch(millis(),fresh,n)){
+   petTouch=PetopiaTouch{};touchDown=false;d->state=LV_INDEV_STATE_REL;return;
+ }
  if(page==PETOPIA_PLAY) {
-   Touch_Get_XY(x,y,nullptr,&n,5);
    touchDown=petTouch.sample(lv_tick_get(),fresh,n,x[0],y[0]);
    d->point.x=petTouch.x; d->point.y=petTouch.y;
    d->state=touchDown?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
    return;
  }
  petTouch=PetopiaTouch{};
- touchDown=Touch_Get_XY(x,y,nullptr,&n,5)&&n&&x[0]<480&&y[0]<480;
+ touchDown=hasPoints&&n&&x[0]<480&&y[0]<480;
  if(touchDown){d->point.x=x[0];d->point.y=y[0];d->state=LV_INDEV_STATE_PR;}else d->state=LV_INDEV_STATE_REL;
 }
 static void tick(void*){lv_tick_inc(2);}
@@ -194,7 +202,7 @@ static void initLVGL(){
  lv_disp_draw_buf_init(&drawBuffer,buf,nullptr,480*40);lv_disp_drv_init(&displayDriver);
  displayDriver.hor_res=480;displayDriver.ver_res=480;displayDriver.flush_cb=flush;displayDriver.draw_buf=&drawBuffer;lv_disp_drv_register(&displayDriver);
  lv_disp_set_theme(lv_disp_get_default(),lv_theme_default_init(lv_disp_get_default(),blue(),lv_color_hex(0x14b8a6),false,&lv_font_montserrat_16));
- static lv_indev_drv_t input;lv_indev_drv_init(&input);input.type=LV_INDEV_TYPE_POINTER;input.read_cb=touch;lv_indev_drv_register(&input);
+ static lv_indev_drv_t input;lv_indev_drv_init(&input);input.type=LV_INDEV_TYPE_POINTER;input.read_cb=touch;pointerInput=lv_indev_drv_register(&input);
  const esp_timer_create_args_t args={.callback=tick,.arg=nullptr,.dispatch_method=ESP_TIMER_TASK,.name="lv_tick",.skip_unhandled_events=false};
  esp_timer_handle_t timer;ESP_ERROR_CHECK(esp_timer_create(&args,&timer));ESP_ERROR_CHECK(esp_timer_start_periodic(timer,2000));
 }
@@ -637,6 +645,19 @@ static bool setWifiEnabled(bool enabled){
 #include "PetopiaFirstVisit.h"
 #include "PetopiaAssets.h"
 #include "DeviceSettings.h"
+
+// The LCD controller and all firmware services remain running. This is
+// display standby, not ESP32 light/deep sleep or battery power-off.
+static void setScreenAwake(bool awake){
+ if(!screenPower.setAwake(awake,millis()))return;
+ if(pointerInput)lv_indev_reset(pointerInput,nullptr);
+ petTouch=PetopiaTouch{};touchDown=false;
+ Set_Backlight(awake?brightness:0);
+}
+static void serviceScreenButton(uint32_t now){
+ if(screenPower.sampleButton(digitalRead(SCREEN_BUTTON_PIN)==LOW,now))
+  setScreenAwake(!screenPower.awake);
+}
 #include "TrailheadField.h"
 
 static void endGpsRadioTest(){
@@ -720,10 +741,13 @@ void setup(){
  startHomeClock();
  dialClock::init();
  initLVGL();Set_Backlight(brightness);
+ pinMode(SCREEN_BUTTON_PIN,INPUT_PULLUP);
+ screenPower.begin(digitalRead(SCREEN_BUTTON_PIN)==LOW,millis());
  showOpen();
 }
 void loop(){
  uint32_t now=millis();
+ serviceScreenButton(now);
  static uint32_t radioRetryAt=1500;
  if(!gpsRadioIsolation&&wifiEnabled&&!radioStarted&&int32_t(now-radioRetryAt)>=0){radioRetryAt=now+1000;startRadio();}
  if(rebootPending&&int32_t(now-rebootAt)>=0)ESP.restart();
