@@ -67,3 +67,9 @@ Field acceptance:
 6. Exit diagnostics and verify Wi-Fi reconnects if previously enabled. Reopen Trailhead and Compass; check real position, live map updates and heading. Confirm update screen and Petopia still work.
 
 Host parser regression: `c++ -std=c++11 -Wall -Wextra -Werror tests/test-gps-reception.cpp -o /tmp/gps-reception && /tmp/gps-reception`. Hardware acceptance is pending.
+
+### Display standby · 0.1.45 test candidate
+
+For the round Waveshare ESP32-S3-Touch-LCD-2.8C only. With the physical slide switch ON, tap BOOT to turn the backlight off; tap again to restore the saved brightness and active page. No reboot, no changes to the saved brightness, and no suspension of clock, Wi-Fi, GPS, NFC, compass, downloads or game services. Touch is suppressed while dark and through a wake guard; a touch held across wake is discarded until release. An alarm or completed timer wakes the display. RESET remains hardware reset; the slide switch remains actual battery-power control. Do not hold BOOT while powering on or resetting: GPIO0 is a boot-strapping pin.
+
+Acceptance on the physical prototype: verify a short tap, repeated taps, long hold, wake at brightness 10%, wake at brightness 100%, touch while dark/held across wake, Stopwatch and Timer continuing, alarm waking and sounding, GPS fix and Wi-Fi continuity, and reboot with BOOT released. Confirm the mechanical plunger springs back freely and never preloads the underlying switch. Measure actual standby battery consumption separately; this is not deep sleep.
