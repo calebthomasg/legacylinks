@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.45",
+    "version": "0.1.47",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.45/trailhead-0.1.45-app.bin",
-    "size": 3615600,
-    "sha256": "e5bf6fe5741eb506755ea67cb2e45ee63101a279408433d7dcdadbb8a00454a8",
-    "notes": "BOOT toggles the display backlight with touch protection; alarms and timers wake the screen. Other services stay running."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.47/trailhead-0.1.47-app.bin",
+    "size": 3812800,
+    "sha256": "f909981788b75b5b061d1727a1410c1093b0f708de149e4d7800acbb7db4b3c4",
+    "notes": "Petopia wardrobe: tap your cat, choose a category, then use the arrows. Tap the green check to save."
   }
 }
