@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.44",
+    "version": "0.1.45",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.44/trailhead-0.1.44-app.bin",
-    "size": 3615104,
-    "sha256": "fa0bb1448826949d64fb44e339e382d1f20f365039cee37ca698122bccbe0fc7",
-    "notes": "Clock: alarms with snooze, timer, stopwatch, world clocks and a buzzer test."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.45/trailhead-0.1.45-app.bin",
+    "size": 3615600,
+    "sha256": "e5bf6fe5741eb506755ea67cb2e45ee63101a279408433d7dcdadbb8a00454a8",
+    "notes": "BOOT toggles the display backlight with touch protection; alarms and timers wake the screen. Other services stay running."
   }
 }
