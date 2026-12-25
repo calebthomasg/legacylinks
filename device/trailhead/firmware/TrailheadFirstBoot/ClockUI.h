@@ -222,6 +222,7 @@ static void dismiss(lv_event_t *e){
   lv_obj_del(overlay);overlay=nullptr;showing=0;
 }
 static void alert(int64_t now){
+  setScreenAwake(true); // Alarm/timer completion wakes the display.
   showing=pending&255?pending&255:256;pending&=~showing;ringStart=now;testUntil=0;
   overlay=target(lv_layer_top(),0,0,480,480,nullptr);
   lv_obj_add_flag(overlay,LV_OBJ_FLAG_CLICKABLE);
