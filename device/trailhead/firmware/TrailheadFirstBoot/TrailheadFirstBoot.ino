@@ -33,7 +33,7 @@ static SilentLog diagnosticLog;
 
 static constexpr uint32_t PIXELS=480*480, FRAME_BYTES=PIXELS*2;
 
-enum Page {OPEN,DASH,SETTINGS,NETWORKS,PASSWORD,UPDATES,LOCAL_UPDATES,SIGNAL,CONNECTION,PREVIEW,CLOCK_VIEW,PETOPIA_PLAY,PETOPIA_ASSETS,GPS_DIAGNOSTIC,COMPASS_DIAGNOSTIC,NFC_I2C_CHECK,FIELD_TRAILHEAD};
+enum Page {OPEN,DASH,SETTINGS,NETWORKS,PASSWORD,UPDATES,LOCAL_UPDATES,SIGNAL,CONNECTION,PREVIEW,CLOCK_VIEW,CLOCK_TOOLS,PETOPIA_PLAY,PETOPIA_ASSETS,GPS_DIAGNOSTIC,COMPASS_DIAGNOSTIC,NFC_I2C_CHECK,FIELD_TRAILHEAD};
 static Preferences prefs;
 #include "HomeClock.h"
 #include "CloudUpdate.h"
@@ -718,6 +718,7 @@ void setup(){
  wifiEnabled=prefs.getBool("wifiEnabled",true);
  loadKnownNetworks();
  startHomeClock();
+ dialClock::init();
  initLVGL();Set_Backlight(brightness);
  showOpen();
 }
@@ -741,6 +742,7 @@ void loop(){
  }
  if(!cloudBusy)serviceNetwork(now);
  serviceHomeClock(now);
+ if(rgbActive)dialClock::service();
  serviceGpsDiagnostic(now);
  serviceCompassDiagnostic(millis());
  nfcI2cCheck::service(millis());

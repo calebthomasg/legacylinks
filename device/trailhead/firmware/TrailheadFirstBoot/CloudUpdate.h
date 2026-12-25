@@ -10,7 +10,7 @@
 #include <cJSON.h>
 #include "ReleasePolicy.h"
 #include "UpdateResolver.h"
-#define TRAILHEAD_VERSION "0.1.43"
+#define TRAILHEAD_VERSION "0.1.44"
 static const char *CATALOG_URL="https://www.legacylinks.io/firmware/trailhead/test.json";
 struct CloudRelease { char version[24],url[200],sha256[65],notes[161];uint32_t size; };
 struct CloudEvent { bool done,available,restart; char text[160];CloudRelease release; };

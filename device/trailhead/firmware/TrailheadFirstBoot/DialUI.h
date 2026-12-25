@@ -162,38 +162,7 @@ static void showSettings(){
   positionMenu(list,offset);
   backArrow([](lv_event_t*){showDashboard();},navSand());
 }
-static void showAlarmPreview() {
-  clearPage(PREVIEW);
-  navBackground();
-  navTitle(5, "Clock");
-  auto *list = navMenu();
-  static const char *const times[] = {"2:59am", "3:00am", "6:45am", "6:15am", "7:00am"};
-  for(unsigned i=0; i<5; ++i) {
-    auto *row = navMenuRow(list, times[i], nullptr);
-    auto *label = lv_obj_get_child(row, 0);
-    lv_obj_align(label, LV_ALIGN_CENTER, -30, 0);
-
-    auto *toggle = lv_obj_create(row);
-    lv_obj_remove_style_all(toggle);
-    lv_obj_clear_flag(toggle, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(toggle, 66, 30);
-    lv_obj_align(toggle, LV_ALIGN_RIGHT_MID, -24, 0);
-    lv_obj_set_style_radius(toggle, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(toggle, navSand(), 0);
-    lv_obj_set_style_bg_opa(toggle, i==2 ? LV_OPA_COVER : LV_OPA_50, 0);
-
-    auto *knob = lv_obj_create(toggle);
-    lv_obj_remove_style_all(knob);
-    lv_obj_clear_flag(knob, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(knob, 22, 22);
-    lv_obj_align(knob, i==2 ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, i==2 ? -4 : 4, 0);
-    lv_obj_set_style_radius(knob, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(knob, lv_color_hex(0x27b6a9), 0);
-    lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, 0);
-  }
-  positionMenu(list, 2*rowHeight);
-  backArrow([](lv_event_t *) { showDemoMenu(5); }, navSand());
-}
+#include "ClockUI.h"
 
 static void showClockTime() {
   clearPage(CLOCK_VIEW);
@@ -225,11 +194,12 @@ static void showDemoMenu(unsigned destination) {
       navMenuRow(list, item, nullptr);
     }
   } else {
-    navMenuRow(list, "World Clocks", nullptr);
+    navMenuRow(list, "World Clocks", [](lv_event_t*){dialClock::world();});
     navMenuRow(list, "Time", [](lv_event_t *) { showClockTime(); });
-    navMenuRow(list, "Alarm Clock", [](lv_event_t *) { showAlarmPreview(); });
-    navMenuRow(list, "Timer", nullptr);
-    navMenuRow(list, "Stopwatch", nullptr);
+    navMenuRow(list, "Alarm Clock", [](lv_event_t *) { dialClock::listAlarms(); });
+    navMenuRow(list, "Timer", [](lv_event_t*){dialClock::timerPage();});
+    navMenuRow(list, "Stopwatch", [](lv_event_t*){dialClock::stopwatch();});
+    navMenuRow(list,"Test Beep",[](lv_event_t*){dialClock::testUntil=dialClock::nowMs()+200;});
   }
   positionMenu(list, 2*rowHeight);
   backArrow([](lv_event_t *) { showDashboard(); }, navSand());
