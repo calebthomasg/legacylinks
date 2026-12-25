@@ -1,0 +1,31 @@
+name: Verify live Dinglehopper Clock test release
+on:
+  push:
+    branches: [trailhead/verify-clock-0.1.44]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Test the public catalog and binary just as the updater uses them
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d)
+          cd "$dir"
+          base=https://www.legacylinks.io/firmware/trailhead
+          expected=fa0bb1448826949d64fb44e339e382d1f20f365039cee37ca698122bccbe0fc7
+          fetch() {
+            test "$(curl --fail --silent --show-error --max-time 25 --header 'Accept-Encoding: identity' --header 'Cache-Control: no-cache' --output "$2" --write-out '%{http_code}' "$1")" = 200
+          }
+          for attempt in $(seq 1 36); do
+            echo "Live endpoint verification attempt $attempt"
+            if fetch "$base/test.json" test.json && jq -e --arg sha "$expected" --arg url "$base/releases/0.1.44/trailhead-0.1.44-app.bin" '.schema == 1 and .channel == "test" and .release.version == "0.1.44" and .release.hardware == "waveshare-esp32s3-touch-lcd-2.8c" and .release.layout == "trailhead-16m-ota4m-v1" and .release.sha256 == $sha and .release.size == 3615104 and .release.url == $url' test.json && fetch "$base/stable.json" stable.json && jq -e '.schema == 1 and .channel == "stable" and .release == null' stable.json && fetch "$base/releases/0.1.44/trailhead-0.1.44-app.bin" app.bin && test "$(wc -c < app.bin)" -eq 3615104 && echo "$expected  app.bin" | sha256sum -c -; then
+              echo 'LIVE VERIFIED: test channel v0.1.44, stable unchanged, HTTP 200, exact application bytes and SHA-256.'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for the public v0.1.44 catalog and matching image"
+          exit 1
