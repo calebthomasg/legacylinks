@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.47",
+    "version": "0.1.49",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.47/trailhead-0.1.47-app.bin",
-    "size": 3812800,
-    "sha256": "f909981788b75b5b061d1727a1410c1093b0f708de149e4d7800acbb7db4b3c4",
-    "notes": "Petopia wardrobe: tap your cat, choose a category, then use the arrows. Tap the green check to save."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.49/trailhead-0.1.49-app.bin",
+    "size": 3821328,
+    "sha256": "bce86af9107a46542f641910e7b9a3483f808f90fc95ec947670057a86d88d7a",
+    "notes": "DFW offline streets. After updating, open Trailhead and tap Download map on Wi-Fi. Allow 250 MB free on microSD. Keep power connected."
   }
 }
