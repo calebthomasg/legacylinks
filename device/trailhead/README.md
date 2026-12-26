@@ -81,3 +81,41 @@ Regenerate artwork with Node and sharp using node tools/wardrobe.cjs. The SVGs s
 
 ### Wardrobe art and controls · 0.1.47
 Keep Petopia confirmations consistent. Use the coral X and leaf-green check from the feeding art, both circular with generous tap areas. Keep text labels off these controls. Item names sit directly between the original chevrons. Preserve the existing cat silhouette and eye line. Use full RGB565 and smooth alpha coverage for the wardrobe, including category icons. Each sprite is a sequence of 4-byte runs (count, low/high color bytes, opacity). The generator reads artwork/feed-controls.png, sampled from the feeding board.
+
+### DFW streets field build 0.1.48
+
+The round 2.8C uses /trailhead/dfw-streets.bin when present. Copy the pack
+into the existing microSD folder. Preserve the original field map and Petopia
+files. With no pack, the previous overview and neighborhood downloads still
+work. Regional guidance uses GPS bearing and distance. Select Local test map
+before starting an adventure to use the original neighborhood walking graph.
+The regional view uses the same four boxes, NFC validation and saved finds.
+
+Generate with Python 3.12, Pillow 10.4 and NumPy using the county ZIPs named
+in tools/dfw_streets.py from https://www2.census.gov/geo/tiger/TIGER2025/ROADS/.
+Run python3 tools/dfw_streets.py INPUT_DIR dfw-streets.bin and set
+dfwAtlas::expectedBytes to the final output size if the dataset changes.
+The bounds are -98 to -96 longitude and 32.1 to 33.6 latitude. This is a
+regional rectangle, not a county boundary. At level z the map is 768*2^z
+pixels square. The directory follows the eight-byte magic and eight RGB565
+colors. Each entry is a little-endian uint32 byte offset into the file.
+Each 256-square tile contains uint16 runs with length in the upper 12 bits
+and a palette index in the lower four. The reader reuses one RGB565 buffer.
+
+Check all levels and the five named cities before building:
+c++ -std=c++17 -O3 tests/test-dfw.cpp -o /tmp/test-dfw
+/tmp/test-dfw dfw-streets.bin
+
+On device, check cold boot offline, GPS centering, repeated zoom/pan across
+tile boundaries, the All DFW filter, and recovery after a missing card.
+
+### Wi-Fi test 0.1.49
+
+Open Trailhead and tap Download map to stream the DFW streets pack to
+microSD. Pause leaves verified parts in place. Download map rechecks the
+partial file on card and continues at the first missing or damaged part.
+The old overview and the local sheet are available from the download screen.
+For a rebuild, run python3 tools/pack_dfw_wifi.py dfw-streets.bin
+OUTPUT firmware/TrailheadFirstBoot/DfwParts.h on one line. Serve the numbered
+files under /firmware/trailhead/maps/dfw-2025a/ as binary with Content-Length.
+Keep this path immutable. Use a new path and partial file for a revised pack.

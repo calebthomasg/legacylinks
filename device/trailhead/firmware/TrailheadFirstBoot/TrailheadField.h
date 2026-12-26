@@ -2,6 +2,8 @@
 #include "TrailheadFieldBoxes.h"
 #include "TrailheadFieldIcons.h"
 #include "TrailheadWalking.h"
+#include "DfwAtlas.h"
+#include "DfwDownload.h"
 #include <strings.h>
 #include <cmath>
 #include <ctype.h>
@@ -31,6 +33,15 @@ constexpr MapRegion dfwRegion{
   "e1702842112c1fe4a94ccc520ed90c5fd08b0a6e379921465a385ef8f3008759",
   -98.0, 32.2, -96.0, 33.55
 };
+constexpr MapRegion streetsRegion{
+  "DFW streets",dfwAtlas::path,nullptr,nullptr,nullptr,-98.0,32.1,-96.0,33.6
+};
+static dfwAtlas::Window window;
+static bool streetsAvailable(){
+  if(petopia::artworkInstallBusy()||!petopia::mountCard()||!SD_MMC.exists(dfwAtlas::path))return false;
+  File f=SD_MMC.open(dfwAtlas::path,FILE_READ);
+  return f&&window.valid(f);
+}
 static const MapRegion *region=&localRegion;
 enum class View { Map, List, Details, Story, Hint, Found, Compass, NFCIntro, Credits };
 static View view=View::Map;
@@ -45,6 +56,7 @@ static std::vector<lv_point_t> routeScreen;
 static int routeScale=0,lastRouteBox=-1,lastRouteX=0,lastRouteY=0,listOffset=0;
 static uint32_t routeAt=0;
 static bool nearbyOnly=false;
+static lv_obj_t *nearbyButton=nullptr;
 static lv_point_t lastMapTouch{};
 static bool animateBottom=false,firstLocation=false,bearingOnly=false,compassFromSettings=false;
 static lv_point_t startLink[2]{},endLink[2]{};
@@ -78,10 +90,18 @@ static bool allocateMap(){
 }
 static void loadMap(){
   if(mapReady||downloading||petopia::artworkInstallBusy()||!petopia::mountCard()||!allocateMap())return;
+  window.reset();
+  if(region==&streetsRegion){mapReady=streetsAvailable();return;}
   File file=SD_MMC.open(region->path,FILE_READ);
   mapReady=file&&file.size()==mapBytes&&file.read(pixels,mapBytes)==mapBytes&&validMap();
 }
+static lv_obj_t *progress=nullptr;
 static void downloadWorker(void *){
+  if(region==&streetsRegion){
+    downloadResult.store(dfwWifi::install(pixels));
+    vTaskDelete(nullptr);
+    return;
+  }
   bool ready=false;
   auto http=openCloudHTTP(region->url);
   if(http){
@@ -122,6 +142,9 @@ static void downloadMap(){
   else if(!petopia::mountCard())snprintf(message,sizeof(message),"Insert the Trailhead microSD card");
   else if(!allocateMap())snprintf(message,sizeof(message),"Map memory unavailable");
   else {
+    if(region==&streetsRegion&&streetsAvailable()){window.reset();mapReady=true;draw(View::Map);return;}
+    window.reset();
+    dfwWifi::percent.store(0);dfwWifi::cancel.store(false);
     SD_MMC.mkdir("/trailhead");
     downloading=xTaskCreate(downloadWorker,"field-map",10240,nullptr,1,nullptr)==pdPASS;
     snprintf(message,sizeof(message),"%s",downloading?"Downloading map...":"Could not start the map download");
@@ -136,6 +159,12 @@ static bool hasFix(uint32_t now){
 static int mapX(double lon){return int(lround((lon-region->west)*size/(region->east-region->west)));}
 static int mapY(double lat){return int(lround((region->north-lat)*size/(region->north-region->south)));}
 static bool inside(double lat,double lon){return lat>=region->south&&lat<=region->north&&lon>=region->west&&lon<=region->east;}
+static int screenX(double lon){
+  return offsetX+(region==&streetsRegion?int(lround((lon-region->west)*3*scale/(region->east-region->west))):mapX(lon)*scale/256);
+}
+static int screenY(double lat){
+  return offsetY+(region==&streetsRegion?int(lround((region->north-lat)*3*scale/(region->north-region->south))):mapY(lat)*scale/256);
+}
 static double distanceMeters(const Box &box){
   const double lat=gpsDiagnostic.latitudeDegrees,lon=gpsDiagnostic.longitudeDegrees;
   const double y=(box.latitude-lat)*111195.0;
@@ -327,8 +356,8 @@ static void dashGuide(lv_event_t *event){
   style.opa=LV_OPA_COVER;
   auto *layer=lv_event_get_draw_ctx(event);
   auto pointAt=[&](float distance){
-    return lv_point_t{lv_coord_t(points[0].x+offsetX+lroundf(dx*distance/length)),
-                      lv_coord_t(points[0].y+offsetY+lroundf(dy*distance/length))};
+    return lv_point_t{lv_coord_t(points[0].x+(region==&streetsRegion?0:offsetX)+lroundf(dx*distance/length)),
+                      lv_coord_t(points[0].y+(region==&streetsRegion?0:offsetY)+lroundf(dy*distance/length))};
   };
   for(float at=0;at<length;at+=9){
     const auto start=pointAt(at),end=pointAt(fminf(at+4,length));
@@ -337,6 +366,28 @@ static void dashGuide(lv_event_t *event){
 }
 static void moveRoute(){
   if(!routeLine||!routeShadow)return;
+  if(region==&streetsRegion&&active>=0&&walkingRoute.size()>=2){
+    // Clip to this screen before converting world coordinates to LVGL int16.
+    lv_obj_add_flag(routeLine,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(routeShadow,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(endGuide,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(startGuide,LV_OBJ_FLAG_HIDDEN);
+    float x=screenX(gpsDiagnostic.longitudeDegrees),y=screenY(gpsDiagnostic.latitudeDegrees);
+    float dx=screenX(boxes[active].longitude)-x,dy=screenY(boxes[active].latitude)-y;
+    float lo=0,hi=1;
+    auto clip=[&](float a,float d){
+      if(d==0)return a>=0&&a<=screen;
+      float u=-a/d,v=(screen-a)/d;
+      lo=fmaxf(lo,fminf(u,v));hi=fminf(hi,fmaxf(u,v));return lo<=hi;
+    };
+    if(clip(x,dx)&&clip(y,dy)){
+      startLink[0]={lv_coord_t(x+lo*dx),lv_coord_t(y+lo*dy)};
+      startLink[1]={lv_coord_t(x+hi*dx),lv_coord_t(y+hi*dy)};
+      lv_obj_clear_flag(startGuide,LV_OBJ_FLAG_HIDDEN);
+      lv_obj_invalidate(startGuide);
+    }
+    return;
+  }
   if(walkingRoute.size()<2){
     lv_obj_add_flag(startGuide,LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(endGuide,LV_OBJ_FLAG_HIDDEN);
@@ -378,12 +429,28 @@ static void moveMap(){
   const int edge=size*scale/256;
   offsetX=constrain(offsetX,screen-edge,0);
   offsetY=constrain(offsetY,screen-edge,0);
-  lv_img_set_zoom(mapImage,scale);
-  lv_obj_set_pos(mapImage,offsetX,offsetY);
+  if(region==&streetsRegion){
+    if(!window.current(offsetX,offsetY,scale)){
+      File file=SD_MMC.open(dfwAtlas::path,FILE_READ);
+      if(!file||!window.load(file,reinterpret_cast<uint16_t*>(pixels),offsetX,offsetY,scale)){
+        mapReady=false;
+        snprintf(message,sizeof(message),"Check DFW map on microSD");
+        lv_obj_add_flag(mapImage,LV_OBJ_FLAG_HIDDEN);
+        return;
+      }
+      lv_img_cache_invalidate_src(&mapArt);
+      lv_obj_invalidate(mapImage);
+    }
+    lv_img_set_zoom(mapImage,scale==overviewScale?overviewScale:256);
+    lv_obj_set_pos(mapImage,offsetX+window.left*256,offsetY+window.top*256);
+  }else{
+    lv_img_set_zoom(mapImage,scale);
+    lv_obj_set_pos(mapImage,offsetX,offsetY);
+  }
   moveRoute();
   for(unsigned i=0;i<count;i++){
-    const int x=offsetX+mapX(boxes[i].longitude)*scale/256;
-    const int y=offsetY+mapY(boxes[i].latitude)*scale/256;
+    const int x=screenX(boxes[i].longitude);
+    const int y=screenY(boxes[i].latitude);
     const bool outsideNearby=nearbyOnly&&active<0&&
         (!hasFix(millis())||distanceMeters(boxes[i])>nearbyMeters);
     if(outsideNearby||x<0||x>=screen||y<0||y>=screen)
@@ -398,7 +465,7 @@ static void moveMap(){
     lv_obj_add_flag(position,LV_OBJ_FLAG_HIDDEN);
     return;
   }
-  const int x=offsetX+mapX(lon)*scale/256,y=offsetY+mapY(lat)*scale/256;
+  const int x=screenX(lon),y=screenY(lat);
   lv_obj_set_pos(position,x-24,y-24);
   lv_obj_clear_flag(position,LV_OBJ_FLAG_HIDDEN);
   if(hasNorth&&compassReady){
@@ -408,15 +475,16 @@ static void moveMap(){
 }
 static void recenter(){
   if(hasFix(millis())&&inside(gpsDiagnostic.latitudeDegrees,gpsDiagnostic.longitudeDegrees)){
-    offsetX=240-mapX(gpsDiagnostic.longitudeDegrees)*scale/256;
-    offsetY=240-mapY(gpsDiagnostic.latitudeDegrees)*scale/256;
+    offsetX+=240-screenX(gpsDiagnostic.longitudeDegrees);
+    offsetY+=240-screenY(gpsDiagnostic.latitudeDegrees);
   }else if(selected>=0){
-    offsetX=240-mapX(boxes[selected].longitude)*scale/256;
-    offsetY=240-mapY(boxes[selected].latitude)*scale/256;
+    offsetX+=240-screenX(boxes[selected].longitude);
+    offsetY+=240-screenY(boxes[selected].latitude);
   }else offsetX=offsetY=(screen-size*scale/256)/2;
   moveMap();
 }
 static int nearbyScale(){
+  if(region==&streetsRegion)return 2048;
   if(region==&localRegion)return 240;
   const double latSpan=(region->north-region->south)*111195.0;
   const double lonSpan=(region->east-region->west)*111195.0*
@@ -445,7 +513,8 @@ static void refreshMap(uint32_t now){
     firstLocation=false;
     if(follow&&active<0){
       scale=nearbyScale();
-      nearbyOnly=region==&dfwRegion;
+      nearbyOnly=region!=&localRegion;
+      if(nearbyButton)updateLabel(nearbyButton,"All DFW");
     }
   }
   if(follow)recenter();
@@ -500,13 +569,14 @@ static void panelAction(lv_obj_t *parent,const char *title,int x,int y,int width
 }
 static void switchRegion(lv_event_t*){
   if(downloading||active>=0)return;
-  region=region==&localRegion?&dfwRegion:&localRegion;
+  region=region==&localRegion?&streetsRegion:&localRegion;
+  lastRouteBox=-1;walkingRoute.clear();
   mapReady=false;
   message[0]=0;
   selected=-1;
   scale=overviewScale;
   offsetX=offsetY=0;
-  prefs.putUChar("fieldRegion",region==&dfwRegion?2:1);
+  prefs.putUChar("fieldRegion",region!=&localRegion?2:1);
   nearbyOnly=false;
   follow=true;
   firstLocation=true;
@@ -519,10 +589,15 @@ static void drawMap(){
     panel();
     navTitle(6,"Trailhead");
     navLabel(region->title,139,330,&nav_text);
-    navLabel(message[0]?message:"Download the map for offline hunts",190,305,&lv_font_montserrat_16);
+    progress=navLabel(message[0]?message:region==&streetsRegion?"66 MB via Wi-Fi. Allow 250 MB on microSD.":"Download the map for offline hunts",190,305,&lv_font_montserrat_16);
+    if(downloading&&region==&streetsRegion)
+      navAction("Pause",275,[](lv_event_t*){dfwWifi::cancel.store(true);});
     if(!downloading){
       navAction("Download map",260,[](lv_event_t*){downloadMap();});
-      navAction(region==&localRegion?"DFW overview":"Local test map",312,switchRegion);
+      if(region==&streetsRegion)navAction("DFW overview",364,[](lv_event_t*){
+        region=&dfwRegion;message[0]=0;loadMap();draw(View::Map);
+      });
+      navAction(region==&localRegion?"DFW map":"Local test map",312,switchRegion);
       backArrow([](lv_event_t*){showDashboard();},navSand());
     }
     return;
@@ -596,13 +671,16 @@ static void drawMap(){
   lv_obj_center(copy(credit,region==&localRegion?"OpenStreetMap":"U.S. Census Bureau",&lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
   if(active<0&&selected<0){
     auto *switchMap=target(lv_scr_act(),166,426,148,33,switchRegion);
-    lv_obj_center(copy(switchMap,region==&localRegion?"DFW overview":"Local test map",
+    lv_obj_center(copy(switchMap,region==&localRegion?"DFW map":"Local test map",
                        &lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
   }
   static const auto zoom=[](int nextScale){
-    nextScale=constrain(nextScale,overviewScale,maxScale);
-    offsetX=screen/2-(screen/2-offsetX)*nextScale/scale;
-    offsetY=screen/2-(screen/2-offsetY)*nextScale/scale;
+    if(region==&streetsRegion){
+      if(nextScale>scale)nextScale=scale==overviewScale?256:min(scale*2,dfwAtlas::maxZoom);
+      else nextScale=scale<=256?overviewScale:scale/2;
+    }else nextScale=constrain(nextScale,overviewScale,maxScale);
+    offsetX=screen/2-int64_t(screen/2-offsetX)*nextScale/scale;
+    offsetY=screen/2-int64_t(screen/2-offsetY)*nextScale/scale;
     scale=nextScale;
     firstLocation=follow=false;
     moveMap();
@@ -612,14 +690,16 @@ static void drawMap(){
     lv_obj_set_style_bg_color(button,navSand(),0);
     lv_obj_set_style_bg_opa(button,LV_OPA_COVER,0);
     lv_obj_set_style_radius(button,8,0);
-    lv_obj_center(copy(button,label,&lv_font_montserrat_14,lv_color_hex(0x0f1d3a)));
+    auto *text=copy(button,label,&lv_font_montserrat_14,lv_color_hex(0x0f1d3a));
+    lv_obj_center(text);
+    return text;
   };
   control("+",385,129,40,[](lv_event_t*){zoom(scale*3/2);});
   control("-",385,168,40,[](lv_event_t*){zoom(scale*2/3);});
   if(active<0){
     control("Boxes",61,129,58,[](lv_event_t*){listOffset=0;draw(View::List);});
-    if(region==&dfwRegion){
-      control(nearbyOnly?"All DFW":"Nearby",61,168,66,[](lv_event_t*){
+    if(region!=&localRegion){
+      nearbyButton=control(nearbyOnly?"All DFW":"Nearby",61,168,66,[](lv_event_t*){
         nearbyOnly=!nearbyOnly;
         if(nearbyOnly){
           follow=true;firstLocation=true;
@@ -723,7 +803,7 @@ static void draw(View next){
   clearPage(FIELD_TRAILHEAD);
   lv_obj_remove_event_cb(lv_scr_act(),gesture);
   lv_obj_add_event_cb(lv_scr_act(),gesture,LV_EVENT_GESTURE,nullptr);
-  mapImage=position=caption=scanLabel=fadeHint=nullptr;
+  progress=nearbyButton=mapImage=position=caption=scanLabel=fadeHint=nullptr;
   compassPrompt=routeShadow=routeLine=startGuide=endGuide=nullptr;
   routeScale=0;
   if(next==View::Map){drawMap();return;}
@@ -764,7 +844,7 @@ static void draw(View next){
       navLabel("Open Database License (ODbL)\nopenstreetmap.org/copyright",215,320,&lv_font_montserrat_16);
     }else{
       navLabel("U.S. Census Bureau",155,330,&nav_text);
-      navLabel("2025 TIGER/Line primary roads",215,320,&lv_font_montserrat_16);
+      navLabel(region==&streetsRegion?"2025 TIGER/Line roads":"2025 TIGER/Line primary roads",215,320,&lv_font_montserrat_16);
     }
     backArrow([](lv_event_t*){draw(View::Map);},navSand());
     return;
@@ -844,7 +924,7 @@ static void draw(View next){
     metric(&fieldTerrain,terrain,308,82);
     if(active<0){
       auto *begin=navAction("Begin Adventure",243,[](lv_event_t*){
-        active=selected;follow=true;scale=240;message[0]=0;animateBottom=true;
+        active=selected;follow=true;scale=region==&streetsRegion?16384:240;message[0]=0;animateBottom=true;
         lastAutoScanAt=millis()-autoScanGapMs;
         draw(prefs.getUChar("fieldNfcIntro",0)?View::Map:View::NFCIntro);
       },289);
@@ -869,11 +949,8 @@ static void showCompass(){
 static void show(){
   message[0]=0;
   selected=active=-1;
-  const uint8_t preference=prefs.getUChar("fieldRegion",0);
-  const MapRegion *startRegion=&localRegion;
-  if(preference==2||(preference==0&&!downloading&&!petopia::artworkInstallBusy()&&
-      petopia::mountCard()&&SD_MMC.exists(dfwRegion.path)))startRegion=&dfwRegion;
-  if(!downloading&&region!=startRegion){
+  const MapRegion *startRegion=&streetsRegion;
+  if(!downloading&&(region!=startRegion||startRegion==&streetsRegion)){
     region=startRegion;mapReady=false;
     lv_img_cache_invalidate_src(&mapArt);
   }
@@ -893,15 +970,21 @@ static void show(){
 }
 static void service(uint32_t now){
   if(downloading){
+    if(region==&streetsRegion&&page==FIELD_TRAILHEAD&&progress){
+      char label[80];
+      snprintf(label,sizeof(label),"DFW streets: %d%%. Keep power connected.",dfwWifi::percent.load());
+      updateLabel(progress,dfwWifi::cancel.load()?"Pausing...":label);
+    }
     const int result=downloadResult.exchange(0);
     if(result){
       downloading=false;
       mapReady=result>0;
-      snprintf(message,sizeof(message),"%s",mapReady?"":"Download failed. Try again.");
+      snprintf(message,sizeof(message),"%s",mapReady?"":result==-2?"Free 250 MB on microSD and retry.":result==-3?"Paused. Tap Download map to resume.":result==-4?"Move damaged dfw-streets.bin off card.":"Download failed. Tap to retry.");
       if(page==FIELD_TRAILHEAD)draw(View::Map);
     }
   }
   if(page!=FIELD_TRAILHEAD)return;
+  if(view==View::Map&&mapImage&&!mapReady){draw(View::Map);return;}
   serviceAutoScan(now);
   if(now-compassAt<180)return;
   compassAt=now;
