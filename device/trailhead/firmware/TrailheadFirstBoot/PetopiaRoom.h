@@ -8,7 +8,7 @@ struct RoomCat {
   bool dressing=false;
   void alignGear(int height){
     for(int i=0;i<4;i++)if(gear[i]){
-      const auto &a=closet::catalog[10*i+look[i]-1];
+      const auto &a=closet::item(i,look[i]);
       int dy=i==3?0:(foot-height)*(foot-a.y-a.h/2)/foot;
       if(i==1 && parts[3].y>=52 && (look[1]==1||look[1]==6||look[1]==7||look[1]==8))dy+=5;
       int dx=i==1 && look[1]==8 && parts[3].y>=52?-10:0;
@@ -19,13 +19,13 @@ struct RoomCat {
   bool equip(int slot,int id){
     lv_obj_t *next=nullptr;
     if(id){
-      next=closet::draw(group,closet::catalog[slot*10+id-1]);
+      next=closet::draw(group,closet::item(slot,id));
       if(!next)return false;
       lv_img_set_zoom(next,lastZoom>0?lastZoom:256);
     }
     if(gear[slot])lv_obj_del(gear[slot]);
     gear[slot]=next;look[slot]=id;
-    for(auto *piece:gear)if(piece)lv_obj_move_foreground(piece);
+    for(int i:{2,1,0,3})if(gear[i])lv_obj_move_foreground(gear[i]);
     if(slot==1){
       const int h=lastHeight;
       lastHeight=-1;

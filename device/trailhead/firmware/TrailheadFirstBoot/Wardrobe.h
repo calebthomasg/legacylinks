@@ -3,6 +3,13 @@
 namespace closet {
 using Look=std::array<uint8_t,4>;
 static Look rehearsal{};
+// The last headwear ID is the first-find reward. Only preview it in rehearsal.
+static constexpr uint8_t diamondCap=14;
+static int count(int slot){
+  if(slot==0 && !replayingIntro && !prefs.getUChar("fieldFinds",0))return diamondCap-1;
+  return starts[slot+1]-starts[slot];
+}
+static const Item &item(int slot,int id){return catalog[starts[slot]+id-1];}
 // 11 base64 digits hold the complete pet ID within NVS' 15 character limit.
 static void key(char *out){
   static const char digits[]="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
@@ -17,10 +24,11 @@ static Look read(){
   Look result{};
   if(prefs.getBytesLength(name)!=result.size() ||
      prefs.getBytes(name,result.data(),result.size())!=result.size())return {};
-  for(auto &v:result)if(v>10)v=0;
+  for(int i=0;i<4;i++)if(result[i]>count(i))result[i]=0;
   return result;
 }
 static bool save(const Look &look){
+  for(int i=0;i<4;i++)if(look[i]>count(i))return false;
   if(replayingIntro){rehearsal=look;return true;}
   char name[16];key(name);
   return prefs.putBytes(name,look.data(),look.size())==look.size();

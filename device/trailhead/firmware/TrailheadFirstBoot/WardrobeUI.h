@@ -12,8 +12,8 @@ struct Editor {
   }
   void refresh(){
     const int id=cat->look[active];
-    static const char *empty[]={"No hat","No glasses","No outfit","No toy"};
-    lv_label_set_text(title,id?catalog[10*active+id-1].name:empty[active]);
+    static const char *empty[]={"No hat","No facewear","No outfit","No toy"};
+    lv_label_set_text(title,id?item(active,id).name:empty[active]);
     for(int i=0;i<4;i++)panel(tabs[i],i==active?0xffda5a:0xfff9e9,28);
   }
 };
@@ -21,8 +21,9 @@ static Editor editor;
 static void stepItem(lv_event_t *e){
   auto &ui=editor;
   if(ui.active<0)return;
-  int direction=lv_event_get_user_data(e)?1:10;
-  ui.choose((ui.cat->look[ui.active]+direction)%11);
+  int total=count(ui.active)+1;
+  int direction=lv_event_get_user_data(e)?1:total-1;
+  ui.choose((ui.cat->look[ui.active]+direction)%total);
 }
 static void openTab(lv_event_t *e){
   auto &ui=editor;
@@ -60,7 +61,7 @@ static void attach(RoomCat *cat){
   });
   for(int i=0;i<2;i++){
     auto *button=i?saveLook:cancel;
-    auto *symbol=draw(button,catalog[44+i]);
+    auto *symbol=draw(button,catalog[starts[4]+4+i]);
     if(symbol)lv_obj_set_pos(symbol,4,4);
     else{
       panel(button,i?0x90c97b:0xff7c75,44);
@@ -73,7 +74,7 @@ static void attach(RoomCat *cat){
     int x=i==0||i==3?363:387;
     auto *tab=editor.tabs[i]=hit(root,x,110+i*68,56,56,openTab);
     panel(tab,0xfff9e9,28);
-    const auto &art=catalog[40+i];
+    const auto &art=catalog[starts[4]+i];
     if(auto *img=draw(tab,art)){
       lv_obj_set_pos(img,28-art.w/2,28-art.h/2);
     }else{

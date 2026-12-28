@@ -60,6 +60,30 @@
     "file": "Headwear/10-Pirate.svg"
   },
   {
+    "category": "Headwear",
+    "id": 11,
+    "name": "Santa hat",
+    "file": "Headwear/11-Santa-hat.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 12,
+    "name": "2027 headband",
+    "file": "Headwear/12-2027-headband.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 13,
+    "name": "Funky party hat",
+    "file": "Headwear/13-Funky-party-hat.svg"
+  },
+  {
+    "category": "Headwear",
+    "id": 14,
+    "name": "Diamond ball cap",
+    "file": "Headwear/14-Diamond-ball-cap.svg"
+  },
+  {
     "category": "Eyewear",
     "id": 1,
     "name": "Bookworm",
@@ -118,6 +142,12 @@
     "id": 10,
     "name": "Pixel shades",
     "file": "Eyewear/10-Pixel-shades.svg"
+  },
+  {
+    "category": "Eyewear",
+    "id": 11,
+    "name": "Santa beard",
+    "file": "Eyewear/11-Santa-beard.svg"
   },
   {
     "category": "Neck and torso",
@@ -180,6 +210,12 @@
     "file": "Neck and torso/10-Flower-lei.svg"
   },
   {
+    "category": "Neck and torso",
+    "id": 11,
+    "name": "Santa shirt",
+    "file": "Neck and torso/11-Santa-shirt.svg"
+  },
+  {
     "category": "Toys",
     "id": 1,
     "name": "Yarn ball",
@@ -238,5 +274,17 @@
     "id": 10,
     "name": "Carrot plush",
     "file": "Toys/10-Carrot-plush.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 11,
+    "name": "Santa sack",
+    "file": "Toys/11-Santa-sack.svg"
+  },
+  {
+    "category": "Toys",
+    "id": 12,
+    "name": "Mini Dinglehopper",
+    "file": "Toys/12-Mini-Dinglehopper.svg"
   }
 ]
