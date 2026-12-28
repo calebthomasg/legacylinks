@@ -2,12 +2,12 @@
   "schema": 1,
   "channel": "test",
   "release": {
-    "version": "0.1.49",
+    "version": "0.1.50",
     "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
     "layout": "trailhead-16m-ota4m-v1",
-    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.49/trailhead-0.1.49-app.bin",
-    "size": 3821328,
-    "sha256": "bce86af9107a46542f641910e7b9a3483f808f90fc95ec947670057a86d88d7a",
-    "notes": "DFW offline streets. After updating, open Trailhead and tap Download map on Wi-Fi. Allow 250 MB free on microSD. Keep power connected."
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.50/trailhead-0.1.50-app.bin",
+    "size": 3882880,
+    "sha256": "e574b787dc1ce1f55d718b6129efb9985ac19da0273cef8a4dd4b8a9afc4d575",
+    "notes": "Petopia holiday gear and Mini Dinglehopper. Find a Treasure Box to unlock the Diamond Ball Cap. Previous finds count."
   }
 }
