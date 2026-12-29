@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
+import { usePairing } from "./Pairing";
 import css from "./sim.module.css";
 
 function art(index:number) {
@@ -80,7 +81,12 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       block(false);setSave(next);warn("");return true;
     }catch{warn("Couldn’t save. Progress unchanged.");return false;}
   }
+  const activation=usePairing(!demo&&!paused,connected,()=>{
+    setFail(false);snapshot(null);setPet(null);setReplay(false);walk(false);show("Lock");
+    persist(empty,true);
+  },()=>go("Home"));
   function go(next:Screen){
+    activation.close();
     say("");warn("");walk(false);show(next);
     if(next==="Petopia"){setReplay(false);setPet(save.pet);}
   }
@@ -166,7 +172,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       case "Time":return panel("Clock",<>{date}<b>{clock}</b></>,"Clock");
       case "Alarms":return panel("Alarm Clock",<>2:59 am · Off<br/>3:00 am · Off<br/>6:45 am · On<br/>6:15 am · Off<br/>7:00 am · Off</>,"Clock");
       case "Friends":return panel("Friends",<>Pops<br/>Mom<br/>Atticus<br/>Carmen<br/>Dad</>);
-      case "Account":return panel("Account",<>Profile<br/>Connected Account<br/>Parental Settings<br/>Sync to LegacyLink<small>Preview only</small></>);
+      case "Account":return !demo&&activation.link?.state==="active"?panel("Linked",<><b>{activation.link.player}</b><small>{activation.link.serial}</small>Simulator only</>):panel("Account",<>Profile<br/>Connected Account<br/>Parental Settings<br/>Sync to LegacyLink<small>Preview only</small></>);
     }
   }
   function slider(label:string,value:number,max:number,unit:string,fn:(v:number)=>void){
@@ -192,7 +198,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
           <button aria-label="Device power" className={css.power} onClick={power}/>
           <div className={css.face} style={{filter:"brightness("+brightness+"%)"}}
             onPointerDown={e=>{
-              if(screen!=="Lock"||!e.isPrimary)return;
+              if(activation.face||screen!=="Lock"||!e.isPrimary)return;
               const b=e.currentTarget.getBoundingClientRect();
               start.current={x:(e.clientX-b.left)*480/b.width,y:(e.clientY-b.top)*480/b.height,id:e.pointerId};
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -206,23 +212,26 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
               if(unlock(p.x,p.y,(e.clientX-b.left)*480/b.width,(e.clientY-b.top)*480/b.height))go("Home");
             }}
             onClickCapture={e=>{
+              if(activation.face)return;
               if(!["Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return;
               if(e.detail && performance.now()-last.current<290)e.stopPropagation();
               else last.current=performance.now();
             }}>
-            {now&&display()}
+            {now&&(activation.face||display())}
             {error&&<p role="alert" className={css.error}>{error}</p>}
           </div>
         </div>
         <nav>{demo?shortcuts:<><button onClick={power}>{screen==="Off"?"Power on":"Power off"}</button>
-          <button onClick={()=>go("Lock")}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
+          <button onClick={()=>window.location.reload()}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
       </section>
       {!demo&&<aside>
-        <div className={css.status}><b>Test controls</b><span>{screen}</span></div>
-        <p>0.1.42 simulation · Local data only</p>
+        <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
+        <p>Pet saves stay in this browser. Pairing uses your test link.</p>
+        {activation.controls}
         {blocked&&<p role="alert">Save unavailable. Check browser storage or reset the simulator.</p>}
         <h2>Open a screen</h2>
         <div className={css.grid}>{shortcuts}
+          <button onClick={()=>intro(true)}>Replay Intro</button>
           <button onClick={()=>intro(true,true)}>Try adoption</button>
           <button onClick={()=>{setReplay(true);setPet({cat:3,name:"Maple",fed:false});go("Room");}}>Try feeding</button>
           <button onClick={()=>go("Settings")}>Settings</button>

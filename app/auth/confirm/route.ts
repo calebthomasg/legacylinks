@@ -10,6 +10,11 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     // Email verification can succeed even when the original browser cookie is unavailable.
     destination = error ? "/login" : "/dashboard";
+    const ticket = params.get("sim");
+    if (ticket && /^[a-f0-9-]{36}$/.test(ticket)) {
+      const target = "/profile/devices/simulator?t=" + ticket;
+      destination = error ? "/login?next=" + encodeURIComponent(target) : target;
+    }
   }
   const response = NextResponse.redirect(new URL(destination, request.url));
   response.headers.set("Cache-Control", "private, no-store");

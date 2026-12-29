@@ -27,12 +27,15 @@ export default function SignupPage() {
 
   async function handleSignup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const confirm = new URL("/auth/confirm", window.location.origin);
+    const ticket = returnPath?.match(/^\/profile\/devices\/simulator\?t=([a-f0-9-]{36})$/)?.[1];
+    if (ticket) confirm.searchParams.set("sim", ticket);
     const result = await verification.submit((captchaToken) => supabase.auth.signUp({
       email,
       password,
       options: {
         captchaToken,
-        emailRedirectTo: new URL("/auth/confirm", window.location.origin).href,
+        emailRedirectTo: confirm.href,
         data: {
           first_name: firstName,
           last_name: lastName,
