@@ -11,7 +11,7 @@ function art(index:number) {
   return {backgroundImage:"url(/dinglehopper/device.webp)",backgroundSize:"600% 600%",backgroundPosition:(index%6)*20+"% "+Math.floor(index/6)*20+"%"};
 }
 
-export default function Simulator({storageKey,clean}:{storageKey:string;clean:boolean}) {
+export default function Simulator({storageKey,clean,child}:{storageKey:string;clean:boolean;child?:string}) {
   const [demo,setDemo] = useState(false);
   const [run,setRun] = useState(0);
   useEffect(()=>{
@@ -31,12 +31,12 @@ export default function Simulator({storageKey,clean}:{storageKey:string;clean:bo
     setDemo(!demo);
   }
   return <>
-    <div hidden={demo}><Device clean={clean} storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
+    <div hidden={demo}><Device child={child} clean={clean} storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
     {demo && <Device key={run} storageKey="" demo paused={false} toggle={toggle}/>}
   </>;
 }
 
-function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
+function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child}:{child?:string;clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
   const [screen,show]=useState<Screen>("Lock");
   const [now,time]=useState<Date|null>(null);
   const [save,setSave]=useState<Save>(empty);
@@ -69,6 +69,13 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
   },()=>go("Home"));
   const trail=activation.link?.trail;
   const lost=activation.link?.lost===true;
+  const rules=activation.link?.controls;
+  const managed=!!rules;
+  const needsCheck=managed&&(!connected||!activation.verified||(now?.getTime()??0)-activation.verified>20000);
+  const childMismatch=!!child&&(!managed||child!==trail);
+  const reason=childMismatch?"Profile unavailable":needsCheck?"Connect to check play settings":rules?.paused?"Play paused":rules?.quiet?"Quiet hours":rules?.archived?"Profile archived":"";
+  const allowPet=!reason&&(rules?.petopia??true);
+  const allowWalk=!reason&&(rules?.trailhead??true);
   const storageKey=accountKey+":"+(lost?"lost":trail??"guest");
   const legacy=activation.link?.legacy===true;
   const ready=loaded===storageKey;
@@ -93,10 +100,10 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
     return ()=>{clearTimeout(init);clearInterval(timer);};
   },[demo,storageKey,clean,accountKey,legacy,trail,lost]);
   useEffect(()=>{
-    if(paused || !walking || screen!=="Walk" || !fix || !distance) return;
+    if(!allowWalk || paused || !walking || screen!=="Walk" || !fix || !distance) return;
     const timer=setTimeout(()=>move(x=>Math.max(0,x-12)),120);
     return ()=>clearTimeout(timer);
-  },[paused,walking,screen,fix,distance]);
+  },[allowWalk,paused,walking,screen,fix,distance]);
   function persist(next:Save,reset=false) {
     try{
       if(!demo&&!clean){
@@ -110,14 +117,14 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
   const ticket=!lost&&activation.link?.state==="active"?activation.link.ticket:null;
 
   useEffect(()=>{
-    if(!ready||demo||paused||blocked||!connected||!ticket)return;
+    if(!ready||demo||paused||blocked||!connected||!ticket||reason)return;
     let cancelled=false;
     let running=false;
     async function refresh(){
       if(cancelled||running||!ticket||!trail)return;
       running=true;
       try{
-        const result=await syncPet(accountKey.split(":")[1],ticket,trail,!clean&&save.found,clean?null:save.pet);
+        const result=await syncPet(accountKey.split(":")[1],ticket,trail,allowWalk&&!clean&&save.found,clean||!allowPet?null:save.pet);
         if(cancelled)return;
         setEmptyCloud(result.status==="empty"&&!save.pet);
         if(result.found&&!save.found){
@@ -127,7 +134,9 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
           }
           setSave(current=>({...current,found:true}));
         }
-        if(result.status==="saved"){
+        if(result.status==="restricted"){
+          setSync("Petopia restricted by parental controls.");
+        }else if(result.status==="saved"){
           const remote=result.pet;
           if(!samePet(save.pet,remote)){
             if(!clean){
@@ -156,7 +165,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
     const timer=setInterval(refresh,20000);
     window.addEventListener("focus",refresh);
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
-  },[ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
+  },[reason,allowPet,allowWalk,ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
   function go(next:Screen){
     activation.close();
@@ -167,18 +176,20 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
     setReplay(temporary);setPet(null);pick(0);frame(0);go(skip?"Shop":"Intro");
   }
   function adopt(){
+    if(!allowPet)return;
     if(!replay&&(!canStart||save.pet)){go("Petopia");return;}
     const next={cat,name:names[Math.floor(Math.random()*names.length)],fed:false};
     if(!replay && !persist({...save,pet:next})) return;
     setPet(next);frame(0);go("Gift");
   }
   function feed(){
-    if(!pet || pet.fed || (clean&&!replay)||lost)return;
+    if(!allowPet||!pet || pet.fed || (clean&&!replay)||lost)return;
     const next={...pet,fed:true};
     if(!replay && !persist({...save,pet:next})) return;
     setPet(next);go("Room");say("Fed");
   }
   function checkIn(){
+    if(!allowWalk||lost)return;
     const result=scan(fix,distance,matching,save.found);
     if(result){say(result);return;}
     if(persist({...save,found:true}))go("Found");
@@ -200,6 +211,10 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
   const status=fix?distance<=10?"In range":distance+" m":"No GPS fix";
   const power=()=>go(screen==="Off"?"Lock":"Off");
   function display(){
+    if(reason && screen!=="Off")return <section className={css.panel}><h2>{reason}</h2><small>{needsCheck?"An adult can reconnect Wi-Fi.":rules?.quiet&&!rules.paused?"Play resumes at "+rules.end+" · "+rules.zone:"Ask your parent to resume play."}</small></section>;
+    if(!allowPet&&["Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
+    if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
+    if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
     switch(screen){
       case "Off":return hit("Power on",50,50,380,380,power);
       case "Lock":return <>{picture(23)}<button className={css.swipe} aria-label="Swipe up" onClick={e=>{if(e.detail===0)go("Home");}}>⌃<br/>Swipe up</button></>;
@@ -208,7 +223,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
       case "Petopia":return panel("Petopia",<>
         {save.pet?action("Continue",()=>{setPet(save.pet);go("Room");}):canStart?action("Start Game",()=>intro(false)):<small>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</small>}
-        <small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>);
+        {!managed&&<><small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>}</>);
       case "Intro":return <>{picture(step)}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
       case "Shop":case "Confirm":{
         const browse=(dir:number)=>{pick((cat+dir+5)%5);go("Shop");};
@@ -230,13 +245,13 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
             {notice==="Fed"&&<span className={css.love}>♥</span>}</>}</>;
       }
       case "Food":return <>{picture(22)}<p className={css.food}>Do you want to feed<br/>{pet?.name}?</p><div className={css.snack} style={art(32+coat)}/>{pair(()=>go("Room"),feed)}</>;
-      case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered · 1 stamp":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
+      case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
       case "Walk":return panel("The Lost Scout",<>
         <div className={css.compass}><span style={{transform:"rotate("+(45-heading)+"deg)"}}>▲</span></div>
         <b>{notice||status}</b>
         {!fix?action("Restore GPS",()=>gps(true)):distance>10?action(walking?"Pause":"Walk route",()=>{say("");walk(!walking);}):action("Scan tag",checkIn)}
         </>,"Trailhead");
-      case "Found":return panel("You found it!",<><strong className={css.star}>★</strong>The Lost Scout<b>+1 trail stamp</b>{action("Done",()=>go("Home"))}</>,"Trailhead");
+      case "Found":return panel("You found it!",<><strong className={css.star}>★</strong>The Lost Scout<b>Discovery recorded</b>{action("Done",()=>go("Home"))}</>,"Trailhead");
       case "Settings":return panel("Settings",<>{action("Wi-Fi",()=>go("Wi-Fi"))}{action("Firmware Updates",()=>go("Updates"))}{action("Diagnostics",()=>go("Sensors"))}
         <label>Brightness <input aria-label="Brightness" type="range" min="30" max="100" value={brightness} onChange={e=>light(+e.target.value)}/></label></>);
       case "Wi-Fi":return panel("Wi-Fi",<>{connected?"Demo network · Connected":"Offline"}{action(connected?"Disconnect":"Connect",()=>wifi(!connected))}</>);
@@ -263,9 +278,9 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
     <button onClick={()=>go("Petopia")}>Petopia</button>
     <button onClick={route}>Trailhead</button>
   </>;
-  return <main className={css.shell+" "+(demo?css.demo:"")}>
-    <header>{!demo&&<Link href="/admin">‹ Admin</Link>}<h1>Dinglehopper <span>Simulator</span></h1>
-      <button onClick={toggle}>{demo?"Exit presentation":"Present ↗"}</button></header>
+  return <main className={css.shell+" "+(demo||child?css.demo:"")}>
+    <header>{!demo&&!child&&<Link href="/admin">‹ Admin</Link>}<h1>Dinglehopper <span>{child?"Child preview":"Simulator"}</span></h1>
+      {!managed&&!child&&<button onClick={toggle}>{demo?"Exit presentation":"Present ↗"}</button>}</header>
     <div className={css.layout}>
       <section className={css.stage}>
         <div className={css.device}>
@@ -291,33 +306,36 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
               if(e.detail && performance.now()-last.current<290)e.stopPropagation();
               else last.current=performance.now();
             }}>
-            {now&&(lost?<section className={css.panel}><h2>Device paused</h2><small>Recover this simulator in Devices.</small></section>:activation.face||(ready&&display()))}
+            {now&&(lost?<section className={css.panel}><h2>Device paused</h2><small>Recover this simulator in Devices.</small></section>:childMismatch?<section className={css.panel}><h2>{activation.link?"Profile unavailable":"Checking profile…"}</h2><small>{activation.link?"Ask a parent to check the assignment.":""}</small></section>:(!child&&activation.face)||(ready&&display()))}
             {error&&<p role="alert" className={css.error}>{error}</p>}
           </div>
         </div>
-        <nav>{demo?shortcuts:<><button onClick={power}>{screen==="Off"?"Power on":"Power off"}</button>
+        <nav>{demo||child?shortcuts:<><button onClick={power}>{screen==="Off"?"Power on":"Power off"}</button>
           <button onClick={()=>window.location.reload()}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
       </section>
-      {!demo&&<aside>
+      {!demo&&!child&&<aside>
         <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
         <Link className="mt-3 block font-bold text-forest underline" href="/profile/devices">Manage devices &amp; Trailblazers →</Link>
+        {managed&&<><h2>Managed play · {activation.link?.player}</h2>
+        <p>{reason||[allowPet?"Petopia on":"Petopia off",allowWalk?"Trailhead on":"Trailhead off"].join(" · ")}</p>
+        <p>Parent preview only. Stay signed in as the adult and supervise this session.</p></>}
         <h2>Petopia · {clean?"Cloud restore test":"Cloud save"}</h2>
-        <p role="status">{!connected?"Offline · Local changes sync when Wi-Fi returns":!ticket?"Waiting for a linked account":sync}</p>
+        <p role="status">{reason||(!connected?"Offline · Local changes sync when Wi-Fi returns":!ticket?"Waiting for a linked account":sync)}</p>
         {clean?<p>Read-only pet test. Local saves are ignored. <a className="underline" href="/admin/dinglehopper/simulator">Return to simulator</a></p>:<>
-          <p>Your pet and trail stamp sync with the assigned Trailblazer.</p>
+          <p>Pets and discoveries sync with the assigned Trailblazer.</p>
           <p><button className="underline" disabled={!ticket||!connected} onClick={()=>{setSync("Checking cloud save…");retrySync(v=>v+1);}}>Sync now</button> · <a className="underline" href="?restore=cloud" target="_blank" rel="noreferrer">Test cloud restore</a></p>
         </>}
-        {clean?<p>{activation.link?.serial} · {activation.link?.player}</p>:activation.controls}
+        {clean||managed?<p>{activation.link?.serial} · {activation.link?.player}</p>:activation.controls}
         {blocked&&<p role="alert">Save unavailable. Check browser storage or reset the simulator.</p>}
         <h2>Open a screen</h2>
         <div className={css.grid}>{shortcuts}
-          <button onClick={()=>intro(true)}>Replay Intro</button>
+          {!managed&&<><button onClick={()=>intro(true)}>Replay Intro</button>
           <button onClick={()=>intro(true,true)}>Try adoption</button>
           <button onClick={()=>{setReplay(true);setPet({cat:3,name:"Maple",fed:false});go("Room");}}>Try feeding</button>
-          <button onClick={()=>go("Settings")}>Settings</button>
+          <button onClick={()=>go("Settings")}>Settings</button></>}
         </div>
-        <p>{replay?"Practice session · No pet changes saved":save.pet?save.pet.name+(save.pet.fed?" · Charged":" · Snack available"):"Practice shortcuts leave saved pets alone."}</p>
-        <h2>The Lost Scout</h2>
+        {allowPet&&<p>{replay?"Practice session · No pet changes saved":save.pet?save.pet.name+(save.pet.fed?" · Charged":" · Snack available"):"Practice shortcuts leave saved pets alone."}</p>}
+        {allowWalk&&<><h2>The Lost Scout</h2>
         {slider("Distance to box",distance,966," m",v=>{say("");walk(false);move(v);})}
         {slider("Heading",heading,359,"°",turn)}
         <div className={css.grid}>
@@ -325,17 +343,17 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:b
           <button onClick={()=>{if(screen!=="Walk")go("Walk");checkIn();}}>Scan tag</button>
           <button onClick={()=>{route();}}>Restart walk</button>
         </div>
-        <h2>Device conditions</h2>
+        </>}<h2>Device conditions</h2>
         <div className={css.checks}>
           {check("GPS fix",fix,v=>{gps(v);say("");})}{check("Matching tag",matching,v=>{tag(v);say("");})}
           {check("Wi-Fi",connected,v=>{wifi(v);say("");})}{check("Fail saves",fail,v=>{setFail(v);warn("");})}
         </div>
         {slider("Battery",battery,100,"%",charge)}
-        {!clean&&<><h2>Local progress</h2>
+        {!clean&&!managed&&<><h2>Local progress</h2>
         <div className={css.grid}>
           <button onClick={()=>snapshot(save)}>Bookmark</button>
           <button disabled={!snap||lost} onClick={()=>{if(snap&&persist(snap))go("Home");}}>Restore</button>
-          <button onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet and stamps will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
+          <button onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet and discoveries will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
         </div>
         <p>Bookmark a pet and discovery until you close or reload this page. Present starts fresh each time.</p></>}
       </aside>}

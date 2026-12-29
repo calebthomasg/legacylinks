@@ -12,7 +12,7 @@ export default async function DevicesPage(){
   const [profileHref,profile,devices]=await Promise.all([
     getProfileNavHref(user.id),
     client.from("profiles").select("first_name").eq("id",user.id).maybeSingle(),
-    client.rpc("sim_dashboard")
+    client.rpc("sim_parent")
   ]);
   return <AppShell active="profile" userName={profile.data?.first_name??"LegacyLink"} userEmail={user.email} profileHref={profileHref}>
     <section className="mx-auto max-w-5xl px-5 py-8 text-night-sky sm:p-10">

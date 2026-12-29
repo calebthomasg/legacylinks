@@ -24,8 +24,10 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [origin,setOrigin]=useState("");
+  const [verified,setVerified]=useState(0);
   const version=useRef(0);
   const state=link?.state;
+  const managed=!!link?.controls;
 
   useEffect(()=>{
     if(!enabled||!online)return;
@@ -37,16 +39,17 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
         const data=await pairing("status");
         if(closed||seq!==version.current)return;
         setOrigin(window.location.origin);
+        setVerified(Date.now());
         setLink(data);
         setError("");
         if(data.state==="pair"||data.state==="pending")setSetup(true);
-      }catch{if(!closed&&seq===version.current)setError("Couldn’t sync. Check your admin session.");}
+      }catch{if(!closed&&seq===version.current){setVerified(0);setError("Couldn’t sync. Check your admin session.");}}
     };
     void refresh();
     window.addEventListener("focus",refresh);
-    const timer=setInterval(refresh,state==="pair"||state==="pending"?3000:15000);
+    const timer=setInterval(refresh,state==="pair"||state==="pending"?3000:managed?5000:15000);
     return ()=>{closed=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
-  },[enabled,online,state,busy]);
+  },[enabled,online,state,busy,managed]);
 
   async function run(op:string){
     if(!online||!link||busy)return;
@@ -88,5 +91,5 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
     </div>
     {state==="pair"&&online&&<p><a className="underline" href={url} target="_blank" rel="noreferrer">Open phone setup</a> · PIN valid for 10 minutes. Five wrong tries end setup.</p>}
   </>;
-  return {face,controls,link,close:()=>setSetup(false)};
+  return {face,controls,link,verified,close:()=>setSetup(false)};
 }

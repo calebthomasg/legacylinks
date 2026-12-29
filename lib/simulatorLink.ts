@@ -1,6 +1,11 @@
 import { createClient } from "@/utils/supabase/client";
 
+export type ChildRules={
+  paused:boolean;petopia:boolean;trailhead:boolean;quiet:boolean;archived:boolean;
+  start:string|null;end:string|null;zone:string;revision:number;
+};
 export type LinkState = {
+  controls?:ChildRules|null;
   state:"welcome"|"pair"|"pending"|"active"|"invalid";
   trail?:string; lost?:boolean; legacy?:boolean;
   ticket:string; serial:string; player:string|null; pin:string|null;
