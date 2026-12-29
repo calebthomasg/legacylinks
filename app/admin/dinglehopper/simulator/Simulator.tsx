@@ -4,13 +4,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
 import { usePairing } from "./Pairing";
+import { samePet, syncPet } from "./cloud";
 import css from "./sim.module.css";
 
 function art(index:number) {
   return {backgroundImage:"url(/dinglehopper/device.webp)",backgroundSize:"600% 600%",backgroundPosition:(index%6)*20+"% "+Math.floor(index/6)*20+"%"};
 }
 
-export default function Simulator({storageKey}:{storageKey:string}) {
+export default function Simulator({storageKey,clean}:{storageKey:string;clean:boolean}) {
   const [demo,setDemo] = useState(false);
   const [run,setRun] = useState(0);
   useEffect(()=>{
@@ -30,15 +31,18 @@ export default function Simulator({storageKey}:{storageKey:string}) {
     setDemo(!demo);
   }
   return <>
-    <div hidden={demo}><Device storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
+    <div hidden={demo}><Device clean={clean} storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
     {demo && <Device key={run} storageKey="" demo paused={false} toggle={toggle}/>}
   </>;
 }
 
-function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
+function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
   const [screen,show]=useState<Screen>("Lock");
   const [now,time]=useState<Date|null>(null);
   const [save,setSave]=useState<Save>(empty);
+  const [sync,setSync]=useState("Checking cloud save…");
+  const [emptyCloud,setEmptyCloud]=useState(false);
+  const [retry,retrySync]=useState(0);
   const [blocked,block]=useState(false);
   const [error,warn]=useState("");
   const [replay,setReplay]=useState(false);
@@ -61,12 +65,12 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
   useEffect(()=>{
     const init=setTimeout(()=>{
       time(new Date());
-      if(!demo) try{setSave(restore(localStorage.getItem(storageKey)));}
+      if(!demo&&!clean) try{setSave(restore(localStorage.getItem(storageKey)));}
       catch{block(true);}
     },0);
     const timer=setInterval(()=>time(new Date()),10000);
     return ()=>{clearTimeout(init);clearInterval(timer);};
-  },[demo,storageKey]);
+  },[demo,storageKey,clean]);
   useEffect(()=>{
     if(paused || !walking || screen!=="Walk" || !fix || !distance) return;
     const timer=setTimeout(()=>move(x=>Math.max(0,x-12)),120);
@@ -74,7 +78,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
   },[paused,walking,screen,fix,distance]);
   function persist(next:Save,reset=false) {
     try{
-      if(!demo){
+      if(!demo&&!clean){
         if(!reset && (blocked || fail)) throw Error();
         localStorage.setItem(storageKey,JSON.stringify(next));
       }
@@ -85,6 +89,50 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
     setFail(false);snapshot(null);setPet(null);setReplay(false);walk(false);show("Lock");
     persist(empty,true);
   },()=>go("Home"));
+  const ticket=activation.link?.state==="active"?activation.link.ticket:null;
+  const ready=now!==null;
+  useEffect(()=>{
+    if(!ready||demo||paused||blocked||!connected||!ticket)return;
+    let cancelled=false;
+    let running=false;
+    async function refresh(){
+      if(cancelled||running||!ticket)return;
+      running=true;
+      try{
+        const result=await syncPet(storageKey.split(":")[1],ticket,clean?null:save.pet);
+        if(cancelled)return;
+        setEmptyCloud(result.status==="empty"&&!save.pet);
+        if(result.status==="saved"){
+          const remote=result.pet;
+          if(!samePet(save.pet,remote)){
+            if(!clean){
+              const latest=restore(localStorage.getItem(storageKey));
+              if(!samePet(latest.pet,save.pet)){
+                setSync("Another tab changed your save. Restart to reload it.");
+                return;
+              }
+              localStorage.setItem(storageKey,JSON.stringify({...latest,pet:remote}));
+            }
+            setSave(current=>({...current,pet:remote}));
+            if(!replay)setPet(remote);
+          }
+          setSync(remote.name+(clean?" · Restored from cloud":" · Synced to LegacyLink"));
+        }else if(result.status==="conflict"){
+          setSync("Different pets found. Both saves kept. Open the cloud test to see your account pet.");
+        }else if(result.status==="unlinked"){
+          setSync("Sync paused. Link this simulator to your own admin account.");
+        }else{
+          setSync(save.pet?"Cloud pet unavailable. Local copy kept.":"No cloud pet yet.");
+        }
+      }catch{if(!cancelled)setSync("Cloud unavailable. Save unchanged. Retrying…");}
+      finally{running=false;}
+    }
+    void refresh();
+    const timer=setInterval(refresh,20000);
+    window.addEventListener("focus",refresh);
+    return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[ticket,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
+  const canStart=demo||(!clean&&emptyCloud&&connected&&!!ticket&&!blocked);
   function go(next:Screen){
     activation.close();
     say("");warn("");walk(false);show(next);
@@ -94,12 +142,13 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
     setReplay(temporary);setPet(null);pick(0);frame(0);go(skip?"Shop":"Intro");
   }
   function adopt(){
+    if(!replay&&(!canStart||save.pet)){go("Petopia");return;}
     const next={cat,name:names[Math.floor(Math.random()*names.length)],fed:false};
     if(!replay && !persist({...save,pet:next})) return;
     setPet(next);frame(0);go("Gift");
   }
   function feed(){
-    if(!pet || pet.fed)return;
+    if(!pet || pet.fed || (clean&&!replay))return;
     const next={...pet,fed:true};
     if(!replay && !persist({...save,pet:next})) return;
     setPet(next);go("Room");say("Fed");
@@ -133,7 +182,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
         <div className={css.clock}>{date}　{battery}%<strong>{clock}</strong>What will you discover today?</div>
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
       case "Petopia":return panel("Petopia",<>
-        {action(save.pet?"Continue":"Start Game",()=>save.pet?go("Room"):intro(false))}
+        {save.pet?action("Continue",()=>{setPet(save.pet);go("Room");}):canStart?action("Start Game",()=>intro(false)):<small>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</small>}
         <small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>);
       case "Intro":return <>{picture(step)}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
       case "Shop":case "Confirm":{
@@ -151,7 +200,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
         return <>{picture(close?26:25)}
           <div className={(close?css.close:css.room)+" "+(pet?.fed?css.glow:"")} style={art(27+(pet?.cat??0))}/>
           {close?hit("Return to room",0,0,480,480,()=>go("Room")):<>
-            <div className={css.shelf}/>{!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"),<span className={css.bag} style={art(32+coat)}/>)}
+            <div className={css.shelf}/>{(!clean||replay)&&!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"),<span className={css.bag} style={art(32+coat)}/>)}
             {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
             {notice==="Fed"&&<span className={css.love}>♥</span>}</>}</>;
       }
@@ -226,8 +275,13 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       </section>
       {!demo&&<aside>
         <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
-        <p>Pet saves stay in this browser. Pairing uses your test link.</p>
-        {activation.controls}
+        <h2>Petopia · {clean?"Cloud restore test":"Cloud save"}</h2>
+        <p role="status">{!connected?"Offline · Sync paused":!ticket?"Waiting for a linked account":sync}</p>
+        {clean?<p>Read-only pet test. Local saves are ignored. <a className="underline" href="/admin/dinglehopper/simulator">Return to simulator</a></p>:<>
+          <p>Petopia syncs with your linked admin account. Discoveries stay in this browser.</p>
+          <p><button className="underline" disabled={!ticket||!connected} onClick={()=>{setSync("Checking cloud save…");retrySync(v=>v+1);}}>Sync now</button> · <a className="underline" href="?restore=cloud" target="_blank" rel="noreferrer">Test cloud restore</a></p>
+        </>}
+        {clean?<p>{activation.link?.serial} · {activation.link?.player}</p>:activation.controls}
         {blocked&&<p role="alert">Save unavailable. Check browser storage or reset the simulator.</p>}
         <h2>Open a screen</h2>
         <div className={css.grid}>{shortcuts}
@@ -251,13 +305,13 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
           {check("Wi-Fi",connected,v=>{wifi(v);say("");})}{check("Fail saves",fail,v=>{setFail(v);warn("");})}
         </div>
         {slider("Battery",battery,100,"%",charge)}
-        <h2>Local progress</h2>
+        {!clean&&<><h2>Local progress</h2>
         <div className={css.grid}>
           <button onClick={()=>snapshot(save)}>Bookmark</button>
           <button disabled={!snap} onClick={()=>{if(snap&&persist(snap))go("Home");}}>Restore</button>
-          <button onClick={()=>{if(confirm("Clear this simulator’s saved pet and discovery?")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
+          <button onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
         </div>
-        <p>Bookmark a pet and discovery until you close or reload this page. Present starts fresh each time.</p>
+        <p>Bookmark a pet and discovery until you close or reload this page. Present starts fresh each time.</p></>}
       </aside>}
     </div>
   </main>;

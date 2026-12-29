@@ -49,7 +49,7 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
 
   async function run(op:string){
     if(!online||!link||busy)return;
-    if(op==="reset"&&!confirm("Unlink this virtual device and erase its local pet and discovery? Physical devices are unaffected."))return;
+    if(op==="reset"&&!confirm("Unlink this virtual device and erase its local pet and discovery? Cloud pets and physical devices are unaffected."))return;
     if(op==="unlink"&&!confirm("Remove this simulator link? Your local practice pet will stay."))return;
     version.current++;
     setBusy(true);
