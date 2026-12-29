@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useEffect,useState} from "react";
 import {pairing,type LinkState} from "@/lib/simulatorLink";
 
@@ -49,7 +50,7 @@ export default function Phone({ticket,email}:{ticket:string,email:string}){
         </>:state==="active"&&!edit?<>
           <p><b>{link.serial}</b> · {link.player}</p>
           <p>The test device is linked to your account. You can return to the simulator.</p>
-          <button className="button-primary" onClick={()=>setEdit(true)}>Change Trailblazer</button>
+          {link.trail?<Link href="/profile/devices" className="button-primary">Manage devices</Link>:<button className="button-primary" onClick={()=>setEdit(true)}>Change Trailblazer</button>}
         </>:<form className="space-y-4" onSubmit={e=>{e.preventDefault();void submit(new FormData(e.currentTarget));}}>
           {!edit&&<label className="block">8-digit PIN on the simulator
             <input required name="pin" pattern="[0-9]{8}" inputMode="numeric" autoComplete="off" maxLength={8} className={field+" tracking-widest"}/>

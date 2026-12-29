@@ -555,6 +555,7 @@ export default async function PersonProfilePage({
           Back to family tree
         </Link>
 
+        {isOwnProfile && <Link className="ml-6 font-bold text-forest" href="/profile/devices">Devices</Link>}
         <ProfileHeader
           person={typedPerson as EditablePerson}
           userId={user.id}

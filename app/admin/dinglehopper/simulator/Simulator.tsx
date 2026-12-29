@@ -36,7 +36,7 @@ export default function Simulator({storageKey,clean}:{storageKey:string;clean:bo
   </>;
 }
 
-function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
+function Device({storageKey:accountKey,demo,paused,toggle,clean=false}:{clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
   const [screen,show]=useState<Screen>("Lock");
   const [now,time]=useState<Date|null>(null);
   const [save,setSave]=useState<Save>(empty);
@@ -62,15 +62,36 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
   const [snap,snapshot]=useState<Save|null>(null);
   const start=useRef<{x:number;y:number;id:number}|null>(null);
   const last=useRef(0);
+  const [loaded,setLoaded]=useState("");
+  const activation=usePairing(!demo&&!paused,connected,()=>{
+    setFail(false);snapshot(null);setPet(null);setReplay(false);walk(false);show("Lock");
+    persist(empty,true);
+  },()=>go("Home"));
+  const trail=activation.link?.trail;
+  const lost=activation.link?.lost===true;
+  const storageKey=accountKey+":"+(lost?"lost":trail??"guest");
+  const legacy=activation.link?.legacy===true;
+  const ready=loaded===storageKey;
+
   useEffect(()=>{
     const init=setTimeout(()=>{
       time(new Date());
-      if(!demo&&!clean) try{setSave(restore(localStorage.getItem(storageKey)));}
-      catch{block(true);}
+      let cached=empty;
+      block(false);
+      if(!demo&&!clean&&trail&&!lost)try{
+        let raw=localStorage.getItem(storageKey);
+        if(raw===null&&legacy){
+          raw=localStorage.getItem(accountKey);
+          if(raw!==null){restore(raw);localStorage.setItem(storageKey,raw);}
+        }
+        cached=restore(raw);
+      }catch{block(true);}
+      setSave(cached);setLoaded(storageKey);snapshot(null);setPet(null);setReplay(false);
+      setSync("Checking cloud save…");setEmptyCloud(false);show("Lock");walk(false);say("");warn("");
     },0);
     const timer=setInterval(()=>time(new Date()),10000);
     return ()=>{clearTimeout(init);clearInterval(timer);};
-  },[demo,storageKey,clean]);
+  },[demo,storageKey,clean,accountKey,legacy,trail,lost]);
   useEffect(()=>{
     if(paused || !walking || screen!=="Walk" || !fix || !distance) return;
     const timer=setTimeout(()=>move(x=>Math.max(0,x-12)),120);
@@ -79,29 +100,33 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
   function persist(next:Save,reset=false) {
     try{
       if(!demo&&!clean){
+        if(!ready||lost||!trail)throw Error();
         if(!reset && (blocked || fail)) throw Error();
         localStorage.setItem(storageKey,JSON.stringify(next));
       }
       block(false);setSave(next);warn("");return true;
     }catch{warn("Couldn’t save. Progress unchanged.");return false;}
   }
-  const activation=usePairing(!demo&&!paused,connected,()=>{
-    setFail(false);snapshot(null);setPet(null);setReplay(false);walk(false);show("Lock");
-    persist(empty,true);
-  },()=>go("Home"));
-  const ticket=activation.link?.state==="active"?activation.link.ticket:null;
-  const ready=now!==null;
+  const ticket=!lost&&activation.link?.state==="active"?activation.link.ticket:null;
+
   useEffect(()=>{
     if(!ready||demo||paused||blocked||!connected||!ticket)return;
     let cancelled=false;
     let running=false;
     async function refresh(){
-      if(cancelled||running||!ticket)return;
+      if(cancelled||running||!ticket||!trail)return;
       running=true;
       try{
-        const result=await syncPet(storageKey.split(":")[1],ticket,clean?null:save.pet);
+        const result=await syncPet(accountKey.split(":")[1],ticket,trail,!clean&&save.found,clean?null:save.pet);
         if(cancelled)return;
         setEmptyCloud(result.status==="empty"&&!save.pet);
+        if(result.found&&!save.found){
+          if(!clean){
+            const latest=restore(localStorage.getItem(storageKey));
+            localStorage.setItem(storageKey,JSON.stringify({...latest,found:true}));
+          }
+          setSave(current=>({...current,found:true}));
+        }
         if(result.status==="saved"){
           const remote=result.pet;
           if(!samePet(save.pet,remote)){
@@ -131,8 +156,8 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
     const timer=setInterval(refresh,20000);
     window.addEventListener("focus",refresh);
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
-  },[ticket,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
-  const canStart=demo||(!clean&&emptyCloud&&connected&&!!ticket&&!blocked);
+  },[ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
+  const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
   function go(next:Screen){
     activation.close();
     say("");warn("");walk(false);show(next);
@@ -148,7 +173,7 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
     setPet(next);frame(0);go("Gift");
   }
   function feed(){
-    if(!pet || pet.fed || (clean&&!replay))return;
+    if(!pet || pet.fed || (clean&&!replay)||lost)return;
     const next={...pet,fed:true};
     if(!replay && !persist({...save,pet:next})) return;
     setPet(next);go("Room");say("Fed");
@@ -266,7 +291,7 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
               if(e.detail && performance.now()-last.current<290)e.stopPropagation();
               else last.current=performance.now();
             }}>
-            {now&&(activation.face||display())}
+            {now&&(lost?<section className={css.panel}><h2>Device paused</h2><small>Recover this simulator in Devices.</small></section>:activation.face||(ready&&display()))}
             {error&&<p role="alert" className={css.error}>{error}</p>}
           </div>
         </div>
@@ -275,10 +300,11 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
       </section>
       {!demo&&<aside>
         <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
+        <Link className="mt-3 block font-bold text-forest underline" href="/profile/devices">Manage devices &amp; Trailblazers →</Link>
         <h2>Petopia · {clean?"Cloud restore test":"Cloud save"}</h2>
-        <p role="status">{!connected?"Offline · Sync paused":!ticket?"Waiting for a linked account":sync}</p>
+        <p role="status">{!connected?"Offline · Local changes sync when Wi-Fi returns":!ticket?"Waiting for a linked account":sync}</p>
         {clean?<p>Read-only pet test. Local saves are ignored. <a className="underline" href="/admin/dinglehopper/simulator">Return to simulator</a></p>:<>
-          <p>Petopia syncs with your linked admin account. Discoveries stay in this browser.</p>
+          <p>Your pet and trail stamp sync with the assigned Trailblazer.</p>
           <p><button className="underline" disabled={!ticket||!connected} onClick={()=>{setSync("Checking cloud save…");retrySync(v=>v+1);}}>Sync now</button> · <a className="underline" href="?restore=cloud" target="_blank" rel="noreferrer">Test cloud restore</a></p>
         </>}
         {clean?<p>{activation.link?.serial} · {activation.link?.player}</p>:activation.controls}
@@ -297,7 +323,7 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
         <div className={css.grid}>
           <button onClick={()=>{go("Walk");move(0);}}>Arrive</button>
           <button onClick={()=>{if(screen!=="Walk")go("Walk");checkIn();}}>Scan tag</button>
-          <button onClick={()=>{if(persist({...save,found:false}))route();}}>Reset walk</button>
+          <button onClick={()=>{route();}}>Restart walk</button>
         </div>
         <h2>Device conditions</h2>
         <div className={css.checks}>
@@ -308,8 +334,8 @@ function Device({storageKey,demo,paused,toggle,clean=false}:{clean?:boolean;stor
         {!clean&&<><h2>Local progress</h2>
         <div className={css.grid}>
           <button onClick={()=>snapshot(save)}>Bookmark</button>
-          <button disabled={!snap} onClick={()=>{if(snap&&persist(snap))go("Home");}}>Restore</button>
-          <button onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
+          <button disabled={!snap||lost} onClick={()=>{if(snap&&persist(snap))go("Home");}}>Restore</button>
+          <button onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet and stamps will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
         </div>
         <p>Bookmark a pet and discovery until you close or reload this page. Present starts fresh each time.</p></>}
       </aside>}

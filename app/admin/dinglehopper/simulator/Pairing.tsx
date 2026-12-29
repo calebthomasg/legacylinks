@@ -43,8 +43,9 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
       }catch{if(!closed&&seq===version.current)setError("Couldn’t sync. Check your admin session.");}
     };
     void refresh();
+    window.addEventListener("focus",refresh);
     const timer=setInterval(refresh,state==="pair"||state==="pending"?3000:15000);
-    return ()=>{closed=true;clearInterval(timer);};
+    return ()=>{closed=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[enabled,online,state,busy]);
 
   async function run(op:string){
@@ -74,7 +75,7 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
     <><h2>Welcome, {link.player}!</h2><small>{link.serial} is linked.</small>{button("Start exploring",()=>{setSetup(false);onLink();})}</>}
   </section>:null;
 
-  const controls=<>
+  const controls=link?.lost?<p role="alert">Reported lost. Recover this unit in Devices to resume.</p>:<>
     <h2>Activation · Simulator only</h2>
     <p aria-live="polite">{error||(!online?"Wi-Fi off · Sync paused":link?link.serial+" · "+(state==="active"?"Linked to "+link.player:state==="pending"?"Confirm the match":state==="pair"?"Waiting for phone":"Ready for setup"):"Checking test device…")}</p>
     <div className={css.grid}>

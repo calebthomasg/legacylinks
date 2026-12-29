@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import AppShell from "@/components/layout/AppShell";
@@ -39,6 +40,7 @@ export default async function ProfilePage() {
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-night-sky">
             Your LegacyLinks profile
           </h1>
+          <Link className="button-primary mt-4" href="/profile/devices">Devices</Link>
         </div>
 
         <div className="mt-10 rounded-2xl border border-night-sky/10 bg-white p-6 shadow-sm">
