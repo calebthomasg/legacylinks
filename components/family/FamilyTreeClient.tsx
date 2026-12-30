@@ -354,10 +354,10 @@ export default function FamilyTreeClient({
       router.refresh();
     }catch(e){setChildError(e instanceof Error?e.message:"Could not link this child. Please try again.");}finally{setPendingChild(null);}
   }
-  function isPossibleDuplicate(person:Person,relationship?:Relationship){
-    if(person.linked_user_id||!relationship)return false;
+  function duplicateMatch(person:Person,relationship?:Relationship){
+    if(person.linked_user_id||!relationship)return undefined;
     const group=relationshipGroup(relationship.relationship_type);
-    return people.some(p=>p.id!==person.id&&p.linked_user_id&&getNormalizedPersonName(p)===getNormalizedPersonName(person)&&relationships.some(r=>r.person_id===relationship.person_id&&r.related_person_id===p.id&&relationshipGroup(r.relationship_type)===group));
+    return people.find(p=>p.id!==person.id&&p.linked_user_id&&getNormalizedPersonName(p)===getNormalizedPersonName(person)&&relationships.some(r=>r.person_id===relationship.person_id&&r.related_person_id===p.id&&relationshipGroup(r.relationship_type)===group));
   }
 
   function getTaggedMemoriesForPerson(personId: string) {
@@ -458,6 +458,7 @@ export default function FamilyTreeClient({
   }) {
     const isSelected = selectedPersonId === person.id;
     const taggedMemoryCount = getTaggedMemoriesForPerson(person.id).length;
+    const duplicate=duplicateMatch(person,relationship);
 
     return (
       <div
@@ -480,7 +481,7 @@ export default function FamilyTreeClient({
           </h3>
 
           <p className="mt-1 min-h-5 text-sm font-medium text-white/65">
-            {isPossibleDuplicate(person,relationship)?"Possible duplicate":relationship?.nickname??(person.sharedProfile?"Connected profile":"")}
+            {duplicate?<Link href={"/family/merge?"+new URLSearchParams({a:person.id,b:duplicate.id})} className="font-semibold text-sunshine underline underline-offset-2">Merge duplicate</Link>:relationship?.nickname??(person.sharedProfile?"Connected profile":"")}
           </p>
 
           <p className="min-h-4 text-xs uppercase tracking-wide text-white/35">
@@ -779,7 +780,7 @@ export default function FamilyTreeClient({
         </section>
 
         <aside className="absolute inset-x-0 bottom-0 z-20 max-h-[54svh] overflow-y-auto rounded-t-2xl border-t-4 border-sky bg-[#242421]/98 p-5 shadow-2xl shadow-black/25 backdrop-blur xl:bottom-6 xl:left-auto xl:right-6 xl:top-24 xl:max-h-none xl:w-[380px] xl:rounded-lg xl:border xl:border-white/10 xl:p-6">
-          <div className="mb-4 flex flex-wrap gap-2"><Link href="/family/reconcile" className="inline-flex min-h-11 items-center rounded-full bg-sky px-4 py-2 text-sm font-semibold text-night-sky">Link family profiles</Link><Link href="/family/connect" className="inline-flex min-h-11 items-center rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Find family</Link></div>
+          <div className="mb-4 flex flex-wrap gap-2"><Link href="/family/reconcile" className="inline-flex min-h-11 items-center rounded-full bg-sky px-4 py-2 text-sm font-semibold text-night-sky">Link family profiles</Link><Link href="/family/merge" className="inline-flex min-h-11 items-center rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Merge duplicates</Link><Link href="/family/connect" className="inline-flex min-h-11 items-center rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Find family</Link></div>
           {!selectedPerson ? (
             <div>
               <h2 className="text-xl font-semibold text-white">

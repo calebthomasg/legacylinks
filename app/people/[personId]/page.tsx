@@ -323,6 +323,8 @@ export default async function PersonProfilePage({
     .single(),supabase.rpc("get_connected_family_profile_facts")]);
 
   if (!person) {
+    const {data:mergedId}=await supabase.rpc("resolve_my_merged_tree_person",{old_id:personId});
+    if(mergedId&&mergedId!==personId)redirect(`/people/${mergedId}`);
     notFound();
   }
 

@@ -41,7 +41,7 @@ export default async function ReconcileFamilyPage(){
  return <AppShell active="tree" userEmail={user.email} profileHref={profileHref}>
   <section className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
    <Link href="/tree" className="text-sm font-medium text-night-sky underline underline-offset-4">← Back to family tree</Link>
-   <h1 className="mt-4 text-3xl font-semibold text-night-sky sm:text-4xl">Link family profiles</h1>
+   <h1 className="mt-4 text-3xl font-semibold text-night-sky sm:text-4xl">Link family profiles</h1><Link href="/family/merge" className="mt-3 inline-block text-sm font-semibold text-night-sky underline">Merge duplicate tree records</Link>
    <p className="mt-3 max-w-2xl leading-relaxed text-night-sky/75">Connect the family members already on LegacyLink to the people in your tree. Their shared profile details will stay up to date without replacing your memories or family history.</p>
    {connections.error||people.error||aliases.error||relations.error?<p role="alert" className="mt-6 rounded-xl border border-coral bg-white p-4">We couldn’t load your family connections. Please refresh to try again.</p>:!root?<p className="mt-6">Create your own family tree profile first. <Link href="/family" className="underline">Open family</Link></p>:<ReconcileFamilyClient userId={user.id} rootId={root.id} connections={connections.data??[]} people={reviewPeople} history={history} aliases={aliases.data??[]} relations={relations.data??[]}/>}
   </section>
