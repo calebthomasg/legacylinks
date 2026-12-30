@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import {lifeEventTitle,upsertLifeEvent} from "@/utils/people/lifeEvents.mjs";
 import { ensureProfileThumbnail, removeProfilePhotoFiles, uploadProfilePhotoFiles } from "@/utils/images/client";
 import Link from "next/link";
 import {
   useRef,
+  useEffect,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -1184,6 +1186,11 @@ export function OtherInformationCard({
     name_type: "",
     notes: "",
   });
+  const [currentEvents,setCurrentEvents]=useState(lifeEvents);
+  useEffect(()=>{setCurrentEvents(lifeEvents)},[lifeEvents]);
+  const [eventNotice,setEventNotice]=useState("");
+  const [savingEvent,setSavingEvent]=useState(false);
+  const eventSaving=useRef(false);
   const [eventForm, setEventForm] = useState({
     id: "",
     event_type: "occupation",
@@ -1247,55 +1254,45 @@ export function OtherInformationCard({
 
   async function saveLifeEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
-
-    if (!eventForm.title.trim()) return;
-
-    const payload = {
-      person_id: person.id,
-      created_by_user_id: userId,
-      event_type: eventForm.event_type,
-      title: eventForm.title.trim(),
-      event_date: eventForm.event_date || null,
-      event_place: eventForm.event_place.trim() || null,
-      description: eventForm.description.trim() || null,
-      updated_at: new Date().toISOString(),
-    };
-
-    const { error } = eventForm.id
-      ? await supabase
-          .from("person_life_events")
-          .update(payload)
-          .eq("id", eventForm.id)
-      : await supabase.from("person_life_events").insert(payload);
-
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-
-    setEventForm({
-      id: "",
-      event_type: "occupation",
-      title: "",
-      event_date: "",
-      event_place: "",
-      description: "",
-    });
-    router.refresh();
+    if(eventSaving.current)return;
+    const title=lifeEventTitle(eventForm.event_type,eventForm.title);
+    if(!title){setEventNotice("Please enter a title for your custom event.");return;}
+    eventSaving.current=true;
+    setSavingEvent(true);
+    setEventNotice("Saving event…");
+    try {
+      const payload={
+        person_id:person.id,created_by_user_id:userId,event_type:eventForm.event_type,title,
+        event_date:eventForm.event_date||null,event_place:eventForm.event_place.trim()||null,
+        description:eventForm.description.trim()||null,updated_at:new Date().toISOString(),
+      };
+      const query=eventForm.id?supabase.from("person_life_events").update(payload).eq("id",eventForm.id):supabase.from("person_life_events").insert(payload);
+      const {data,error}=await query.select("id,event_type,title,event_date,event_place,description").single();
+      if(error||!data){setEventNotice("Event was not saved. "+(error?.message??"Please try again."));return;}
+      const saved=data as LifeEvent;
+      setCurrentEvents(rows=>upsertLifeEvent(rows,saved));
+      window.dispatchEvent(new CustomEvent("legacylink:life-event",{detail:{personId:person.id,saved}}));
+      setEventForm({id:"",event_type:"occupation",title:"",event_date:"",event_place:"",description:""});
+      setEventNotice(saved.title+" saved to Life milestones.");
+    } catch {setEventNotice("Could not save the event. Check your connection and try again.");}
+    finally {eventSaving.current=false;setSavingEvent(false);}
   }
 
   async function deleteRow(table: "person_alternate_names" | "person_life_events", id: string) {
     setMessage("");
 
-    const { error } = await supabase.from(table).delete().eq("id", id);
+    const { data, error } = await supabase.from(table).delete().eq("id", id).select("id").single();
 
-    if (error) {
-      setMessage(error.message);
+    if (error || !data) {
+      if(table==="person_life_events")setEventNotice(error?.message??"Event could not be deleted.");
+      else setMessage(error?.message??"Item could not be deleted.");
       return;
     }
-
-    router.refresh();
+    if(table==="person_life_events"){
+      setCurrentEvents(rows=>rows.filter(row=>row.id!==id));
+      window.dispatchEvent(new CustomEvent("legacylink:life-event",{detail:{personId:person.id,deletedId:id}}));
+      setEventNotice("Event deleted.");
+    }else router.refresh();
   }
 
   return (
@@ -1397,13 +1394,13 @@ export function OtherInformationCard({
           <h3 className="text-lg font-semibold text-night-sky">
             Life events
           </h3>
-          {lifeEvents.length === 0 ? (
+          {currentEvents.length === 0 ? (
             <p className="mt-2 text-sm text-night-sky/55">
               No occupations, residences, or other life events added yet.
             </p>
           ) : (
             <div className="mt-3 space-y-3">
-              {lifeEvents.map((event) => (
+              {currentEvents.map((event) => (
                 <div
                   key={event.id}
                   className="rounded-xl border border-night-sky/10 px-4 py-3"
@@ -1483,7 +1480,7 @@ export function OtherInformationCard({
                   ))}
                 </select>
               </div>
-              <TextInput label="Title" value={eventForm.title} onChange={(value) => setEventForm((current) => ({ ...current, title: value }))} />
+              <TextInput label="Title" placeholder={eventForm.event_type==="custom"?"Enter a title":formatEventType(eventForm.event_type)} value={eventForm.title} onChange={(value) => setEventForm((current) => ({ ...current, title: value }))} />
               <DateInput label="Date" value={eventForm.event_date} onChange={(value) => setEventForm((current) => ({ ...current, event_date: value }))} />
               <TextInput label="Place" value={eventForm.event_place} onChange={(value) => setEventForm((current) => ({ ...current, event_place: value }))} />
               <div className="md:col-span-2">
@@ -1503,8 +1500,8 @@ export function OtherInformationCard({
                 />
               </div>
               <div className="flex gap-3 md:col-span-2">
-                <button type="submit" className="button-secondary px-4 py-2 text-xs">
-                  {eventForm.id ? "Save event" : "Add event"}
+                <button type="submit" disabled={savingEvent} className="button-primary px-4 py-2 text-xs">
+                  {savingEvent?"Saving…":eventForm.id ? "Save event" : "Add event"}
                 </button>
                 {eventForm.id && (
                   <button
@@ -1527,6 +1524,7 @@ export function OtherInformationCard({
               </div>
             </form>
           )}
+          {eventNotice&&<p role="status" aria-live="polite" className="mt-3 text-sm font-semibold">{eventNotice}</p>}
         </div>
 
         <div>

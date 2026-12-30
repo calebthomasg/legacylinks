@@ -31,7 +31,7 @@ export default function TrailheadGallery({ images }: { images: TrailheadGalleryI
     </div>
     <div className="grid grid-cols-2 gap-3 min-[575px]:gap-4 min-[745px]:grid-cols-3 min-[910px]:grid-cols-5 min-[1075px]:grid-cols-6">
       {images.map((image) => <button key={image.id} type="button" onClick={() => setSelectedId(image.id)} className="overflow-hidden rounded-xl border border-night-sky/10 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-        <div className="aspect-square bg-sand">{image.thumbnailUrl ? <img src={image.thumbnailUrl} alt={image.fileName ?? `Photo from ${image.treasureBoxTitle}`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-night-sky/50">Image unavailable</div>}</div>
+        <div className="aspect-square bg-sand">{image.thumbnailUrl ? <img src={image.thumbnailUrl} loading="lazy" decoding="async" width={480} height={480} alt={image.fileName ?? `Photo from ${image.treasureBoxTitle}`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-night-sky/50">Image unavailable</div>}</div>
         <div className="p-3"><p className="line-clamp-2 text-xs font-semibold text-night-sky">Found at {image.treasureBoxTitle}</p><p className="mt-1 text-[0.7rem] text-night-sky/55">Trailhead · {formatDate(image.dateAdded)}</p></div>
       </button>)}
     </div>

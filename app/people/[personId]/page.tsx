@@ -1,3 +1,6 @@
+import DeferredVideo from "@/components/gallery/DeferredVideo";
+import MilestonesTimeline from "@/components/people/MilestonesTimeline";
+import {thumbnailUrl} from "@/utils/images/thumbnail";
 import {ownTrophies,ownFeedGallery} from "@/lib/home/profile";
 import {FullTrophyCase} from "@/components/dashboard/HomeWidgets";
 import Image from "next/image";
@@ -305,21 +308,17 @@ export default async function PersonProfilePage({
     redirect("/login?next="+encodeURIComponent("/people/"+encodeURIComponent(personId)));
   }
 
-  const profileHref = await getProfileNavHref(user.id);
-
-  const { data: profile } = await supabase
+  const [profileHref,{data:profile},{data:person}]=await Promise.all([getProfileNavHref(user.id),supabase
     .from("profiles")
     .select("first_name, last_name")
     .eq("id", user.id)
-    .single();
-
-  const { data: person } = await supabase
+    .single(),supabase
     .from("people")
     .select(
       "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path, cover_photo_path, cover_photo_position_x, cover_photo_position_y, profile_summary, notes, sex, birth_city, birth_state, birth_place, death_city, death_state, death_place, burial_date, burial_city, burial_state, burial_place, christening_date, christening_city, christening_state, christening_place, baptism_date, baptism_city, baptism_state, baptism_place"
     )
     .eq("id", personId)
-    .single();
+    .single()]);
 
   if (!person) {
     notFound();
@@ -330,59 +329,50 @@ export default async function PersonProfilePage({
   const isOwnProfile =
     typedPerson.linked_user_id === user.id && !isPersonDeceased(typedPerson);
 
-  const profilePhotoUrl = typedPerson.profile_photo_path
-    ? (
-        await supabase.storage
-          .from("person-photos")
-          .createSignedUrl(typedPerson.profile_photo_path, 60 * 60)
-      ).data?.signedUrl ?? null
-    : null;
+  const profilePhotoUrl=thumbnailUrl(user.id,"person-photos",typedPerson.profile_photo_path,"avatar");
+  const coverPhotoUrl=thumbnailUrl(user.id,"person-cover-photos",typedPerson.cover_photo_path,"cover");
 
-  const coverPhotoUrl = typedPerson.cover_photo_path
-    ? (
-        await supabase.storage
-          .from("person-cover-photos")
-          .createSignedUrl(typedPerson.cover_photo_path, 60 * 60)
-      ).data?.signedUrl ?? null
-    : null;
-
-  const { data: profilePhotoHistoryData } = canEdit
-    ? await supabase
-        .from("person_profile_photos")
-        .select("id, storage_path, file_name, is_current, created_at")
-        .eq("person_id", personId)
-        .eq("uploaded_by_user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(12)
-    : { data: [] };
-
-  const profilePhotoHistory = await Promise.all(
-    ((profilePhotoHistoryData ?? []) as PersonProfilePhoto[]).map(
-      async (photo) => {
-        const { data } = await supabase.storage
-          .from("person-photos")
-          .createSignedUrl(photo.storage_path, 60 * 60, {
-            transform: {
-              width: 120,
-              height: 120,
-              resize: "cover",
-              quality: 70,
-            },
-          });
-
-        return {
-          ...photo,
-          signedUrl: data?.signedUrl ?? null,
-        };
-      }
-    )
-  );
-
-  const { data: relationshipsData } = await supabase
+  const profileHistoryPromise=Promise.resolve(canEdit?supabase.from("person_profile_photos").select("id,storage_path,file_name,is_current,created_at").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(12):{data:[]});
+  const relationshipsDataPromise=Promise.resolve(supabase
     .from("family_relationships")
     .select("id, person_id, related_person_id, relationship_type, nickname")
     .eq("created_by_user_id", user.id)
-    .or(`person_id.eq.${personId},related_person_id.eq.${personId}`);
+    .or(`person_id.eq.${personId},related_person_id.eq.${personId}`));
+  const taggedRowsPromise=Promise.resolve(supabase
+    .from("journal_entry_people")
+    .select("journal_entry_id, created_at")
+    .eq("person_id", personId)
+    .eq("tagged_by_user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(6));
+  const documentsDataPromise=Promise.resolve(supabase
+    .from("person_documents")
+    .select(
+      "id, storage_path, file_name, document_name, document_category, document_date, description, created_at"
+    )
+    .eq("person_id", personId)
+    .eq("uploaded_by_user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(8));
+  const alternateNamesDataPromise=Promise.resolve(canEdit
+    ? supabase
+        .from("person_alternate_names")
+        .select("id, name, name_type, notes")
+        .eq("person_id", personId)
+        .eq("created_by_user_id", user.id)
+        .order("created_at", { ascending: false })
+    : { data: [] });
+  const lifeEventsDataPromise=Promise.resolve(canEdit
+    ? supabase
+        .from("person_life_events")
+        .select("id, event_type, title, event_date, event_place, description")
+        .eq("person_id", personId)
+        .eq("created_by_user_id", user.id)
+        .order("event_date", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+    : { data: [] });
+  const ownPromise=isOwnProfile?Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id,6)]):null;
+  const {data:relationshipsData}=await relationshipsDataPromise;
 
   const relationships = (relationshipsData ?? []) as Relationship[];
   const parentIds = relationships
@@ -419,15 +409,13 @@ export default async function PersonProfilePage({
   const { data: relatedPeopleData } = relatedPersonIds.size
     ? await supabase
         .from("people")
-        .select(
-          "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path, cover_photo_path, cover_photo_position_x, cover_photo_position_y, profile_summary, notes, sex, birth_city, birth_state, birth_place, death_city, death_state, death_place, burial_date, burial_city, burial_state, burial_place, christening_date, christening_city, christening_state, christening_place, baptism_date, baptism_city, baptism_state, baptism_place"
-        )
+        .select("id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, profile_photo_path")
         .in("id", [...relatedPersonIds])
     : { data: [] };
 
   const peopleById = new Map<string, Person>([
     [typedPerson.id, typedPerson],
-    ...((relatedPeopleData ?? []) as Person[]).map((relatedPerson) => [
+    ...((relatedPeopleData ?? []) as unknown as Person[]).map((relatedPerson) => [
       relatedPerson.id,
       relatedPerson,
     ] as const),
@@ -440,36 +428,28 @@ export default async function PersonProfilePage({
     peopleById
   );
 
-  const { data: taggedRows } = await supabase
-    .from("journal_entry_people")
-    .select("journal_entry_id, created_at")
-    .eq("person_id", personId)
-    .eq("tagged_by_user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(6);
+  const {data:taggedRows}=await taggedRowsPromise;
 
   const memoryEntryIds = [
     ...new Set((taggedRows ?? []).map((row) => row.journal_entry_id as string)),
   ];
 
-  const { data: entriesData } = memoryEntryIds.length
-    ? await supabase
+  const [{data:entriesData},{data:imagesData}]=await Promise.all([memoryEntryIds.length
+    ? supabase
         .from("journal_entries")
         .select("id, title, body, created_at, entry_date")
         .eq("user_id", user.id)
         .in("id", memoryEntryIds)
         .order("entry_date", { ascending: false })
         .limit(6)
-    : { data: [] };
-
-  const { data: imagesData } = memoryEntryIds.length
-    ? await supabase
+    : { data: [] },memoryEntryIds.length
+    ? supabase
         .from("journal_entry_images")
         .select("id, journal_entry_id, storage_path, file_name, created_at")
         .eq("user_id", user.id)
         .in("journal_entry_id", memoryEntryIds)
         .order("created_at", { ascending: true })
-    : { data: [] };
+    : { data: [] }]);
 
   const firstImageByEntryId = new Map<string, JournalEntryImage>();
 
@@ -479,75 +459,25 @@ export default async function PersonProfilePage({
     }
   });
 
-  const memories = await Promise.all(
-    ((entriesData ?? []) as JournalEntry[]).map(async (entry) => {
-      const image = firstImageByEntryId.get(entry.id);
+  const memories=((entriesData??[]) as JournalEntry[]).map(entry=>({...entry,thumbnailUrl:thumbnailUrl(user.id,"journal-images",firstImageByEntryId.get(entry.id)?.storage_path,"memory")}));
+  const {data:documentsData}=await documentsDataPromise;
 
-      if (!image) {
-        return {
-          ...entry,
-          thumbnailUrl: null,
-        };
-      }
+  const {data:alternateNamesData}=await alternateNamesDataPromise;
 
-      const { data } = await supabase.storage
-        .from("journal-images")
-        .createSignedUrl(image.storage_path, 60 * 60, {
-          transform: {
-            width: 240,
-            height: 160,
-            resize: "cover",
-            quality: 70,
-          },
-        });
-
-      return {
-        ...entry,
-        thumbnailUrl: data?.signedUrl ?? null,
-      };
-    })
-  );
-
-  const { data: documentsData } = await supabase
-    .from("person_documents")
-    .select(
-      "id, storage_path, file_name, document_name, document_category, document_date, description, created_at"
-    )
-    .eq("person_id", personId)
-    .eq("uploaded_by_user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(8);
-
-  const { data: alternateNamesData } = canEdit
-    ? await supabase
-        .from("person_alternate_names")
-        .select("id, name, name_type, notes")
-        .eq("person_id", personId)
-        .eq("created_by_user_id", user.id)
-        .order("created_at", { ascending: false })
-    : { data: [] };
-
-  const { data: lifeEventsData } = canEdit
-    ? await supabase
-        .from("person_life_events")
-        .select("id, event_type, title, event_date, event_place, description")
-        .eq("person_id", personId)
-        .eq("created_by_user_id", user.id)
-        .order("event_date", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-    : { data: [] };
+  const {data:lifeEventsData}=await lifeEventsDataPromise;
 
   const constellationMembers = dedupeFamilyMembers(Object.values(familySections).flat()).slice(0, 8);
-  const familyPhotoPaths = constellationMembers.flatMap(({person}) => { const path = peopleById.get(person.id)?.profile_photo_path; return path ? [path] : []; });
-  const familyPhotos = await signStoragePaths(supabase, "person-photos", familyPhotoPaths, 3600);
-  const [ownBadges,postedMedia]=isOwnProfile?await Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id)]):[[],[]];
-  const galleryImages = ((imagesData ?? []) as JournalEntryImage[]).slice(0,12);
-  const galleryUrls = await signStoragePaths(supabase, "journal-images", galleryImages.map(i=>i.storage_path), 3600);
-  const timeline = [
-    ...(typedPerson.birth_date ? [{id:"birth",title:"Born",date:typedPerson.birth_date,place:typedPerson.birth_place || [typedPerson.birth_city,typedPerson.birth_state].filter(Boolean).join(", ")}] : []),
-    ...((lifeEventsData ?? []) as LifeEvent[]).filter(e=>e.event_date).map(e=>({id:e.id,title:e.title,date:e.event_date!,place:e.event_place})),
-    ...(typedPerson.death_date ? [{id:"death",title:"In remembrance",date:typedPerson.death_date,place:typedPerson.death_place}] : []),
-  ].sort((a,b)=>a.date.localeCompare(b.date));
+  const familyPhotos=new Map<string,string>();
+  for(const {person} of constellationMembers){
+    const path=peopleById.get(person.id)?.profile_photo_path;
+    const url=thumbnailUrl(user.id,"person-photos",path,"avatar");
+    if(path&&url)familyPhotos.set(path,url);
+  }
+  const own=await ownPromise;
+  const ownBadges=own?.[0]??[],postedMedia=own?.[1].items??[];
+  const galleryImages=((imagesData??[]) as JournalEntryImage[]).slice(0,12);
+  const [galleryUrls,history]=await Promise.all([signStoragePaths(supabase,"journal-images",galleryImages.map(i=>i.storage_path),3600),profileHistoryPromise]);
+  const profilePhotoHistory=((history.data??[]) as PersonProfilePhoto[]).map(photo=>({...photo,signedUrl:thumbnailUrl(user.id,"person-photos",photo.storage_path,"avatar")}));
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.first_name ||
@@ -602,13 +532,12 @@ export default async function PersonProfilePage({
             /></div>
             <div id="milestones" className="scroll-mt-24">
               <InfoCard title="Life milestones">
-                {timeline.length ? <ol className="ml-2 border-l-2 border-teal/30 pl-5 space-y-5">{timeline.map(e=><li key={e.id} className="relative"><span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-teal ring-4 ring-white" /><p className="text-xs font-bold text-forest">{formatDate(e.date)}</p><p className="font-extrabold">{e.title}</p>{e.place&&<p className="text-sm text-night-sky/65">{e.place}</p>}</li>)}</ol> : <EmptyState>Add dates and life events to start a personal timeline.</EmptyState>}
-                {canEdit&&<a className="home-link mt-4 block" href="#life-details">Manage life events →</a>}
-              </InfoCard>
+                <MilestonesTimeline key={personId} personId={personId} events={(lifeEventsData??[]) as LifeEvent[]} birth={{date:typedPerson.birth_date,place:typedPerson.birth_place||[typedPerson.birth_city,typedPerson.birth_state].filter(Boolean).join(", ")}} death={{date:typedPerson.death_date,place:typedPerson.death_place}} canEdit={canEdit}/>
+               </InfoCard>
             </div>
             <div id="photos" className="scroll-mt-24"><InfoCard title="Photo gallery">
-              {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={url} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : <EmptyState>Photographs from memories tagged with this person will appear here.</EmptyState>}
-              {isOwnProfile&&postedMedia.length>0&&<><h3 className="mt-5 text-lg font-semibold">From your posts</h3><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{postedMedia.slice(0,12).map(m=>m.video?<video key={m.path} controls preload="metadata" src={m.url} className="aspect-[4/3] w-full rounded-lg object-cover"/>:<a key={m.path} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt="Photo shared in your feed" className="aspect-[4/3] w-full rounded-lg object-cover"/></a>)}</div></>}
+              {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={thumbnailUrl(user.id,"journal-images",i.storage_path)!} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : <EmptyState>Photographs from memories tagged with this person will appear here.</EmptyState>}
+              {isOwnProfile&&postedMedia.length>0&&<><h3 className="mt-5 text-lg font-semibold">From your posts</h3><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{postedMedia.slice(0,12).map(m=>m.video?<DeferredVideo key={m.path} src={m.url} className="aspect-[4/3] w-full rounded-lg object-cover"/>:<a key={m.path} href={m.url} target="_blank" rel="noreferrer"><img src={thumbnailUrl(user.id,"home-feed-private",m.path)!} loading="lazy" decoding="async" width={480} height={480} alt="Photo shared in your feed" className="aspect-[4/3] w-full rounded-lg object-cover"/></a>)}</div></>}
               <Link href={isOwnProfile?"/profile/gallery":"/journal"} className="home-link mt-4 block">{isOwnProfile?"Open full gallery →":"Open Journal →"}</Link>
             </InfoCard></div>
             {isOwnProfile&&<FullTrophyCase items={ownBadges}/>}
@@ -747,7 +676,7 @@ function FamilySection({
           {members.map(({ person, relationship }) => (
             <Link
               key={`${relationship.id}-${person.id}`}
-              href={`/people/${person.id}`}
+              href={`/people/${person.id}`} prefetch={false}
               className="block rounded-xl border border-night-sky/10 px-4 py-3 transition hover:border-sky/50 hover:bg-sand/55"
             >
               <p className="font-semibold text-night-sky">
