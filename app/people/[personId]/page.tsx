@@ -336,7 +336,7 @@ export default async function PersonProfilePage({
   const linkedAccounts=[...shared.keys()];
   const {data:avatarRows}=linkedAccounts.length?await supabase.rpc("read_chat_profile_photos",{user_ids:linkedAccounts}):{data:[]};
   const avatars=new Map<string,string>((avatarRows??[]).map((r:{user_id:string;photo_path:string})=>[r.user_id,r.photo_path]));
-  const photoPath=(p:Person)=> (p.linked_user_id?avatars.get(p.linked_user_id):undefined)??p.profile_photo_path;
+  const photoPath=(p:Person|undefined)=> (p?.linked_user_id?avatars.get(p.linked_user_id):undefined)??p?.profile_photo_path;
   const profilePhotoUrl=thumbnailUrl(user.id,"person-photos",photoPath(typedPerson),"avatar");
   const coverPhotoUrl=thumbnailUrl(user.id,"person-cover-photos",typedPerson.cover_photo_path,"cover");
 
@@ -450,7 +450,7 @@ export default async function PersonProfilePage({
   const constellationMembers = dedupeFamilyMembers(Object.values(familySections).flat()).slice(0, 8);
   const familyPhotos=new Map<string,string>();
   for(const {person} of constellationMembers){
-    const path=photoPath(person);
+    const path=photoPath(peopleById.get(person.id));
     const url=thumbnailUrl(user.id,"person-photos",path,"avatar");
     if(path&&url)familyPhotos.set(path,url);
   }
@@ -582,7 +582,7 @@ export default async function PersonProfilePage({
 
           <aside className="space-y-6">
             <div id="family" className="scroll-mt-24"><InfoCard title="Family constellation">
-              <FamilyConstellation center={{name:personName,photo:profilePhotoUrl}} members={constellationMembers.map(({person,relationship})=>({id:person.id,name:getPersonName(person),relation:getRelationshipLabel(relationship.relationship_type),photo:familyPhotos.get(photoPath(person)??"")??null}))}/>
+              <FamilyConstellation center={{name:personName,photo:profilePhotoUrl}} members={constellationMembers.map(({person,relationship})=>({id:person.id,name:getPersonName(person),relation:getRelationshipLabel(relationship.relationship_type),photo:familyPhotos.get(photoPath(peopleById.get(person.id))??"")??null}))}/>
             </InfoCard></div>
             <InfoCard title="Family members">
               <div className="space-y-6">
