@@ -47,7 +47,7 @@ export default async function ConnectFamilyPage() {
           Find Family
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-night-sky/70">
-          Search for relatives on LegacyLinks, send a family connection request,
+          Search for relatives on LegacyLink, send a family connection request,
           and link their account to someone in your family tree.
         </p>
         </div>

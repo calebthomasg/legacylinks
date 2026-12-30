@@ -51,13 +51,13 @@ export default function LoginPage() {
       <Link
         href="/"
         className="absolute left-6 top-6 sm:left-10 sm:top-8"
-        aria-label="LegacyLinks home"
+        aria-label="LegacyLink home"
       >
         <Image
-          src="/images/ll-logo.svg"
-          alt="LegacyLinks"
-          width={192}
-          height={44}
+          src="/images/dashboard/legacylink-wordmark.svg"
+          alt="LegacyLink"
+          width={224}
+          height={45}
           className="h-auto w-40 sm:w-48"
           priority
         />

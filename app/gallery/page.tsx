@@ -25,13 +25,13 @@ export default async function GalleryPage() {
   const { data: commentLikes } = commentIds.length ? await supabase.from("journal_image_comment_likes").select("comment_id, user_id").in("comment_id", commentIds) : { data: [] };
   const { data: commentAuthors } = commentAuthorIds.length ? await supabase.from("profiles").select("id, first_name, last_name").in("id", commentAuthorIds) : { data: [] };
 
-  const authorNamesById = new Map((commentAuthors ?? []).map((author) => [author.id, [author.first_name, author.last_name].filter(Boolean).join(" ") || "LegacyLinks user"]));
+  const authorNamesById = new Map((commentAuthors ?? []).map((author) => [author.id, [author.first_name, author.last_name].filter(Boolean).join(" ") || "LegacyLink user"]));
   const imageLikesByImageId = new Map<string, Set<string>>();
   (imageLikes ?? []).forEach((like) => { if (!imageLikesByImageId.has(like.image_id)) imageLikesByImageId.set(like.image_id, new Set()); imageLikesByImageId.get(like.image_id)?.add(like.user_id); });
   const commentLikesByCommentId = new Map<string, Set<string>>();
   (commentLikes ?? []).forEach((like) => { if (!commentLikesByCommentId.has(like.comment_id)) commentLikesByCommentId.set(like.comment_id, new Set()); commentLikesByCommentId.get(like.comment_id)?.add(like.user_id); });
   const commentsByImageId = new Map<string, { id:string; imageId:string; userId:string; parentCommentId:string|null; body:string; createdAt:string; authorName:string; likeCount:number; isLikedByCurrentUser:boolean }[]>();
-  (commentRows ?? []).forEach((comment) => { const likes = commentLikesByCommentId.get(comment.id) ?? new Set(); const comments = commentsByImageId.get(comment.image_id) ?? []; comments.push({ id:comment.id, imageId:comment.image_id, userId:comment.user_id, parentCommentId:comment.parent_comment_id, body:comment.body, createdAt:comment.created_at, authorName:authorNamesById.get(comment.user_id) ?? "LegacyLinks user", likeCount:likes.size, isLikedByCurrentUser:likes.has(user.id) }); commentsByImageId.set(comment.image_id, comments); });
+  (commentRows ?? []).forEach((comment) => { const likes = commentLikesByCommentId.get(comment.id) ?? new Set(); const comments = commentsByImageId.get(comment.image_id) ?? []; comments.push({ id:comment.id, imageId:comment.image_id, userId:comment.user_id, parentCommentId:comment.parent_comment_id, body:comment.body, createdAt:comment.created_at, authorName:authorNamesById.get(comment.user_id) ?? "LegacyLink user", likeCount:likes.size, isLikedByCurrentUser:likes.has(user.id) }); commentsByImageId.set(comment.image_id, comments); });
 
   const galleryImages = await Promise.all((imageRows ?? []).map(async (image) => {
     const storage = supabase.storage.from("journal-images");

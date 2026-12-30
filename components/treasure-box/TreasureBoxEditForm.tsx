@@ -126,8 +126,8 @@ export default function TreasureBoxEditForm({experienceId,cacheId,initialTitle,i
       </section>}
       {error&&<p className="mt-5 rounded-2xl bg-coral/10 p-4 text-sm font-semibold text-night-sky" role="alert">{error}</p>}
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <button type="button" onClick={onCancel} disabled={saving} className="rounded-2xl border border-night-sky/15 bg-white px-5 py-4 text-sm font-bold text-night-sky disabled:opacity-50">Cancel</button>
-        <button disabled={saving||loadingPin||!hintLoaded||radius===null||!title.trim()} className="rounded-2xl bg-night-sky px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{saving?"Saving…":!hintLoaded?"Loading…":"Save Changes"}</button>
+        <button type="button" onClick={onCancel} disabled={saving} className="button-secondary">Cancel</button>
+        <button disabled={saving||loadingPin||!hintLoaded||radius===null||!title.trim()} className="button-primary">{saving?"Saving…":!hintLoaded?"Loading…":"Save Changes"}</button>
       </div>
     </form>
   </div>;

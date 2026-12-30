@@ -551,7 +551,7 @@ export default async function PersonProfilePage({
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.first_name ||
-    "LegacyLinks";
+    "LegacyLink";
   const personName = getPersonName(typedPerson);
 
   return (

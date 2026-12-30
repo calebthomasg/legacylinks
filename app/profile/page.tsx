@@ -29,7 +29,7 @@ export default async function ProfilePage() {
   return (
     <AppShell
       active={null}
-      userName={profile?.first_name ?? "LegacyLinks"}
+      userName={profile?.first_name ?? "LegacyLink"}
       userEmail={user.email}
       profileHref={profileHref}
       isAdmin={Boolean(isAdmin)}

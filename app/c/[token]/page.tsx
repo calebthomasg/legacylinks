@@ -21,7 +21,7 @@ export default async function CacheEntryPage({ params }: CacheEntryPageProps) {
   if(isSignedIn) await supabase.rpc("record_treasure_box_find",{p_public_token:token});
 
   return <main className="relative min-h-screen bg-sand px-6 py-24 sm:py-28">
-    <Link href="/" className="absolute left-6 top-6 sm:left-10 sm:top-8" aria-label="LegacyLinks home"><Image src="/images/ll-logo.svg" alt="LegacyLinks" width={192} height={44} className="h-auto w-40 sm:w-48" priority/></Link>
+    <Link href="/" className="absolute left-6 top-6 sm:left-10 sm:top-8" aria-label="LegacyLink home"><Image src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" width={224} height={45} className="h-auto w-40 sm:w-48" priority/></Link>
     <section className="mx-auto w-full max-w-2xl rounded-3xl border border-night-sky/10 bg-white p-8 shadow-sm sm:p-10">
       <p className="text-sm font-semibold uppercase tracking-wide text-teal">LegacyLink treasure discovered</p>
       <h1 className="mt-3 text-4xl font-bold tracking-tight text-night-sky">You found it!</h1>
@@ -31,7 +31,7 @@ export default async function CacheEntryPage({ params }: CacheEntryPageProps) {
         <div className="mt-8 rounded-2xl bg-teal/10 p-4 text-sm font-semibold text-night-sky">✓ This discovery has been added to your Trailhead finds.</div>
         <TreasureFindFeedback token={token}/>
         <Link href="/dashboard" className="button-primary mt-8 inline-flex">Continue to LegacyLink</Link>
-      </div> : <div className="mt-8"><p className="leading-7 text-night-sky/70">This treasure box has something waiting for you. Log in or create a LegacyLink account to unlock your discovery. We’ll bring you right back here afterward.</p><div className="mt-6 flex flex-col gap-3 sm:flex-row"><Link href={withReturnPath("/login",returnPath)} className="button-primary inline-flex justify-center">Log in to unlock discovery</Link><Link href={withReturnPath("/signup",returnPath)} className="inline-flex items-center justify-center rounded-xl border border-night-sky/20 px-5 py-3 font-semibold text-night-sky">Create account</Link></div></div>}
+      </div> : <div className="mt-8"><p className="leading-7 text-night-sky/70">This treasure box has something waiting for you. Log in or create a LegacyLink account to unlock your discovery. We’ll bring you right back here afterward.</p><div className="mt-6 flex flex-col gap-3 sm:flex-row"><Link href={withReturnPath("/login",returnPath)} className="button-primary inline-flex justify-center">Log in to unlock discovery</Link><Link href={withReturnPath("/signup",returnPath)} className="button-secondary inline-flex items-center justify-center">Create account</Link></div></div>}
     </section>
   </main>;
 }

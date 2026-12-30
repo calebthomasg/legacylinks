@@ -196,7 +196,7 @@ async function loadCurrentUserSummary({
 
   const typedPerson = person as LinkedPersonRow | null;
   const personName = getPersonName(typedPerson ?? undefined);
-  const resolvedDisplayName = personName || displayName || "LegacyLinks";
+  const resolvedDisplayName = personName || displayName || "LegacyLink";
 
   return {
     userId: currentUserId,
@@ -469,7 +469,7 @@ export default async function FamilyChatPage({searchParams}:{searchParams:Promis
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.first_name ||
-    "LegacyLinks";
+    "LegacyLink";
   const [initialThreads, currentUser, recipients] = await Promise.all([
     loadInitialThreads({
       currentUserId: user.id,

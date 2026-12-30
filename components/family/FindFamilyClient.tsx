@@ -234,7 +234,7 @@ export default function FindFamilyClient({
           htmlFor="family-search"
           className="text-sm font-semibold text-night-sky"
         >
-          Search for a LegacyLinks user
+          Search for a LegacyLink user
         </label>
 
         <div className="relative mt-2">
@@ -275,7 +275,7 @@ export default function FindFamilyClient({
                         {getDisplayName(profile)}
                       </p>
                       <p className="text-xs text-night-sky/60">
-                        LegacyLinks account
+                        LegacyLink account
                       </p>
                     </div>
                   </button>
@@ -365,7 +365,7 @@ export default function FindFamilyClient({
                 <textarea
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
-                  placeholder="Hey, I’m trying to connect our family tree on LegacyLinks."
+                  placeholder="Hey, I’m trying to connect our family tree on LegacyLink."
                   rows={3}
                   className="mt-2 w-full rounded-xl border border-night-sky/20 px-4 py-3 text-sm leading-6 text-night-sky placeholder:text-night-sky/40 outline-none focus:border-night-sky"
                 />
@@ -484,7 +484,7 @@ export default function FindFamilyClient({
               People you may be related to
             </p>
             <p className="mt-2 text-xs leading-5 text-night-sky/60">
-              Once more accounts are connected, LegacyLinks can recommend close
+              Once more accounts are connected, LegacyLink can recommend close
               relatives here.
             </p>
           </div>
