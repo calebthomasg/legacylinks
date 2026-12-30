@@ -1,0 +1,14 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {synchronizeProfile,indexSharedProfiles,displaySyncedBirthday,birthdayLabel} from "../lib/family/profileSync.ts";
+const local={id:"local",linked_user_id:"other",first_name:"Mom",last_name:"Old",display_name:"Mom Old",birth_date:"1960-03-12",death_date:null,is_living:true,city:"Local city",state:"TX",birth_city:"Local birthplace",birth_state:"TX",birth_place:null,notes:"private note",photo:"keep photo"};
+const member={account_id:"other",first_name:"Mother",last_name:"New",display_name:"Mother New",birth_month:3,birth_day:15,full_birth_date:null,birth_city:null,birth_state:null,birth_place:null,city:null,state:null};
+const sync=(source=member,p=local)=>synchronizeProfile(p,indexSharedProfiles([source]));
+test("self-authored name overrides local, preserves id and private record",()=>{const r=sync();assert.equal(r.display_name,"Mother New");assert.equal(r.id,"local");assert.equal(r.notes,"private note");assert.equal(r.photo,"keep photo");assert.equal(local.display_name,"Mom Old");});
+test("correct birthday month/day displayed without fabricating a year",()=>{const r=sync();assert.equal(r.birth_date,null);assert.equal(displaySyncedBirthday(r),"March 15 · year not shared");assert.equal(local.birth_date,"1960-03-12");});
+test("shared full date overrides incorrect year",()=>{const r=sync({...member,full_birth_date:"1962-03-15"});assert.equal(r.birth_date,"1962-03-15");});
+test("local year retained and identified only when birthday matches",()=>{const r=sync({...member,birth_day:12});assert.equal(r.birth_date,local.birth_date);assert.match(displaySyncedBirthday(r),/1960 \(year from your tree\)/);});
+test("missing shared fields preserve local data",()=>{const r=sync({...member,first_name:null,last_name:null,display_name:null,birth_month:null,birth_day:null});assert.equal(r.display_name,local.display_name);assert.equal(r.birth_date,local.birth_date);assert.equal(r.city,local.city);});
+test("disconnected or unlinked record remains unchanged",()=>{assert.equal(synchronizeProfile(local,new Map()).birth_date,local.birth_date);assert.equal(sync(member,{...local,linked_user_id:null}).display_name,local.display_name);});
+test("living member overrides stale death date only in projection",()=>{const p={...local,is_living:false,death_date:"2020-01-01"};const r=sync(member,p);assert.equal(r.is_living,true);assert.equal(r.death_date,null);assert.equal(p.death_date,"2020-01-01");});
+test("shared place is shown without mixing conflicting place components",()=>{const r=sync({...member,birth_state:"UT",city:"Actual city"});assert.equal(r.birth_city,null);assert.equal(r.birth_state,"UT");assert.equal(r.city,"Actual city");assert.equal(r.state,null);});
+test("valid leap birthday and invalid dates",()=>{assert.equal(birthdayLabel(2,29),"February 29");assert.equal(birthdayLabel(2,30),null);});

@@ -1,3 +1,4 @@
+import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import AppShell from "@/components/layout/AppShell";
@@ -40,17 +41,19 @@ export default async function TreePage() {
   const profileHref = await getProfileNavHref(user.id);
 
   // 3. Get all people created by this user.
-  const { data: people } = await supabase
+  const [{data:people},{data:sharedFacts}]=await Promise.all([supabase
     .from("people")
     .select(
       "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path"
     )
     .eq("created_by_user_id", user.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }),supabase.rpc("get_connected_family_profile_facts")]);
+  const shared=indexSharedProfiles((sharedFacts??[]) as SharedProfileFacts[]);
 
   // 4. Create temporary signed URLs for person profile photos.
   const peopleWithPhotoUrls = await Promise.all(
-    (people ?? []).map(async (person) => {
+    (people ?? []).map(async (localPerson) => {
+      const person=synchronizeProfile(localPerson,shared);
       if (!person.profile_photo_path) {
         return {
           ...person,

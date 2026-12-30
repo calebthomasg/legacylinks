@@ -1,3 +1,4 @@
+import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
 import DeferredVideo from "@/components/gallery/DeferredVideo";
 import MilestonesTimeline from "@/components/people/MilestonesTimeline";
 import {thumbnailUrl} from "@/utils/images/thumbnail";
@@ -308,7 +309,7 @@ export default async function PersonProfilePage({
     redirect("/login?next="+encodeURIComponent("/people/"+encodeURIComponent(personId)));
   }
 
-  const [profileHref,{data:profile},{data:person}]=await Promise.all([getProfileNavHref(user.id),supabase
+  const [profileHref,{data:profile},{data:person},{data:sharedFacts}]=await Promise.all([getProfileNavHref(user.id),supabase
     .from("profiles")
     .select("first_name, last_name")
     .eq("id", user.id)
@@ -318,13 +319,15 @@ export default async function PersonProfilePage({
       "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path, cover_photo_path, cover_photo_position_x, cover_photo_position_y, profile_summary, notes, sex, birth_city, birth_state, birth_place, death_city, death_state, death_place, burial_date, burial_city, burial_state, burial_place, christening_date, christening_city, christening_state, christening_place, baptism_date, baptism_city, baptism_state, baptism_place"
     )
     .eq("id", personId)
-    .single()]);
+    .single(),supabase.rpc("get_connected_family_profile_facts")]);
 
   if (!person) {
     notFound();
   }
 
-  const typedPerson = person as Person;
+  const localPerson = person as Person;
+  const shared=indexSharedProfiles((sharedFacts??[]) as SharedProfileFacts[]);
+  const typedPerson=synchronizeProfile(localPerson,shared);
   const canEdit = typedPerson.created_by_user_id === user.id;
   const isOwnProfile =
     typedPerson.linked_user_id === user.id && !isPersonDeceased(typedPerson);
@@ -417,7 +420,7 @@ export default async function PersonProfilePage({
     [typedPerson.id, typedPerson],
     ...((relatedPeopleData ?? []) as unknown as Person[]).map((relatedPerson) => [
       relatedPerson.id,
-      relatedPerson,
+      synchronizeProfile(relatedPerson,shared),
     ] as const),
   ]);
 
@@ -522,7 +525,8 @@ export default async function PersonProfilePage({
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-6">
             <div id="about" className="scroll-mt-24"><CoreFactsCard
-              person={typedPerson as EditablePerson}
+              person={localPerson as EditablePerson}
+              syncedPerson={typedPerson}
               canEdit={canEdit}
             /></div>
 

@@ -1,3 +1,4 @@
+import FamilyProfileSharing from "@/components/profile/FamilyProfileSharing";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
@@ -20,11 +21,11 @@ export default async function ProfilePage() {
 
   const [profileHref, {data:isAdmin}] = await Promise.all([getProfileNavHref(user.id),supabase.rpc("is_legacy_link_admin")]);
 
-  const { data: profile } = await supabase
+  const [{data:profile},{data:sharing,error:sharingError}]=await Promise.all([supabase
     .from("profiles")
     .select("first_name, last_name")
     .eq("id", user.id)
-    .single();
+    .single(),supabase.from("family_profile_sharing").select("share_birth_year,share_birthplace,share_hometown").eq("user_id",user.id).maybeSingle()]);
 
   return (
     <AppShell
@@ -78,6 +79,7 @@ export default async function ProfilePage() {
             />
           </div>
         </div>
+        <FamilyProfileSharing userId={user.id} initial={sharing??{share_birth_year:false,share_birthplace:false,share_hometown:false}} available={!sharingError}/>
         <div className="mt-6 rounded-xl bg-white p-6">
           <h2 className="text-xl font-semibold">Account and family</h2>
           <div className="mt-4 flex flex-wrap gap-3">

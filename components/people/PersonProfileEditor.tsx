@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import {displaySyncedBirthday,type SyncMetadata} from "@/lib/family/profileSync";
 import {lifeEventTitle,upsertLifeEvent} from "@/utils/people/lifeEvents.mjs";
 import { ensureProfileThumbnail, removeProfilePhotoFiles, uploadProfilePhotoFiles } from "@/utils/images/client";
 import Link from "next/link";
@@ -834,9 +835,11 @@ export function ProfileHeader({
 
 export function CoreFactsCard({
   person,
+  syncedPerson,
   canEdit,
 }: {
   person: EditablePerson;
+  syncedPerson?:EditablePerson&SyncMetadata;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -865,39 +868,40 @@ export function CoreFactsCard({
     baptism_state: person.baptism_state ?? "",
   });
 
+  const effective=syncedPerson??person;
   const factRows = [
-    ["Full name", [person.first_name, person.last_name].filter(Boolean).join(" ")],
-    ["Sex", normalizeSex(person.sex)],
-    ["Birth date", formatDate(person.birth_date)],
+    ["Full name", [effective.first_name, effective.last_name].filter(Boolean).join(" ")],
+    ["Sex", normalizeSex(effective.sex)],
+    ["Birth date", displaySyncedBirthday(effective)],
     [
       "Birth place",
-      formatPlace(person.birth_city, person.birth_state, person.birth_place),
+      formatPlace(effective.birth_city, effective.birth_state, effective.birth_place),
     ],
-    ["Death date", formatDate(person.death_date)],
+    ["Death date", formatDate(effective.death_date)],
     [
       "Death place",
-      formatPlace(person.death_city, person.death_state, person.death_place),
+      formatPlace(effective.death_city, effective.death_state, effective.death_place),
     ],
-    ["Burial date", formatDate(person.burial_date)],
+    ["Burial date", formatDate(effective.burial_date)],
     [
       "Burial place",
-      formatPlace(person.burial_city, person.burial_state, person.burial_place),
+      formatPlace(effective.burial_city, effective.burial_state, effective.burial_place),
     ],
-    ["Christening date", formatDate(person.christening_date)],
+    ["Christening date", formatDate(effective.christening_date)],
     [
       "Christening place",
       formatPlace(
-        person.christening_city,
-        person.christening_state,
-        person.christening_place
+        effective.christening_city,
+        effective.christening_state,
+        effective.christening_place
       ),
     ],
-    ["Baptism date", formatDate(person.baptism_date)],
+    ["Baptism date", formatDate(effective.baptism_date)],
     [
       "Baptism place",
-      formatPlace(person.baptism_city, person.baptism_state, person.baptism_place),
+      formatPlace(effective.baptism_city, effective.baptism_state, effective.baptism_place),
     ],
-  ].filter(([, value]) => Boolean(value));
+  ].filter(([label, value]) => Boolean(value)&&(!syncedPerson?.sharedProfile||!["Death date","Death place","Burial date","Burial place"].includes(label)));
 
   function updateField(field: keyof typeof form, value: string) {
     setForm((current) => ({
@@ -948,6 +952,10 @@ export function CoreFactsCard({
       return;
     }
 
+    if(person.linked_user_id===person.created_by_user_id&&(form.first_name!==person.first_name||form.last_name!==(person.last_name??""))){
+      const {error:nameError}=await supabase.rpc("set_my_family_profile_name",{given_name:form.first_name,family_name:form.last_name});
+      if(nameError){setMessage("Facts saved, but the account name could not be synchronized. Please try again from Account settings.");setIsSaving(false);return;}
+    }
     setIsSaving(false);
     setIsEditing(false);
     router.refresh();
@@ -968,6 +976,7 @@ export function CoreFactsCard({
         )}
       </div>
 
+      {syncedPerson?.sharedProfile&&<p className="mt-3 text-sm text-night-sky/70">{isEditing?"You are editing the information saved in your tree. Details shared by this family member will continue to take precedence.":"Connected profile · Shared information is automatically kept current. Your original tree details remain saved."}</p>}
       {isEditing ? (
         <form onSubmit={saveFacts} className="mt-5 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

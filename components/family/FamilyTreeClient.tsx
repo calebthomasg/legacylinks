@@ -1,4 +1,5 @@
 "use client";
+import {displaySyncedBirthday} from "@/lib/family/profileSync";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -10,6 +11,9 @@ import AddRelativeModal, {
 } from "@/components/family/AddRelativeModal";
 
 type Person = {
+  sharedBirthdayLabel?:string|null;
+  birthYearFromTree?:boolean;
+  sharedProfile?:boolean;
   id: string;
   linked_user_id: string | null;
   created_by_user_id: string;
@@ -1038,7 +1042,7 @@ function PersonDetails({
   onCloseDetails: () => void;
 }) {
   const name = getPersonName(person);
-  const birthDate = formatDate(person.birth_date);
+  const birthDate = displaySyncedBirthday(person);
   const deathDate = formatDate(person.death_date);
   const location = [person.city, person.state].filter(Boolean).join(", ");
   const avatarUrl =
@@ -1061,7 +1065,7 @@ function PersonDetails({
 
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-white/45">
-            {isRoot ? "You" : "Family member"}
+            {isRoot ? "You" : person.sharedProfile ? "Connected family member" : "Family member"}
           </p>
 
           {person.id ? (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
 import PetopiaAd from "@/components/dashboard/PetopiaAd";
 import {redirect} from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
@@ -25,7 +26,7 @@ export default async function DashboardPage(){
  const {data:{user},error:authError}=await sb.auth.getUser();
  if(!user&&isTemporarySessionError(authError))return <SessionRetry href="/dashboard"/>;
  if(!user)redirect("/login?next=/dashboard");
- const [profile,peopleResult,journal,images,eventsResult,connections,findResult,cachesResult,admin,profileHref,postResult,awardsResult,memberships,ownMedia,stickerResult,connectedBirthdays]=await Promise.all([
+ const [profile,peopleResult,journal,images,eventsResult,connections,findResult,cachesResult,admin,profileHref,postResult,awardsResult,memberships,ownMedia,stickerResult,connectedBirthdays,sharedFacts]=await Promise.all([
   sb.from("profiles").select("first_name,last_name").eq("id",user.id).maybeSingle(),
   sb.from("people").select("id,linked_user_id,first_name,last_name,display_name,birth_date,death_date,is_living,profile_photo_path,cover_photo_path,cover_photo_position_x,cover_photo_position_y").eq("created_by_user_id",user.id),
   sb.from("journal_entries").select("id,title,entry_date,created_at,source_home_post_id").eq("user_id",user.id).order("entry_date",{ascending:false}),
@@ -38,7 +39,7 @@ export default async function DashboardPage(){
   sb.from("chat_thread_members").select("thread_id,chat_threads(id,title,thread_type,last_message_at,deleted_at)").eq("user_id",user.id).is("left_at",null),
   sb.from("home_feed_posts").select("id,author_id,body,image_path,media_paths,created_at").eq("author_id",user.id),
   sb.from("home_feed_posts").select("id,sticker_keys").order("created_at",{ascending:false}).limit(40),
-  sb.rpc("get_connected_family_birthdays")
+  sb.rpc("get_connected_family_birthdays"),sb.rpc("get_connected_family_profile_facts")
  ]);
  const enhanced=!postResult.error&&!journal.error;
  // Preserve existing journal and feed reads until the additive database migration is available.
@@ -46,7 +47,8 @@ export default async function DashboardPage(){
   journal.error?sb.from("journal_entries").select("id,title,entry_date,created_at").eq("user_id",user.id).order("entry_date",{ascending:false}):Promise.resolve(null),
   postResult.error?sb.from("home_feed_posts").select("id,author_id,body,image_path,created_at").order("created_at",{ascending:false}).limit(40):Promise.resolve(null)
  ]);
- const people=(peopleResult.data??[]) as HomePerson[];
+ const shared=indexSharedProfiles((sharedFacts.data??[]) as SharedProfileFacts[]);
+ const people=((peopleResult.data??[]) as HomePerson[]).map(local=>{const synced=synchronizeProfile(local,shared);return {...local,first_name:synced.first_name,last_name:synced.last_name,display_name:synced.display_name};});
  const self=people.find(p=>p.linked_user_id===user.id);
  const first=profile.data?.first_name||self?.first_name||"";
  const name=self?personName(self):[first,profile.data?.last_name].filter(Boolean).join(" ")||"LegacyLink member";

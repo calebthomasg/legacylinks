@@ -1,3 +1,4 @@
+import {displaySyncedBirthday,indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
@@ -25,13 +26,15 @@ export default async function FamilyPage() {
   const profileHref = await getProfileNavHref(user.id);
 
   // 3. Get all people created by this user.
-  const { data: people } = await supabase
+  const [{data:localPeople},{data:sharedFacts}]=await Promise.all([supabase
     .from("people")
     .select(
       "id, linked_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, profile_photo_path, created_at"
     )
     .eq("created_by_user_id", user.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }),supabase.rpc("get_connected_family_profile_facts")]);
+  const shared=indexSharedProfiles((sharedFacts??[]) as SharedProfileFacts[]);
+  const people=(localPeople??[]).map(person=>synchronizeProfile(person,shared));
 
   // 4. Create temporary signed URLs for person profile photos.
   const peopleWithPhotoUrls = await Promise.all(
@@ -177,18 +180,18 @@ export default async function FamilyPage() {
                           </h3>
 
                           <p className="mt-1 text-xs text-night-sky/60">
-                            {person.is_living ? "Living" : "Deceased"}
+                            {person.is_living ? "Living" : "Deceased"}{person.sharedProfile?" · Connected profile":""}
                           </p>
                         </div>
                       </div>
 
                       <div className="mt-4 space-y-2 text-sm text-night-sky/70">
-                        {person.birth_date && (
+                        {displaySyncedBirthday(person) && (
                           <p>
                             <span className="font-medium text-night-sky">
                               Birth:
                             </span>{" "}
-                            {new Date(person.birth_date).toLocaleDateString()}
+                            {displaySyncedBirthday(person)}
                           </p>
                         )}
 
