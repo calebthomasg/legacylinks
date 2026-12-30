@@ -1,0 +1,3 @@
+import Link from "next/link";
+import Image from "next/image";
+export default function PetopiaPage(){return <main className="min-h-screen bg-sand px-5 py-10 text-night-sky"><div className="mx-auto max-w-3xl"><Link href="/dashboard" className="home-link">← Back to Home</Link><div className="mt-6 overflow-hidden rounded-xl bg-white"><Image src="/images/dashboard/petopia-ad.webp" width={830} height={471} alt="Petopia — Every trail needs a tail" className="h-auto w-full"/><div className="p-7"><h1 className="font-serif text-4xl">Petopia is coming.</h1><p className="mt-3">A little companion for every adventure. The full Petopia experience is still in development.</p></div></div></div></main>}

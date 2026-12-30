@@ -298,6 +298,7 @@ export default function FamilyChatShell({
   currentUserId,
   currentUser,
   initialThreads,
+  initialThreadId,
   recipients,
   callsEnabled,
   groupsEnabled,
@@ -305,6 +306,7 @@ export default function FamilyChatShell({
   currentUserId: string;
   currentUser: ChatThreadMemberSummary;
   initialThreads: ChatThreadSummary[];
+  initialThreadId?: string | null;
   recipients: ChatRecipientOption[];
   callsEnabled: boolean;
   groupsEnabled: boolean;
@@ -365,9 +367,9 @@ export default function FamilyChatShell({
   const [readPositions, setReadPositions] = useState<{ threadId: string; rows: {user_id: string; read_through: string}[] } | null>(null);
   const [toneByThread, setToneByThread] = useState<Record<string, string>>({});
   const [latestByThread, setLatestByThread] = useState<Record<string, ChatMessage>>({});
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreads[0]?.id ?? null);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreadId ?? initialThreads[0]?.id ?? null);
   const [awaitingThreadId, setAwaitingThreadId] = useState<string | null>(null);
-  const [activePanel, setActivePanel] = useState<"messages" | "thread">("messages");
+  const [activePanel, setActivePanel] = useState<"messages" | "thread">(initialThreadId ? "thread" : "messages");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);

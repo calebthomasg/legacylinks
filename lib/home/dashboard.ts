@@ -6,7 +6,7 @@ export type HomePerson = {
 export type JournalDay = {id:string;title:string;entry_date:string|null;created_at:string};
 export type LifeDate = {id:string;person_id:string;event_type:string;title:string;event_date:string|null};
 export type SpecialDate = {id:string;personId:string;label:string;kind:"birthday"|"remembrance"|"anniversary";date:string;days:number};
-export type Trophy = {key:string;title:string;description:string;icon:"journal"|"photos"|"trail"|"family";earned:boolean;current:number;target:number};
+export type Trophy = {key:string;title:string;description:string;icon:"journal"|"photos"|"trail"|"family";earned:boolean;current:number;target:number;earnedAt?:string;challenge?:boolean};
 export function personName(p:Pick<HomePerson,"display_name"|"first_name"|"last_name">) {
  return p.display_name || [p.first_name,p.last_name].filter(Boolean).join(" ") || "Family member";
 }
@@ -56,4 +56,23 @@ export function trophies(stats:{journal:number;photos:number;finds:number;connec
  {key:"first-connection",title:"Connected",description:"Connect with a family member",icon:"family",current:stats.connections,target:1},
  ];
  return rows.map(row=>({...row,earned:earned.has(row.key)||row.current>=row.target}));
+}
+
+export function monthlyTrophies(entries:JournalDay[],today:string,awards:{trophy_key:string;earned_at:string}[]):Trophy[]{
+ const current=today.slice(0,7), months=new Set([current,...awards.filter(a=>a.trophy_key.startsWith("monthly-journal-")).map(a=>a.trophy_key.slice(-7))]);
+ return [...months].map(month=>{
+  const key="monthly-journal-"+month, award=awards.find(a=>a.trophy_key===key);
+  const count=new Set(entries.map(journalDay).filter(d=>d.startsWith(month)&&d<=today)).size;
+  const title=new Date(month+"-01T12:00:00Z").toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})+" journaler";
+  return {key,title,description:"Journal on seven different days this month.",icon:"journal",earned:!!award||count>=7,current:count,target:7,earnedAt:award?.earned_at,challenge:true};
+ });
+}
+export function findDistanceMiles(a:{latitude:number;longitude:number},b:{latitude:number;longitude:number}) {
+ const rad=Math.PI/180,dLat=(b.latitude-a.latitude)*rad,dLon=(b.longitude-a.longitude)*rad;
+ const h=Math.sin(dLat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dLon/2)**2;
+ return 3958.8*2*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+export function nearbyUnvisited<T extends {cache_id:string;search_latitude:number;search_longitude:number}>(caches:T[],visited:string[],location:{latitude:number;longitude:number}){
+ const seen=new Set(visited);
+ return caches.filter(c=>!seen.has(c.cache_id)&&Number.isFinite(c.search_latitude)&&Number.isFinite(c.search_longitude)).map(c=>({...c,distance:findDistanceMiles(location,{latitude:c.search_latitude,longitude:c.search_longitude})})).filter(c=>c.distance<=20);
 }

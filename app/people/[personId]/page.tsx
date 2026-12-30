@@ -1,3 +1,5 @@
+import {ownTrophies,ownFeedGallery} from "@/lib/home/profile";
+import {FullTrophyCase} from "@/components/dashboard/HomeWidgets";
 import Image from "next/image";
 import FamilyConstellation from "@/components/people/FamilyConstellation";
 import { signStoragePaths } from "@/utils/images/signStoragePaths";
@@ -538,6 +540,7 @@ export default async function PersonProfilePage({
   const constellationMembers = dedupeFamilyMembers(Object.values(familySections).flat()).slice(0, 8);
   const familyPhotoPaths = constellationMembers.flatMap(({person}) => { const path = peopleById.get(person.id)?.profile_photo_path; return path ? [path] : []; });
   const familyPhotos = await signStoragePaths(supabase, "person-photos", familyPhotoPaths, 3600);
+  const [ownBadges,postedMedia]=isOwnProfile?await Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id)]):[[],[]];
   const galleryImages = ((imagesData ?? []) as JournalEntryImage[]).slice(0,12);
   const galleryUrls = await signStoragePaths(supabase, "journal-images", galleryImages.map(i=>i.storage_path), 3600);
   const timeline = [
@@ -584,7 +587,7 @@ export default async function PersonProfilePage({
         />
 
         <nav aria-label="Profile sections" className="my-5 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-bold text-forest">
-          { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"]].map(([label,id])=><a key={id} href={`#${id}`} className="hover:underline">{label}</a>) }
+          { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><a key={id} href={`#${id}`} className="hover:underline">{label}</a>) }
         </nav>
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-6">
@@ -605,8 +608,10 @@ export default async function PersonProfilePage({
             </div>
             <div id="photos" className="scroll-mt-24"><InfoCard title="Photo gallery">
               {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={url} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : <EmptyState>Photographs from memories tagged with this person will appear here.</EmptyState>}
-              <Link href="/journal" className="home-link mt-4 block">Open Journal →</Link>
+              {isOwnProfile&&postedMedia.length>0&&<><h3 className="mt-5 text-lg font-semibold">From your posts</h3><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{postedMedia.slice(0,12).map(m=>m.video?<video key={m.path} controls preload="metadata" src={m.url} className="aspect-[4/3] w-full rounded-lg object-cover"/>:<a key={m.path} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt="Photo shared in your feed" className="aspect-[4/3] w-full rounded-lg object-cover"/></a>)}</div></>}
+              <Link href={isOwnProfile?"/profile/gallery":"/journal"} className="home-link mt-4 block">{isOwnProfile?"Open full gallery →":"Open Journal →"}</Link>
             </InfoCard></div>
+            {isOwnProfile&&<FullTrophyCase items={ownBadges}/>}
             <InfoCard title="Stories & memories">
               {memories.length === 0 ? (
                 <EmptyState>

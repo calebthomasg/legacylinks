@@ -448,7 +448,8 @@ async function loadInitialThreads({
     });
 }
 
-export default async function FamilyChatPage() {
+export default async function FamilyChatPage({searchParams}:{searchParams:Promise<{thread?:string}>}) {
+  const {thread}=await searchParams;
   const supabase = await createClient();
 
   const {
@@ -502,6 +503,7 @@ export default async function FamilyChatPage() {
         currentUserId={user.id}
         currentUser={currentUser}
         initialThreads={initialThreads}
+        initialThreadId={initialThreads.some(t=>t.id===thread)?thread:null}
         recipients={recipients}
         callsEnabled={Boolean(getFamilyCallConfig())}
         groupsEnabled={groupCallsEnabled()}
