@@ -3,7 +3,9 @@
 import { useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {rankMatches,findDuplicates,eligible,relationshipHintsForIncoming,type MatchPerson,type AlternateName,type TreeRelation,type MatchTarget} from "@/lib/family/matching";
+import {reciprocalOptions,reciprocalDefault} from "@/lib/family/reciprocal";
+import {RELATIONSHIP_TYPES,getRelationshipLabel} from "@/utils/relationshipTypes";
+import {rankMatches,findDuplicates,eligible,type MatchPerson,type AlternateName,type TreeRelation,type MatchTarget} from "@/lib/family/matching";
 import { createClient } from "@/utils/supabase/client";
 
 type ExistingPerson = MatchPerson;
@@ -36,21 +38,7 @@ type Props = {
   connectedBirthdays: {account_id:string;display_name:string;birth_month:number;birth_day:number}[];
 };
 
-const relationshipOptions = [
-  { value: "mother", label: "Mother" },
-  { value: "father", label: "Father" },
-  { value: "parent", label: "Parent" },
-  { value: "spouse", label: "Spouse" },
-  { value: "son", label: "Son" },
-  { value: "daughter", label: "Daughter" },
-  { value: "child", label: "Child" },
-  { value: "brother", label: "Brother" },
-  { value: "sister", label: "Sister" },
-  { value: "grandfather", label: "Grandfather" },
-  { value: "grandmother", label: "Grandmother" },
-  { value: "grandparent", label: "Grandparent" },
-  { value: "other", label: "Other" },
-];
+const relationshipOptions=RELATIONSHIP_TYPES.filter(option=>option.value);
 
 function getDisplayName(profile: ProfileSearchResult) {
   return (
@@ -77,7 +65,7 @@ function getRequesterName(request: IncomingRequest) {
 
 function formatRelationship(value: string) {
   const match = relationshipOptions.find((option) => option.value === value);
-  return match?.label ?? value;
+  return match?.label ?? getRelationshipLabel(value);
 }
 
 export default function FindFamilyClient({
@@ -108,6 +96,7 @@ export default function FindFamilyClient({
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
 
   const [incomingChoices,setIncomingChoices]=useState<Record<string,string>>({});
+  const [incomingRelationships,setIncomingRelationships]=useState<Record<string,string>>({});
   const [linkedUpdates,setLinkedUpdates]=useState<Record<string,string>>({});
   const [sentIds,setSentIds]=useState<string[]>([]);
   const effectivePeople=useMemo(()=>existingPeople.map(p=>linkedUpdates[p.id]?{...p,linked_user_id:linkedUpdates[p.id]}:p),[existingPeople,linkedUpdates]);
@@ -143,7 +132,8 @@ export default function FindFamilyClient({
       <label className="block text-sm font-medium text-night-sky">Choose a tree record
         <select value={value} onChange={e=>onChange(e.target.value)} className="mt-2 w-full rounded-xl border border-night-sky/20 bg-white px-3 py-3 text-sm text-night-sky">
           <option value="">Select an option</option>
-          {!linked.length&&<option value="new">{incoming?"Connect without linking my tree yet":"Create a new person when accepted"}</option>}
+          {!linked.length&&<option value="new">{incoming?"Create a new linked family member":"Create a new person when accepted"}</option>}
+          {incoming&&<option value="later">Connect now, review my tree later</option>}
           {candidates.map(m=><option key={m.person.id} value={m.person.id}>{getPersonDisplayName(m.person)} — {m.linked?"already linked":"possible match"}</option>)}
           {!linked.length&&options.filter(p=>!ids.has(p.id)).map(p=><option key={p.id} value={p.id}>{getPersonDisplayName(p)}</option>)}
         </select>
@@ -243,9 +233,11 @@ export default function FindFamilyClient({
     setActiveRequestId(requestId);
     setStatusMessage("");
 
-    const { error } = await supabase.rpc("accept_family_connection_with_match", {
-      request_id: requestId,
-      recipient_match_id: choice==="new"?null:choice,
+    const { error } = await supabase.rpc("accept_family_connection_bidirectional", {
+      request_id:requestId,
+      recipient_match_id:choice==="new"||choice==="later"?null:choice,
+      create_recipient:choice==="new",
+      recipient_relationship:choice==="later"?null:(incomingRelationships[requestId]??reciprocalDefault(request.relationship_type))
     });
 
     if (error) {
@@ -258,8 +250,8 @@ export default function FindFamilyClient({
     setRequests((currentRequests) =>
       currentRequests.filter((request) => request.id !== requestId)
     );
-    if(choice!=="new")setLinkedUpdates(old=>({...old,[choice]:request.requester_user_id}));
-    setStatusMessage("Family connection accepted.");
+    if(choice!=="new"&&choice!=="later")setLinkedUpdates(old=>({...old,[choice]:request.requester_user_id}));
+    setStatusMessage(choice==="later"?"Family connection accepted. You can link your tree later.":"Family connection accepted. Both trees now have the confirmed relationship.");
     router.refresh();
     setActiveRequestId(null);
   }
@@ -481,7 +473,11 @@ export default function FindFamilyClient({
                     </p>
                   )}
 
-                  <div className="mt-4">{matchingPicker({id:request.requester_user_id,first_name:request.requester_first_name,last_name:request.requester_last_name},relationshipHintsForIncoming(request.relationship_type),incomingChoices[request.id]??"",value=>setIncomingChoices(old=>({...old,[request.id]:value})),true)}</div>
+                  <div className="mt-4">{matchingPicker({id:request.requester_user_id,first_name:request.requester_first_name,last_name:request.requester_last_name},reciprocalOptions(request.relationship_type),incomingChoices[request.id]??"",value=>setIncomingChoices(old=>({...old,[request.id]:value})),true)}</div>
+                  {incomingChoices[request.id]&&incomingChoices[request.id]!=="later"&&<label className="mt-3 block text-sm font-medium text-night-sky">How is {getRequesterName(request)} related to you?
+                    <select className="mt-2 w-full rounded-xl border border-night-sky/20 bg-white px-3 py-3 text-sm" value={incomingRelationships[request.id]??reciprocalDefault(request.relationship_type)} onChange={e=>setIncomingRelationships(old=>({...old,[request.id]:e.target.value}))}>{reciprocalOptions(request.relationship_type).map(type=><option key={type} value={type}>{formatRelationship(type)}</option>)}</select>
+                    <span className="mt-2 block text-xs text-night-sky/65">This adds the confirmed relationship to both trees without moving or merging existing people.</span>
+                  </label>}
                   <div className="mt-4 flex gap-2">
                     <button
                       type="button"

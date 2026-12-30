@@ -375,9 +375,10 @@ export default async function PersonProfilePage({
         .order("created_at", { ascending: false })
     : { data: [] });
   const ownPromise=isOwnProfile?Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id,6)]):null;
-  const {data:relationshipsData}=await relationshipsDataPromise;
+  const [{data:relationshipsData},{data:derivedEdges}]=await Promise.all([relationshipsDataPromise,supabase.rpc("get_my_confirmed_family_edges")]);
+  const confirmedEdges=(derivedEdges??[]) as Relationship[];
 
-  const relationships = (relationshipsData ?? []) as Relationship[];
+  const relationships = [...((relationshipsData ?? []) as Relationship[]),...confirmedEdges.filter(edge=>edge.person_id===personId||edge.related_person_id===personId)];
   const parentIds = relationships
     .filter(
       (relationship) =>
@@ -396,7 +397,7 @@ export default async function PersonProfilePage({
     : { data: [] };
 
   const sharedParentRelationships =
-    (sharedParentRelationshipsData ?? []) as Relationship[];
+    [...((sharedParentRelationshipsData ?? []) as Relationship[]),...confirmedEdges.filter(edge=>parentIds.includes(edge.related_person_id)&&PARENT_RELATIONSHIP_TYPES.includes(edge.relationship_type))];
   const relatedPersonIds = new Set<string>();
 
   relationships.forEach((relationship) => {

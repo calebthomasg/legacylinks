@@ -26,8 +26,10 @@ export const RELATIONSHIP_TYPES = [
   { value: "grandchild", label: "Grandchild" },
 
   { value: "uncle", label: "Uncle" },
+  { value: "aunt_or_uncle", label: "Aunt or uncle" },
   { value: "aunt", label: "Aunt" },
   { value: "nephew", label: "Nephew" },
+  { value: "niece_or_nephew", label: "Niece or nephew" },
   { value: "niece", label: "Niece" },
 
   { value: "cousin", label: "Cousin" },

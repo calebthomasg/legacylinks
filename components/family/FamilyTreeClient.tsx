@@ -866,6 +866,7 @@ export default function FamilyTreeClient({
         </section>
 
         <aside className="absolute inset-x-0 bottom-0 z-20 max-h-[54svh] overflow-y-auto rounded-t-2xl border-t-4 border-sky bg-[#242421]/98 p-5 shadow-2xl shadow-black/25 backdrop-blur xl:bottom-6 xl:left-auto xl:right-6 xl:top-24 xl:max-h-none xl:w-[380px] xl:rounded-lg xl:border xl:border-white/10 xl:p-6">
+          <Link href="/family/connect" className="mb-4 inline-flex rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Review family connections</Link>
           {!selectedPerson ? (
             <div>
               <h2 className="text-xl font-semibold text-white">

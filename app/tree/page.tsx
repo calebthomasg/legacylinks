@@ -83,10 +83,7 @@ export default async function TreePage() {
   }
 
   // 7. Get all relationships created by this user.
-  const { data: relationships } = await supabase
-    .from("family_relationships")
-    .select("id, person_id, related_person_id, relationship_type, nickname")
-    .eq("created_by_user_id", user.id);
+  const [{data:relationships},{data:confirmedEdges}]=await Promise.all([supabase.from("family_relationships").select("id, person_id, related_person_id, relationship_type, nickname").eq("created_by_user_id", user.id),supabase.rpc("get_my_confirmed_family_edges")]);
 
   // 8. Get journal entries tagged to people.
   const { data: taggedMemoryRows } = await supabase
@@ -162,7 +159,7 @@ export default async function TreePage() {
         userId={user.id}
         rootPerson={rootPerson}
         people={peopleWithPhotoUrls}
-        relationships={relationships ?? []}
+        relationships={[...(relationships??[]),...(confirmedEdges??[])]}
         taggedMemories={cleanTaggedMemories}
       />
     </AppShell>
