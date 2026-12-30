@@ -21,3 +21,14 @@ test("earned trophies persist and thresholds use verified counts",()=>{
  assert.equal(items.filter(i=>i.earned).length,4);
  assert.equal(items.find(i=>i.key==="five-finds").earned,false);
 });
+
+import {togglePreviewReaction} from "../lib/home/reactions.ts";
+test("preview reactions fill, switch and toggle off without persisting",()=>{
+ const initial={id:"preview",reaction:null,heartCount:0,likeCount:0};
+ const heart=togglePreviewReaction(initial,"heart");
+ assert.deepEqual(heart,{id:"preview",reaction:"heart",heartCount:1,likeCount:0});
+ const like=togglePreviewReaction(heart,"like");
+ assert.deepEqual(like,{id:"preview",reaction:"like",heartCount:0,likeCount:1});
+ assert.deepEqual(togglePreviewReaction(like,"like"),initial);
+ assert.equal(initial.reaction,null);
+});

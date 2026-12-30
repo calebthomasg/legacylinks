@@ -406,3 +406,20 @@ input:-webkit-autofill:focus {
 .home-ad .home-ad-logo{width:33%;height:auto;border-radius:0;margin-bottom:1%;flex:none}
 .home-ad:hover .home-ad-cta{text-decoration:underline}
 .home-chat-icon{width:28px;height:20px;object-fit:contain}
+
+/* A highlight is a single editable, full-card treatment, not a nested duplicate. */
+.home-composer-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.home-composer-input{width:100%;min-width:0;grid-column:2;grid-row:1;display:block;box-sizing:border-box;outline:none;color:inherit;font-family:var(--font-dm-sans),sans-serif;font-size:1rem;line-height:1.5}
+.home-composer textarea.home-composer-input{resize:none!important;overflow:hidden;min-height:44px;max-height:none;border-radius:0;font-weight:500}
+.home-composer-input::placeholder{color:currentColor;opacity:.55}
+.home-composer-input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.home-composer-tools{grid-column:3;grid-row:1}
+.home-composer.home-highlight .home-composer-input{grid-column:1/-1;grid-row:2;font-family:var(--font-newsreader),Georgia,serif;font-size:clamp(27px,2.6vw,40px);font-weight:600;line-height:1.15;font-style:italic}
+.home-highlight .home-icon{color:#fff;filter:drop-shadow(0 1px 1px rgb(15 29 58 / 65%))}
+.home-highlight .composer-art{filter:brightness(0) invert(1) drop-shadow(0 1px 1px rgb(15 29 58 / 65%))}
+.home-highlight .home-link{color:inherit}
+.home-highlight .home-post-button{background:var(--brand-night-sky);color:#fff}
+.home-highlight .home-post-button:hover:not(:disabled){background:var(--brand-night-sky)}
+.home-highlight[data-theme="forest"] .home-post-button{background:#fff;color:var(--brand-forest)}
+.home-highlight[data-theme="forest"] .home-post-button:hover:not(:disabled){background:#fff}
+@media(max-width:520px){.home-composer-top{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.home-composer-input{grid-column:1/-1;grid-row:2}}
