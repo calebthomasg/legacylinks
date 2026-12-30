@@ -23,7 +23,7 @@ export default async function EditJournalEntryPage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?next="+encodeURIComponent("/journal/"+encodeURIComponent(entryId)+"/edit"));
   }
 
   const profileHref = await getProfileNavHref(user.id);
@@ -48,7 +48,7 @@ export default async function EditJournalEntryPage({
   }
 
   if (entry.user_id !== user.id) {
-    redirect("/dashboard");
+    redirect("/journal");
   }
 
   const { data: people } = await supabase

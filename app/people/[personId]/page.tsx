@@ -1,4 +1,8 @@
+import {ownTrophies,ownFeedGallery} from "@/lib/home/profile";
+import {FullTrophyCase} from "@/components/dashboard/HomeWidgets";
 import Image from "next/image";
+import FamilyConstellation from "@/components/people/FamilyConstellation";
+import { signStoragePaths } from "@/utils/images/signStoragePaths";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
@@ -298,7 +302,7 @@ export default async function PersonProfilePage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?next="+encodeURIComponent("/people/"+encodeURIComponent(personId)));
   }
 
   const profileHref = await getProfileNavHref(user.id);
@@ -533,6 +537,17 @@ export default async function PersonProfilePage({
         .order("created_at", { ascending: false })
     : { data: [] };
 
+  const constellationMembers = dedupeFamilyMembers(Object.values(familySections).flat()).slice(0, 8);
+  const familyPhotoPaths = constellationMembers.flatMap(({person}) => { const path = peopleById.get(person.id)?.profile_photo_path; return path ? [path] : []; });
+  const familyPhotos = await signStoragePaths(supabase, "person-photos", familyPhotoPaths, 3600);
+  const [ownBadges,postedMedia]=isOwnProfile?await Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id)]):[[],[]];
+  const galleryImages = ((imagesData ?? []) as JournalEntryImage[]).slice(0,12);
+  const galleryUrls = await signStoragePaths(supabase, "journal-images", galleryImages.map(i=>i.storage_path), 3600);
+  const timeline = [
+    ...(typedPerson.birth_date ? [{id:"birth",title:"Born",date:typedPerson.birth_date,place:typedPerson.birth_place || [typedPerson.birth_city,typedPerson.birth_state].filter(Boolean).join(", ")}] : []),
+    ...((lifeEventsData ?? []) as LifeEvent[]).filter(e=>e.event_date).map(e=>({id:e.id,title:e.title,date:e.event_date!,place:e.event_place})),
+    ...(typedPerson.death_date ? [{id:"death",title:"In remembrance",date:typedPerson.death_date,place:typedPerson.death_place}] : []),
+  ].sort((a,b)=>a.date.localeCompare(b.date));
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.first_name ||
@@ -549,10 +564,10 @@ export default async function PersonProfilePage({
     >
       <section className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
         <Link
-          href="/tree"
+          href={isOwnProfile ? "/dashboard" : "/tree"}
           className="text-sm font-semibold text-night-sky/65 transition hover:text-sky-depth"
         >
-          Back to family tree
+          {isOwnProfile ? "Back to Home" : "Back to family tree"}
         </Link>
 
         <ProfileHeader
@@ -563,7 +578,7 @@ export default async function PersonProfilePage({
           initials={getInitials(typedPerson)}
           isDeceased={isPersonDeceased(typedPerson)}
           isOnline={isPersonOnline(typedPerson, user.id)}
-          showAccountLink={isOwnProfile}
+          showAccountLink={false}
           profilePhotoUrl={profilePhotoUrl}
           coverPhotoUrl={coverPhotoUrl}
           profilePhotoHistory={
@@ -571,18 +586,32 @@ export default async function PersonProfilePage({
           }
         />
 
+        <nav aria-label="Profile sections" className="my-5 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-bold text-forest">
+          { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><a key={id} href={`#${id}`} className="hover:underline">{label}</a>) }
+        </nav>
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-6">
-            <CoreFactsCard
+            <div id="about" className="scroll-mt-24"><CoreFactsCard
               person={typedPerson as EditablePerson}
               canEdit={canEdit}
-            />
+            /></div>
 
-            <LifeStoryCard
+            <div id="life-story" className="scroll-mt-24"><LifeStoryCard
               person={typedPerson as EditablePerson}
               canEdit={canEdit}
-            />
-
+            /></div>
+            <div id="milestones" className="scroll-mt-24">
+              <InfoCard title="Life milestones">
+                {timeline.length ? <ol className="ml-2 border-l-2 border-teal/30 pl-5 space-y-5">{timeline.map(e=><li key={e.id} className="relative"><span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-teal ring-4 ring-white" /><p className="text-xs font-bold text-forest">{formatDate(e.date)}</p><p className="font-extrabold">{e.title}</p>{e.place&&<p className="text-sm text-night-sky/65">{e.place}</p>}</li>)}</ol> : <EmptyState>Add dates and life events to start a personal timeline.</EmptyState>}
+                {canEdit&&<a className="home-link mt-4 block" href="#life-details">Manage life events →</a>}
+              </InfoCard>
+            </div>
+            <div id="photos" className="scroll-mt-24"><InfoCard title="Photo gallery">
+              {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={url} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : <EmptyState>Photographs from memories tagged with this person will appear here.</EmptyState>}
+              {isOwnProfile&&postedMedia.length>0&&<><h3 className="mt-5 text-lg font-semibold">From your posts</h3><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{postedMedia.slice(0,12).map(m=>m.video?<video key={m.path} controls preload="metadata" src={m.url} className="aspect-[4/3] w-full rounded-lg object-cover"/>:<a key={m.path} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt="Photo shared in your feed" className="aspect-[4/3] w-full rounded-lg object-cover"/></a>)}</div></>}
+              <Link href={isOwnProfile?"/profile/gallery":"/journal"} className="home-link mt-4 block">{isOwnProfile?"Open full gallery →":"Open Journal →"}</Link>
+            </InfoCard></div>
+            {isOwnProfile&&<FullTrophyCase items={ownBadges}/>}
             <InfoCard title="Stories & memories">
               {memories.length === 0 ? (
                 <EmptyState>
@@ -630,16 +659,19 @@ export default async function PersonProfilePage({
               documents={(documentsData ?? []) as PersonDocument[]}
             />
 
-            <OtherInformationCard
+            <div id="life-details" className="scroll-mt-24"><OtherInformationCard
               person={typedPerson as EditablePerson}
               userId={user.id}
               canEdit={canEdit}
               alternateNames={(alternateNamesData ?? []) as AlternateName[]}
               lifeEvents={(lifeEventsData ?? []) as LifeEvent[]}
-            />
+            /></div>
           </div>
 
           <aside className="space-y-6">
+            <div id="family" className="scroll-mt-24"><InfoCard title="Family constellation">
+              <FamilyConstellation center={{name:personName,photo:profilePhotoUrl}} members={constellationMembers.map(({person,relationship})=>({id:person.id,name:getPersonName(person),relation:getRelationshipLabel(relationship.relationship_type),photo:familyPhotos.get(peopleById.get(person.id)?.profile_photo_path??"")??null}))}/>
+            </InfoCard></div>
             <InfoCard title="Family members">
               <div className="space-y-6">
                 <FamilySection

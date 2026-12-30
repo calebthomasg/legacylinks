@@ -34,7 +34,7 @@ export default async function TreePage() {
 
   // 2. If no user is logged in, send them to login.
   if (!user) {
-    redirect("/login");
+    redirect("/login?next=/tree");
   }
 
   const profileHref = await getProfileNavHref(user.id);

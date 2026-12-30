@@ -660,7 +660,7 @@ export function ProfileHeader({
               )}
             </div>
 
-            {!isDeceased && (
+            {!isDeceased && isOnline && (
               <span
                 className={`pointer-events-none absolute -bottom-1 -right-1 z-30 h-7 w-7 rounded-full border-4 border-white shadow-sm ${
                   isOnline ? "bg-sky" : "bg-night-sky/25"

@@ -13,7 +13,7 @@ export default async function ConnectFamilyPage() {
   } = await supabase.auth.getUser();
 
   if (userError || !user) {
-    redirect("/login");
+    redirect("/login?next=/family/connect");
   }
 
   const profileHref = await getProfileNavHref(user.id);

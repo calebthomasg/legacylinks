@@ -9,7 +9,7 @@ import { getProfileNavHref } from "@/utils/people/getProfileNavHref";
 export default async function GalleryPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/gallery");
 
   const profileHref = await getProfileNavHref(user.id);
   const { data: profile } = await supabase.from("profiles").select("first_name, last_name").eq("id", user.id).single();

@@ -42,7 +42,7 @@ export default function SignupPage() {
     if (!result) return;
 
     if (result.data.session) {
-      router.push(returnPath ?? "/profile");
+      router.push(returnPath ?? "/dashboard");
       router.refresh();
       return;
     }

@@ -19,7 +19,7 @@ export default async function FamilyPage() {
 
   // 2. If no user is logged in, send them to login.
   if (!user) {
-    redirect("/login");
+    redirect("/login?next=/family");
   }
 
   const profileHref = await getProfileNavHref(user.id);

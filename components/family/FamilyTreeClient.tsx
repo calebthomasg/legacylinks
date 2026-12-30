@@ -793,7 +793,7 @@ export default function FamilyTreeClient({
 
   return (
     <>
-      <div className="relative min-h-[calc(100svh-77px)] overflow-hidden bg-[#5f5c56] text-white lg:min-h-screen">
+      <div className="relative min-h-[calc(100svh-77px)] overflow-hidden bg-[#5f5c56] text-white lg:min-h-[calc(100svh-64px)]">
         <section
           ref={treeViewportRef}
           onPointerDown={handlePointerDown}
