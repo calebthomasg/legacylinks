@@ -298,6 +298,7 @@ export default function FamilyChatShell({
   currentUserId,
   currentUser,
   initialThreads,
+  initialThreadId,
   recipients,
   callsEnabled,
   groupsEnabled,
@@ -305,6 +306,7 @@ export default function FamilyChatShell({
   currentUserId: string;
   currentUser: ChatThreadMemberSummary;
   initialThreads: ChatThreadSummary[];
+  initialThreadId?: string | null;
   recipients: ChatRecipientOption[];
   callsEnabled: boolean;
   groupsEnabled: boolean;
@@ -365,9 +367,9 @@ export default function FamilyChatShell({
   const [readPositions, setReadPositions] = useState<{ threadId: string; rows: {user_id: string; read_through: string}[] } | null>(null);
   const [toneByThread, setToneByThread] = useState<Record<string, string>>({});
   const [latestByThread, setLatestByThread] = useState<Record<string, ChatMessage>>({});
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreads[0]?.id ?? null);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreadId ?? initialThreads[0]?.id ?? null);
   const [awaitingThreadId, setAwaitingThreadId] = useState<string | null>(null);
-  const [activePanel, setActivePanel] = useState<"messages" | "thread">("messages");
+  const [activePanel, setActivePanel] = useState<"messages" | "thread">(initialThreadId ? "thread" : "messages");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -897,7 +899,7 @@ export default function FamilyChatShell({
   }
 
   return (
-    <section onClickCapture={unlockSound} data-open-mobile-thread={openThread ? true : undefined} className="flex min-h-0 w-full flex-col overflow-hidden max-lg:flex-1 lg:mx-auto lg:h-dvh lg:max-w-7xl lg:gap-5 lg:px-8 lg:py-8">
+    <section onClickCapture={unlockSound} data-open-mobile-thread={openThread ? true : undefined} className="flex min-h-0 w-full flex-col overflow-hidden max-lg:flex-1 lg:mx-auto lg:h-[calc(100dvh-64px)] lg:max-w-7xl lg:gap-5 lg:px-8 lg:py-8">
       {inAppAlert && !showingDetails && <div className="absolute inset-x-0 top-14 z-40 mx-auto flex max-w-sm items-center gap-4 rounded-xl bg-night-sky px-3 py-2 text-sm text-white shadow-lg">
         <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => selectThread(inAppAlert.id)}>New message in {inAppAlert.name}</button>
         <button type="button" aria-label="Dismiss message alert" onClick={() => setInAppAlert(null)}>×</button>

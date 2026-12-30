@@ -63,7 +63,7 @@ export default function DeleteJournalEntryButton({
       return;
     }
 
-    router.push("/dashboard");
+    router.push("/journal");
   }
 
   return (
