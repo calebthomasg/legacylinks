@@ -901,7 +901,7 @@ export function CoreFactsCard({
       "Baptism place",
       formatPlace(effective.baptism_city, effective.baptism_state, effective.baptism_place),
     ],
-  ].filter(([label, value]) => Boolean(value)&&(!syncedPerson?.sharedProfile||!["Death date","Death place","Burial date","Burial place"].includes(label)));
+  ].filter(([label, value]) => Boolean(value)&&(!syncedPerson?.sharedProfile||!["Death date","Death place","Burial date","Burial place"].includes(label??"")));
 
   function updateField(field: keyof typeof form, value: string) {
     setForm((current) => ({
