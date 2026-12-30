@@ -22,6 +22,6 @@ export default function ReactionButton({kind,count,active,highlight,disabled,onC
  const label=active?(kind==="heart"?"Remove heart":"Remove like"):(kind==="heart"?"Heart post":"Like post");
  return <button type="button" className={`home-plain-icon home-reaction ${highlight?"text-white":kind==="heart"?"text-[#f97370]":"text-sky"}`} aria-label={label} aria-pressed={active} title={`${label} · ${count} ${kind==="heart"?"hearts":"likes"}`} disabled={disabled} onClick={onClick}>
   <span ref={artwork} className={`home-reaction-motion home-reaction-motion-${kind}`}><HomeIcon name={kind} filled={active} interiorColor={highlight?color:undefined}/></span>
-  <span className="home-reaction-count" aria-hidden="true">{formatReactionCount(count)}</span>
+  <span className="home-reaction-count" data-long={formatReactionCount(count).length>3} aria-hidden="true">{formatReactionCount(count)}</span>
  </button>;
 }
