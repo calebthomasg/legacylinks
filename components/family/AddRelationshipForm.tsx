@@ -136,7 +136,7 @@ export default function AddRelationshipForm({
 
         <p className="mt-2 text-xs leading-5 text-night-sky/60">
           Example: If you choose yourself first, then choose Carlton, and select
-          Father, LegacyLinks will know Carlton is your father.
+          Father, LegacyLink will know Carlton is your father.
         </p>
       </div>
 

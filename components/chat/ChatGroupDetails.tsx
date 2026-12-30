@@ -27,7 +27,7 @@ const titles: Record<Page, string> = {
 const galleryPageSize = 30;
 const mediaTypes = [...photoTypes, ...videoTypes];
 const fieldClass = "w-full rounded-xl border border-night-sky/15 px-3 py-2 text-base";
-const buttonClass = "rounded-xl bg-night-sky px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
+const buttonClass = "button-primary";
 const cardClass = "overflow-hidden rounded-xl border border-night-sky/10 bg-white";
 const sectionClass = "mb-2 text-sm font-bold text-night-sky/70";
 

@@ -91,8 +91,8 @@ export default function GroupPhotoCrop({ photo, busy, onSave, onCancel }: {
     </label>}
     {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
     <div className="flex gap-3">
-      <button type="button" disabled={busy} onClick={onCancel} className="min-h-12 flex-1 rounded-xl border border-night-sky/15 bg-white px-3 text-sm font-bold">Cancel</button>
-      <button type="button" disabled={busy || !size.width} onClick={save} className="min-h-12 flex-1 rounded-xl bg-night-sky px-3 text-sm font-bold text-white disabled:opacity-50">Save photo</button>
+      <button type="button" disabled={busy} onClick={onCancel} className="button-secondary min-h-12 flex-1">Cancel</button>
+      <button type="button" disabled={busy || !size.width} onClick={save} className="button-primary min-h-12 flex-1">Save photo</button>
     </div>
   </section>;
 }

@@ -344,6 +344,6 @@ export default function TreasureBoxSetupForm({token,boxId,initial}:Props){
   </div>;
 }
 
-function Back({onClick}:{onClick:()=>void}){return <button type="button" onClick={onClick} className="rounded-xl border border-night-sky/15 px-5 py-3 text-sm font-bold text-night-sky">Back</button>}
+function Back({onClick}:{onClick:()=>void}){return <button type="button" onClick={onClick} className="button-secondary">Back</button>}
 function WizardError({error}:{error:string|null}){return error?<p className="mt-4 rounded-2xl bg-coral/10 p-4 text-sm font-semibold text-night-sky">{error}</p>:null}
 function ReviewRow({label,value}:{label:string;value:string}){return <div className="rounded-2xl bg-sand p-4"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-night-sky/40">{label}</p><p className="mt-1 text-sm font-semibold leading-6 text-night-sky">{value}</p></div>}

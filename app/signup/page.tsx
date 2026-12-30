@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { AuthVerification } from "@/components/AuthVerification";
 import { useVerifiedAuth } from "@/components/useVerifiedAuth";
 import { createClient } from "@/utils/supabase/client";
@@ -53,7 +54,7 @@ export default function SignupPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6 py-12">
       <section className="w-full max-w-md rounded-2xl border border-night-sky/10 bg-white p-8 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-wide text-night-sky/60">LegacyLinks</p>
+        <Link href="/" aria-label="LegacyLink home"><Image src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" width={224} height={45} className="h-auto w-40 sm:w-48" priority/></Link>
 
         {confirmationEmail ? (
           <div role="status">

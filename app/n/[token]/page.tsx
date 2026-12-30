@@ -55,7 +55,7 @@ function heading(type:PhysicalExperience["experience_type"]){
 function Shell({children}:{children:React.ReactNode}){
   return <main className="relative min-h-screen bg-sand px-6 py-24 sm:py-28">
     <Link href="/" className="absolute left-6 top-6 sm:left-10 sm:top-8" aria-label="LegacyLink home">
-      <Image src="/images/ll-logo.svg" alt="LegacyLink" width={192} height={44} className="h-auto w-40 sm:w-48" priority/>
+      <Image src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" width={224} height={45} className="h-auto w-40 sm:w-48" priority/>
     </Link>
     <section className="mx-auto w-full max-w-2xl rounded-3xl border border-night-sky/10 bg-white p-8 shadow-sm sm:p-10">{children}</section>
   </main>;
@@ -89,7 +89,7 @@ export default async function PhysicalNfcPage({params}:Props){
             <p className="leading-7 text-night-sky/70">Sign in or create a LegacyLink account first. We’ll bring you back to this exact Treasure Box so you can enter its activation PIN.</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Link href={withReturnPath("/login",returnPath)} className="button-primary inline-flex justify-center">Log in</Link>
-              <Link href={withReturnPath("/signup",returnPath)} className="inline-flex items-center justify-center rounded-xl border border-night-sky/20 px-5 py-3 font-semibold text-night-sky">Create account</Link>
+              <Link href={withReturnPath("/signup",returnPath)} className="button-secondary inline-flex items-center justify-center">Create account</Link>
             </div>
           </div>}
       </Shell>;
@@ -178,7 +178,7 @@ export default async function PhysicalNfcPage({params}:Props){
         <p className="leading-7 text-night-sky/70">You’ve reached this LegacyLink through a physical NFC tag. Log in or create an account so this discovery can be connected to you.</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link href={withReturnPath("/login",returnPath)} className="button-primary inline-flex justify-center">Log in</Link>
-          <Link href={withReturnPath("/signup",returnPath)} className="inline-flex items-center justify-center rounded-xl border border-night-sky/20 px-5 py-3 font-semibold text-night-sky">Create account</Link>
+          <Link href={withReturnPath("/signup",returnPath)} className="button-secondary inline-flex items-center justify-center">Create account</Link>
         </div>
       </div>}
   </Shell>;

@@ -80,13 +80,14 @@ export default async function JoinPage({ searchParams }: JoinPageProps) {
           <header className="flex items-center justify-between gap-5">
             <Link href="/" aria-label="LegacyLink home">
               <Image
-                src="/images/legacy-link-logo-white.svg"
-                alt="LegacyLink — For Every Trailblazer"
-                width={678}
-                height={168}
+                src="/images/dashboard/legacylink-wordmark-white.svg"
+                alt="LegacyLink"
+                width={224}
+                height={45}
                 className="h-auto w-44 sm:w-56"
                 priority
               />
+              <span className="mt-1 block text-center text-[10px] font-semibold tracking-[0.12em] text-white sm:text-xs">For every trailblazer</span>
             </Link>
 
             {user ? (

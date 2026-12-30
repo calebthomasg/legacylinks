@@ -37,7 +37,7 @@ export default function TravelingTokenOwnerDetail({ item, onBack }: { item: Trav
         <p className="text-xs font-bold uppercase tracking-[.12em] text-teal">{inTransit ? "In Transit" : item.status.replaceAll("_", " ")}</p>
         <p className="mt-2 text-sm leading-6 text-night-sky/70">{inTransit ? `You’re carrying this traveler${item.from_box_code ? ` from ${item.from_box_code}` : ""}. Plant it in another Treasure Box to keep its journey moving.` : item.current_box_code ? `This traveler is currently recorded at ${item.current_box_code}.` : "This traveler is out in the LegacyLink world."}</p>
       </div>
-      {href && <Link href={href} className="mt-5 flex w-full justify-center rounded-2xl bg-night-sky px-5 py-4 text-sm font-bold text-white">{inTransit ? "Replant This Token" : "View Token Journey"}</Link>}
+      {href && <Link href={href} className="button-primary mt-5 flex w-full justify-center">{inTransit ? "Replant This Token" : "View Token Journey"}</Link>}
     </div>
   </>;
 }

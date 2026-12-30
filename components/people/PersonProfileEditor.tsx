@@ -579,7 +579,7 @@ export function ProfileHeader({
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={saveCoverPosition}
                 disabled={isSavingCover}
-                className="rounded-xl bg-sky px-4 py-2 font-semibold text-white hover:brightness-105 disabled:opacity-60"
+                className="button-primary"
               >
                 {isSavingCover ? "Saving..." : "Save"}
               </button>
