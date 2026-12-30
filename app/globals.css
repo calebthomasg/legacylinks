@@ -436,3 +436,11 @@ input:-webkit-autofill:focus {
 .home-comment-send,.home-highlight .home-comment-send,.home-comment-send:disabled,.home-highlight .home-comment-send:disabled{background:#5db4f9;color:#fff;border-radius:999px;min-width:86px;padding:7px 20px;font-size:1rem;flex-shrink:0}
 .home-comment-send:hover:not(:disabled),.home-highlight .home-comment-send:hover:not(:disabled){background:#5db4f9}
 .home-composer textarea.home-composer-input,.home-composer textarea.home-composer-input:focus,.home-composer textarea.home-composer-input:focus-visible{outline:none!important;border:0!important;box-shadow:none!important;caret-color:currentColor}
+
+/* Always reserve the tally slots. Animation transforms only the artwork, never layout. */
+.home-plain-icon.home-reaction{display:grid;grid-template-columns:25px 4ch;column-gap:4px;justify-content:start;align-items:center;flex:0 0 auto;min-width:0;min-height:40px}
+.home-reaction-motion{display:grid;place-items:center;width:25px;height:25px;transform-origin:center;pointer-events:none}
+.home-reaction-motion-like{transform-origin:28% 82%}
+.home-reaction-count{display:block;width:4ch;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1}
+.home-journal-icon{display:inline-flex;position:relative;flex-shrink:0}
+.home-journal-check{position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;height:14px;width:14px;border-radius:50%;background:#165733;color:white;font-size:10px;font-weight:800;line-height:1;border:1px solid #fff}

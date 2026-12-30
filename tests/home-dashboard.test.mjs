@@ -32,3 +32,12 @@ test("preview reactions fill, switch and toggle off without persisting",()=>{
  assert.deepEqual(togglePreviewReaction(like,"like"),initial);
  assert.equal(initial.reaction,null);
 });
+
+import {formatReactionCount} from "../lib/home/reactions.ts";
+test("reaction labels stay compact for fixed count slots",()=>{
+ assert.equal(formatReactionCount(0),"");
+ assert.equal(formatReactionCount(1),"1");
+ assert.equal(formatReactionCount(999),"999");
+ assert.equal(formatReactionCount(1000),"1K");
+ assert.equal(formatReactionCount(1000000),"1M");
+});
