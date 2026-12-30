@@ -41,3 +41,20 @@ test("reaction labels stay compact for fixed count slots",()=>{
  assert.equal(formatReactionCount(1000),"1K");
  assert.equal(formatReactionCount(1000000),"1M");
 });
+
+import {HOME_STICKERS,validHomeStickers,homeStickerSrc} from "../lib/home/stickers.ts";
+import {readFileSync} from "node:fs";
+test("sticker selections are allowlisted and limited to four",()=>{
+ assert.deepEqual(validHomeStickers(["party","https://example.com/x.svg","cool","../unsafe","fire","heart-eyes","eyes"]),["party","cool","fire","heart-eyes"]);
+ assert.deepEqual(validHomeStickers(null),[]);
+});
+test("all sixteen actual SVGator stickers have isolated CSS animation and reduced motion support",()=>{
+ assert.equal(HOME_STICKERS.length,16);
+ for(const [key] of HOME_STICKERS){
+  const svg=readFileSync(new URL("../public"+homeStickerSrc(key),import.meta.url),"utf8");
+  assert.match(svg,/@keyframes/);
+  assert.match(svg,/prefers-reduced-motion/);
+  assert.doesNotMatch(svg,/<script\b|javascript:|<foreignObject\b|\b(?:href|src)=["']https?:/i);
+  assert.ok(Buffer.byteLength(svg)<20_000);
+ }
+});

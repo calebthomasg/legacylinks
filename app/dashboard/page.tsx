@@ -7,6 +7,7 @@ import {isTemporarySessionError,SessionRetry} from "@/components/auth/SessionRet
 import {signStoragePaths} from "@/utils/images/signStoragePaths";
 import {getProfileNavHref} from "@/utils/people/getProfileNavHref";
 import {personName,isoDay,upcomingDates,trophies,monthlyTrophies,type HomePerson,type LifeDate,type JournalDay} from "@/lib/home/dashboard";
+import {validHomeStickers} from "@/lib/home/stickers";
 import HomeFeed,{type FeedPost,type PersonalActivity,type Highlight,type Reaction} from "@/components/dashboard/HomeFeed";
 import {Avatar,Friends,TrophyCase,JournalStreak,type RecentChat} from "@/components/dashboard/HomeWidgets";
 import {HomeIcon} from "@/components/dashboard/HomeIcons";
@@ -24,7 +25,7 @@ export default async function DashboardPage(){
  const {data:{user},error:authError}=await sb.auth.getUser();
  if(!user&&isTemporarySessionError(authError))return <SessionRetry href="/dashboard"/>;
  if(!user)redirect("/login?next=/dashboard");
- const [profile,peopleResult,journal,images,eventsResult,connections,findResult,cachesResult,admin,profileHref,postResult,awardsResult,memberships,ownMedia]=await Promise.all([
+ const [profile,peopleResult,journal,images,eventsResult,connections,findResult,cachesResult,admin,profileHref,postResult,awardsResult,memberships,ownMedia,stickerResult]=await Promise.all([
   sb.from("profiles").select("first_name,last_name").eq("id",user.id).maybeSingle(),
   sb.from("people").select("id,linked_user_id,first_name,last_name,display_name,birth_date,death_date,is_living,profile_photo_path,cover_photo_path,cover_photo_position_x,cover_photo_position_y").eq("created_by_user_id",user.id),
   sb.from("journal_entries").select("id,title,entry_date,created_at,source_home_post_id").eq("user_id",user.id).order("entry_date",{ascending:false}),
@@ -35,7 +36,8 @@ export default async function DashboardPage(){
   sb.from("home_feed_posts").select("id,author_id,body,image_path,media_paths,highlight_theme,created_at").order("created_at",{ascending:false}).limit(40),
   sb.from("home_trophy_awards").select("trophy_key,earned_at").eq("user_id",user.id).order("earned_at",{ascending:false}),
   sb.from("chat_thread_members").select("thread_id,chat_threads(id,title,thread_type,last_message_at,deleted_at)").eq("user_id",user.id).is("left_at",null),
-  sb.from("home_feed_posts").select("id,author_id,body,image_path,media_paths,created_at").eq("author_id",user.id)
+  sb.from("home_feed_posts").select("id,author_id,body,image_path,media_paths,created_at").eq("author_id",user.id),
+  sb.from("home_feed_posts").select("id,sticker_keys").order("created_at",{ascending:false}).limit(40)
  ]);
  const enhanced=!postResult.error&&!journal.error;
  // Preserve existing journal and feed reads until the additive database migration is available.
@@ -83,9 +85,10 @@ export default async function DashboardPage(){
  const friends:RecentChat[]=threads.map(t=>{const participants=members.filter(m=>m.thread_id===t.id&&m.user_id!==user.id).map(m=>m.user_id);return {id:t.id,name:t.title||participants.map(resolveName).join(", ")||"Family chat",url:participants.length===1?avatars.get(participants[0])??null:null,members:participants};});
  const reactions=(likes.data??[]) as unknown as {post_id:string;user_id:string;kind?:Reaction}[];
  const saved=new Set(entries.map(e=>e.source_home_post_id).filter(Boolean));
+ const stickerMap=new Map((stickerResult.data??[]).map(p=>[p.id,validHomeStickers(p.sticker_keys)]));
  const feed:FeedPost[]=posts.map(p=>{
   const rs=reactions.filter(l=>l.post_id===p.id), own=rs.find(l=>l.user_id===user.id), media=mediaPaths(p);
-  return {id:p.id,authorId:p.author_id,author:resolveName(p.author_id),avatar:avatars.get(p.author_id)??null,body:p.body,date:p.created_at,mediaPaths:media,media:media.flatMap(path=>{const url=feedImages.get(path);return url?[{path,url,video:isVideo(path)}]:[]}),highlight:p.highlight_theme??null,likeCount:rs.filter(l=>!l.kind||l.kind==="like").length,heartCount:rs.filter(l=>l.kind==="heart").length,reaction:own?(own.kind??"like"):null,journalSaved:saved.has(p.id),comments:commentRows.filter(c=>c.post_id===p.id).map(c=>({id:c.id,authorId:c.author_id,author:resolveName(c.author_id),body:c.body,date:c.created_at}))};
+  return {id:p.id,authorId:p.author_id,author:resolveName(p.author_id),avatar:avatars.get(p.author_id)??null,body:p.body,stickerKeys:stickerMap.get(p.id)??[],date:p.created_at,mediaPaths:media,media:media.flatMap(path=>{const url=feedImages.get(path);return url?[{path,url,video:isVideo(path)}]:[]}),highlight:p.highlight_theme??null,likeCount:rs.filter(l=>!l.kind||l.kind==="like").length,heartCount:rs.filter(l=>l.kind==="heart").length,reaction:own?(own.kind??"like"):null,journalSaved:saved.has(p.id),comments:commentRows.filter(c=>c.post_id===p.id).map(c=>({id:c.id,authorId:c.author_id,author:resolveName(c.author_id),body:c.body,date:c.created_at}))};
  });
  const trophyHref=profileHref.startsWith("/people/")?`${profileHref}#trophies`:"/profile/trophies";
  const activities:PersonalActivity[]=[
@@ -103,7 +106,7 @@ export default async function DashboardPage(){
  <TrophyCase items={trophyRows} href={trophyHref}/>
  <section className="home-card"><div className="home-card-heading"><h2>Upcoming moments</h2></div>{special.length?special.slice(0,5).map(e=><Link href={`/people/${e.personId}`} key={e.id} className="mb-3 flex items-center gap-3 last:mb-0"><span className={`grid w-11 shrink-0 place-items-center rounded-lg p-1.5 ${e.kind==="remembrance"?"bg-night-sky/5":e.kind==="anniversary"?"bg-coral/15":"bg-sunshine/60"}`}><span className="text-[10px] font-bold uppercase">{dateText(e.date,{month:"short"})}</span><span className="text-lg font-bold">{Number(e.date.slice(-2))}</span></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{e.label}</span><span className="text-xs text-night-sky/65">{e.days===0?"Today":e.days===1?"Tomorrow":`In ${e.days} days`} · {e.kind==="remembrance"?"In remembrance":e.kind}</span></span></Link>):<p className="home-muted">Birthdays, anniversaries and remembrance dates from your family tree appear here.</p>}</section>
  </aside>
- <div className="home-center min-w-0"><HomeFeed userId={user.id} name={name} avatar={avatar} posts={feed} activities={activities} available={!(oldPosts?.error??postResult.error)&&!likes.error&&!comments.error} enhanced={enhanced}/></div>
+ <div className="home-center min-w-0"><HomeFeed userId={user.id} name={name} avatar={avatar} posts={feed} activities={activities} available={!(oldPosts?.error??postResult.error)&&!likes.error&&!comments.error} enhanced={enhanced} stickersAvailable={!stickerResult.error}/></div>
  <aside className="home-right min-w-0 space-y-5 md:space-y-7"><Friends people={friends}/><TrailheadWidget finds={finds} caches={(cachesResult.data??[]) as HuntCandidate[]} today={today} available={!findResult.error&&!cachesResult.error}/><PetopiaAd/></aside>
  </div></div></AppShell>;
 }

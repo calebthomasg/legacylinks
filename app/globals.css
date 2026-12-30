@@ -446,3 +446,22 @@ input:-webkit-autofill:focus {
 .home-reaction-count[data-long="true"]{font-size:9px}
 .home-journal-icon{display:inline-flex;position:relative;flex-shrink:0}
 .home-journal-check{position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;height:14px;width:14px;border-radius:50%;background:#165733;color:white;font-size:10px;font-weight:800;line-height:1;border:1px solid #fff}
+
+/* Lightweight SVGator stickers, isolated from media uploads and reaction controls. */
+.home-sticker-picker{margin-top:12px;padding:12px;background:#fff;color:var(--color-night-sky,#101e35);border:1px solid #13203920;border-radius:10px}
+.home-sticker-picker-header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin:0 0 5px}
+.home-sticker-picker-header>span{font-variant-numeric:tabular-nums;opacity:.7}
+.home-sticker-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:3px;margin-bottom:12px}
+.home-sticker-choice{display:grid;place-items:center;min-width:44px;min-height:44px;background:transparent;border:0;border-radius:8px;cursor:pointer}
+.home-sticker-choice img{width:50px;height:50px;object-fit:contain;transition:transform .15s ease}
+.home-sticker-choice:hover img{transform:scale(1.12)}
+.home-sticker-choice:disabled{opacity:.45;cursor:not-allowed}
+.home-sticker-choice:focus-visible,.home-sticker-remove:focus-visible{outline:2px solid #101e35;outline-offset:2px}
+.home-emoji-grid{display:flex;flex-wrap:wrap;gap:1px}
+.home-emoji-choice{font-size:22px;line-height:1}
+.home-sticker-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.home-sticker-item{position:relative;flex:0 0 auto}
+.home-sticker-item img{display:block;width:clamp(78px,12vw,104px);height:auto;object-fit:contain}
+.home-sticker-remove{position:absolute;right:-3px;top:-3px;display:grid;place-items:center;height:28px;width:28px;border:none;border-radius:50%;background:#101e35;color:#fff;font-size:22px;line-height:1;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.home-sticker-choice img{transition:none}.home-sticker-choice:hover img{transform:none}}
+.home-highlight[data-theme="forest"] .home-sticker-picker .home-link{color:var(--brand-night-sky)}
