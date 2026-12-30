@@ -374,3 +374,13 @@ input:-webkit-autofill:focus {
 @media(max-width:1023px){.home-grid{grid-template-columns:1fr}.home-left,.home-right{display:contents}.home-left > *, .home-right > *{margin:0!important;order:3}.home-left > :first-child{order:0}.home-center{order:1}.home-right > :first-child{order:2}.home-welcome{margin-bottom:16px}}
 @media(min-width:640px) and (max-width:1023px){.home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-center,.home-left>:first-child{grid-column:1/-1}}
 @media(max-width:639px){.home-wrap{padding:18px 12px 30px}.home-card{padding:16px}.home-chart{height:100px}.home-grid{gap:12px}.home-media{gap:7px}.home-welcome{font-size:34px}}
+
+/* Wireframe navigation and composer details. */
+.home-nav-link{height:100%;}
+.home-nav-link[aria-current="page"]::after{position:absolute;content:"";height:3px;left:0;right:0;bottom:11px;background:var(--brand-sky)}
+.home-post-button{border-radius:999px;min-width:110px;min-height:44px;padding:7px 25px;font-size:1.125rem;font-weight:500;background:var(--brand-sky);color:var(--brand-night-sky)}
+.composer-art{display:inline-block;width:28px;height:28px;background-image:url('/images/dashboard/composer-icons.png');background-repeat:no-repeat;background-size:127px 46px}
+.composer-art-video{background-position:-10px -10px}
+.composer-art-photo{background-position:-51px -10px}
+.composer-art-smile{background-position:-91px -10px}
+.home-plain-icon[aria-label="Heart post"] .home-icon,.home-plain-icon[aria-label="Remove heart"] .home-icon,.home-plain-icon[aria-label="Like post"] .home-icon,.home-plain-icon[aria-label="Remove like"] .home-icon{width:34px;height:34px}

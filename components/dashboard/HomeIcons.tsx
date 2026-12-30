@@ -1,4 +1,5 @@
 import type {SVGProps} from "react";
+import {wireframeIcons} from "./wireframeIcons";
 export type HomeIconName="photo"|"video"|"smile"|"heart"|"like"|"journal"|"user"|"device"|"badge"|"chat"|"trail"|"chevron"|"sparkle"|"close";
 const paths:Record<HomeIconName,React.ReactNode>={
  photo:<><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></>,
@@ -16,4 +17,9 @@ const paths:Record<HomeIconName,React.ReactNode>={
  sparkle:<><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></>,
  close:<path d="m6 6 12 12M18 6 6 18"/>
 };
-export function HomeIcon({name,filled=false,...props}:{name:HomeIconName;filled?:boolean}&SVGProps<SVGSVGElement>){return <svg viewBox="0 0 24 24" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="home-icon" {...props}>{paths[name]}</svg>}
+export function HomeIcon({name,filled=false,...props}:{name:HomeIconName;filled?:boolean}&SVGProps<SVGSVGElement>){
+ const exact=wireframeIcons[name as keyof typeof wireframeIcons];
+ if(exact)return <svg viewBox={exact.viewBox} fill="currentColor" aria-hidden="true" className="home-icon" {...props}>{exact.paths.flatMap((p,i)=>filled&&(name==="heart"||name==="like")?[<path key={i} d={p.subpaths[0]}/>]:[<path key={i} d={p.d} fillRule={p.rule as "evenodd"|"nonzero"}/>])}</svg>;
+ return <svg viewBox="0 0 24 24" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="home-icon" {...props}>{paths[name]}</svg>;
+}
+export function ComposerIcon({name}:{name:"video"|"photo"|"smile"}){return <span aria-hidden="true" className={`composer-art composer-art-${name}`}/>;}
