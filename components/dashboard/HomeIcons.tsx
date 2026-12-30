@@ -17,10 +17,10 @@ const paths:Record<HomeIconName,React.ReactNode>={
  sparkle:<><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></>,
  close:<path d="m6 6 12 12M18 6 6 18"/>
 };
-export function HomeIcon({name,filled=false,...props}:{name:HomeIconName;filled?:boolean}&SVGProps<SVGSVGElement>){
+export function HomeIcon({name,filled=false,interiorColor,...props}:{name:HomeIconName;filled?:boolean;interiorColor?:string}&SVGProps<SVGSVGElement>){
  if(name==="chat")return <img src="/images/dashboard/family-chat-icon.svg" width={28} height={20} alt="" aria-hidden="true" className={props.className??"home-icon home-chat-icon"}/>;
  const exact=wireframeIcons[name as keyof typeof wireframeIcons];
- if(exact)return <svg viewBox={exact.viewBox} fill="currentColor" aria-hidden="true" className="home-icon" {...props}>{exact.paths.flatMap((p,i)=>filled&&(name==="heart"||name==="like")?[<path key={i} d={p.subpaths[0]}/>]:[<path key={i} d={p.d} fillRule={p.rule as "evenodd"|"nonzero"}/>])}</svg>;
+ if(exact)return <svg viewBox={exact.viewBox} fill="currentColor" aria-hidden="true" className="home-icon" {...props}>{exact.paths.flatMap((p,i)=>filled&&(name==="heart"||name==="like")?(interiorColor?[<path key={i+"-interior"} d={p.subpaths[0]} fill={interiorColor}/>,<path key={i+"-outline"} d={p.d} fillRule={p.rule as "evenodd"|"nonzero"}/>]:[<path key={i} d={p.subpaths[0]}/>]):[<path key={i} d={p.d} fillRule={p.rule as "evenodd"|"nonzero"}/>])}</svg>;
  return <svg viewBox="0 0 24 24" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="home-icon" {...props}>{paths[name]}</svg>;
 }
 export function ComposerIcon({name}:{name:"video"|"photo"|"smile"}){return <span aria-hidden="true" className={`composer-art composer-art-${name}`}/>;}
