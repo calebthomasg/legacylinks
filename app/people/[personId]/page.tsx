@@ -1,3 +1,4 @@
+import {normalizeFamilyEdges,sharedSiblingEdges} from "@/lib/family/familyGraph";
 import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
 import DeferredVideo from "@/components/gallery/DeferredVideo";
 import MilestonesTimeline from "@/components/people/MilestonesTimeline";
@@ -332,15 +333,18 @@ export default async function PersonProfilePage({
   const isOwnProfile =
     typedPerson.linked_user_id === user.id && !isPersonDeceased(typedPerson);
 
-  const profilePhotoUrl=thumbnailUrl(user.id,"person-photos",typedPerson.profile_photo_path,"avatar");
+  const linkedAccounts=[...shared.keys()];
+  const {data:avatarRows}=linkedAccounts.length?await supabase.rpc("read_chat_profile_photos",{user_ids:linkedAccounts}):{data:[]};
+  const avatars=new Map<string,string>((avatarRows??[]).map((r:{user_id:string;photo_path:string})=>[r.user_id,r.photo_path]));
+  const photoPath=(p:Person)=> (p.linked_user_id?avatars.get(p.linked_user_id):undefined)??p.profile_photo_path;
+  const profilePhotoUrl=thumbnailUrl(user.id,"person-photos",photoPath(typedPerson),"avatar");
   const coverPhotoUrl=thumbnailUrl(user.id,"person-cover-photos",typedPerson.cover_photo_path,"cover");
 
   const profileHistoryPromise=Promise.resolve(canEdit?supabase.from("person_profile_photos").select("id,storage_path,file_name,is_current,created_at").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(12):{data:[]});
   const relationshipsDataPromise=Promise.resolve(supabase
     .from("family_relationships")
     .select("id, person_id, related_person_id, relationship_type, nickname")
-    .eq("created_by_user_id", user.id)
-    .or(`person_id.eq.${personId},related_person_id.eq.${personId}`));
+    .eq("created_by_user_id", user.id));
   const taggedRowsPromise=Promise.resolve(supabase
     .from("journal_entry_people")
     .select("journal_entry_id, created_at")
@@ -376,39 +380,12 @@ export default async function PersonProfilePage({
     : { data: [] });
   const ownPromise=isOwnProfile?Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id,6)]):null;
   const [{data:relationshipsData},{data:derivedEdges}]=await Promise.all([relationshipsDataPromise,supabase.rpc("get_my_confirmed_family_edges")]);
-  const confirmedEdges=(derivedEdges??[]) as Relationship[];
-
-  const relationships = [...((relationshipsData ?? []) as Relationship[]),...confirmedEdges.filter(edge=>edge.person_id===personId||edge.related_person_id===personId)];
-  const parentIds = relationships
-    .filter(
-      (relationship) =>
-        relationship.person_id === personId &&
-        PARENT_RELATIONSHIP_TYPES.includes(relationship.relationship_type)
-    )
-    .map((relationship) => relationship.related_person_id);
-
-  const { data: sharedParentRelationshipsData } = parentIds.length
-    ? await supabase
-        .from("family_relationships")
-        .select("id, person_id, related_person_id, relationship_type, nickname")
-        .eq("created_by_user_id", user.id)
-        .in("related_person_id", parentIds)
-        .in("relationship_type", PARENT_RELATIONSHIP_TYPES)
-    : { data: [] };
-
-  const sharedParentRelationships =
-    [...((sharedParentRelationshipsData ?? []) as Relationship[]),...confirmedEdges.filter(edge=>parentIds.includes(edge.related_person_id)&&PARENT_RELATIONSHIP_TYPES.includes(edge.relationship_type))];
-  const relatedPersonIds = new Set<string>();
-
-  relationships.forEach((relationship) => {
-    relatedPersonIds.add(relationship.person_id);
-    relatedPersonIds.add(relationship.related_person_id);
-  });
-  sharedParentRelationships.forEach((relationship) => {
-    relatedPersonIds.add(relationship.person_id);
-    relatedPersonIds.add(relationship.related_person_id);
-  });
-  relatedPersonIds.delete(personId);
+  const allEdges=normalizeFamilyEdges([...(relationshipsData??[]),...(derivedEdges??[])] as Relationship[]);
+  const relationships=allEdges.filter(e=>e.person_id===personId);
+  const siblingEdges=sharedSiblingEdges(personId,allEdges);
+  const sharedParentRelationships:Relationship[]=[];
+  relationships.push(...siblingEdges);
+  const relatedPersonIds=new Set(relationships.map(e=>e.related_person_id));
 
   const { data: relatedPeopleData } = relatedPersonIds.size
     ? await supabase
@@ -473,7 +450,7 @@ export default async function PersonProfilePage({
   const constellationMembers = dedupeFamilyMembers(Object.values(familySections).flat()).slice(0, 8);
   const familyPhotos=new Map<string,string>();
   for(const {person} of constellationMembers){
-    const path=peopleById.get(person.id)?.profile_photo_path;
+    const path=photoPath(person);
     const url=thumbnailUrl(user.id,"person-photos",path,"avatar");
     if(path&&url)familyPhotos.set(path,url);
   }
@@ -520,6 +497,7 @@ export default async function PersonProfilePage({
           }
         />
 
+        {typedPerson.sharedProfile&&<p className="mt-3 text-sm text-night-sky/70">Connected family profile · Shared account details are shown alongside your own family history.</p>}
         <nav aria-label="Profile sections" className="my-5 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-bold text-forest">
           { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><a key={id} href={`#${id}`} className="hover:underline">{label}</a>) }
         </nav>
@@ -604,7 +582,7 @@ export default async function PersonProfilePage({
 
           <aside className="space-y-6">
             <div id="family" className="scroll-mt-24"><InfoCard title="Family constellation">
-              <FamilyConstellation center={{name:personName,photo:profilePhotoUrl}} members={constellationMembers.map(({person,relationship})=>({id:person.id,name:getPersonName(person),relation:getRelationshipLabel(relationship.relationship_type),photo:familyPhotos.get(peopleById.get(person.id)?.profile_photo_path??"")??null}))}/>
+              <FamilyConstellation center={{name:personName,photo:profilePhotoUrl}} members={constellationMembers.map(({person,relationship})=>({id:person.id,name:getPersonName(person),relation:getRelationshipLabel(relationship.relationship_type),photo:familyPhotos.get(photoPath(person)??"")??null}))}/>
             </InfoCard></div>
             <InfoCard title="Family members">
               <div className="space-y-6">

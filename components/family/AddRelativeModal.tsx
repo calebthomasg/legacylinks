@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+import {normalizeFamilyEdges,relationshipGroup,canAddChild} from "@/lib/family/familyGraph";
 import { US_STATES } from "@/utils/usStates";
 
 type Person = {
@@ -10,6 +11,8 @@ type Person = {
   first_name: string;
   last_name: string | null;
   display_name: string | null;
+  linked_user_id?:string|null;
+  birth_date?:string|null;
 };
 
 export type RelativeMode = "child" | "sibling" | "spouse";
@@ -18,6 +21,7 @@ type AddRelativeModalProps = {
   userId: string;
   anchorPerson: Person;
   mode: RelativeMode;
+  existingPeople?:Person[];
   onClose: () => void;
 };
 
@@ -83,6 +87,7 @@ export default function AddRelativeModal({
   userId,
   anchorPerson,
   mode,
+  existingPeople=[],
   onClose,
 }: AddRelativeModalProps) {
   const router = useRouter();
@@ -90,10 +95,11 @@ export default function AddRelativeModal({
   const name = getPersonName(anchorPerson);
   const copy = getModeCopy(mode, name);
 
+  const [existingId,setExistingId]=useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [relationshipType, setRelationshipType] = useState(
-    relationshipOptions[mode][0].value
+    relationshipOptions[mode][2].value
   );
   const [nickname, setNickname] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -111,6 +117,17 @@ export default function AddRelativeModal({
     setIsSaving(true);
     setMessage("");
 
+    if(existingId){
+      if(!existingPeople.some(p=>p.id===existingId&&p.id!==anchorPerson.id)){setMessage("Choose a person in your tree.");setIsSaving(false);return;}
+      const {data,error}=await supabase.from("family_relationships").select("id,person_id,related_person_id,relationship_type,nickname").eq("created_by_user_id",userId);
+      if(error){setMessage(error.message);setIsSaving(false);return;}
+      const edges=normalizeFamilyEdges(data??[]);
+      const between=edges.filter(r=>r.person_id===anchorPerson.id&&r.related_person_id===existingId);
+      if(between.some(r=>relationshipGroup(r.relationship_type)===relationshipGroup(relationshipType))){setIsSaving(false);onClose();router.refresh();return;}
+      if(between.length||mode==="child"&&!canAddChild(anchorPerson.id,existingId,edges)){setMessage("This person has an existing or conflicting relationship. Review the tree first.");setIsSaving(false);return;}
+      const {error:linkError}=await supabase.from("family_relationships").insert({created_by_user_id:userId,person_id:anchorPerson.id,related_person_id:existingId,relationship_type:relationshipType,nickname:nickname||null});
+      setIsSaving(false);if(linkError){setMessage(linkError.message);return;}onClose();router.refresh();return;
+    }
     const displayName = [firstName, lastName].filter(Boolean).join(" ");
 
     const { data: newPerson, error: personError } = await supabase
@@ -171,7 +188,7 @@ export default function AddRelativeModal({
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-night-sky/70">
-              {copy.help}
+              Choose an existing person in your tree or add a new person.
             </p>
           </div>
 
@@ -185,6 +202,7 @@ export default function AddRelativeModal({
         </div>
 
         <form onSubmit={handleSave} className="mt-6 space-y-5">
+          {existingPeople.length>1&&<div><label htmlFor="existing-relative" className="block text-sm font-medium text-night-sky">Person in your tree</label><select id="existing-relative" value={existingId} onChange={e=>setExistingId(e.target.value)} className="mt-2 w-full rounded-lg border border-night-sky/20 px-4 py-3 text-base"><option value="">Create a new person</option>{existingPeople.filter(p=>p.id!==anchorPerson.id).map(p=><option key={p.id} value={p.id}>{getPersonName(p)}{p.linked_user_id?" (linked account)":""}{p.birth_date?" · "+p.birth_date:""} · {p.id.slice(-6)}</option>)}</select>{existingId&&<p className="mt-2 text-sm text-night-sky/70">This adds a relationship to the existing record, without creating a duplicate.</p>}</div>}
           <div>
             <label className="block text-sm font-medium text-night-sky">
               {copy.relationshipLabel}
@@ -203,7 +221,7 @@ export default function AddRelativeModal({
             </select>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          {!existingId&&<><div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-sm font-medium text-night-sky">
                 First name
@@ -234,6 +252,7 @@ export default function AddRelativeModal({
             </div>
           </div>
 
+          </>}
           <div>
             <label className="block text-sm font-medium text-night-sky">
               Nickname
@@ -248,7 +267,7 @@ export default function AddRelativeModal({
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          {!existingId&&<><div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-sm font-medium text-night-sky">
                 Birthday
@@ -343,6 +362,7 @@ export default function AddRelativeModal({
             />
           </div>
 
+          </>}
           {message && (
             <p className="rounded-xl bg-sand px-4 py-3 text-sm text-night-sky/75">
               {message}

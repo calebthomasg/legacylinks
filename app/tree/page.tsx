@@ -1,4 +1,5 @@
 import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
+import {thumbnailUrl} from "@/utils/images/thumbnail";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import AppShell from "@/components/layout/AppShell";
@@ -44,33 +45,21 @@ export default async function TreePage() {
   const [{data:people},{data:sharedFacts}]=await Promise.all([supabase
     .from("people")
     .select(
-      "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path"
+      "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, sex, profile_photo_path"
     )
     .eq("created_by_user_id", user.id)
     .order("created_at", { ascending: false }),supabase.rpc("get_connected_family_profile_facts")]);
   const shared=indexSharedProfiles((sharedFacts??[]) as SharedProfileFacts[]);
 
-  // 4. Create temporary signed URLs for person profile photos.
-  const peopleWithPhotoUrls = await Promise.all(
-    (people ?? []).map(async (localPerson) => {
-      const person=synchronizeProfile(localPerson,shared);
-      if (!person.profile_photo_path) {
-        return {
-          ...person,
-          profilePhotoUrl: null,
-        };
-      }
-
-      const { data } = await supabase.storage
-        .from("person-photos")
-        .createSignedUrl(person.profile_photo_path, 60 * 60);
-
-      return {
-        ...person,
-        profilePhotoUrl: data?.signedUrl ?? null,
-      };
-    })
-  );
+  const linkedAccounts=[...shared.keys()];
+  const {data:avatarRows}=linkedAccounts.length?await supabase.rpc("read_chat_profile_photos",{user_ids:linkedAccounts}):{data:[]};
+  const avatars=new Map<string,string>((avatarRows??[]).map((row:{user_id:string;photo_path:string})=>[row.user_id,row.photo_path]));
+  // 4. Current authorized account avatar takes precedence; thumbnail route rechecks RLS.
+  const peopleWithPhotoUrls=(people??[]).map(localPerson=>{
+    const person=synchronizeProfile(localPerson,shared);
+    const current=person.linked_user_id?avatars.get(person.linked_user_id):undefined;
+    return {...person,profilePhotoUrl:thumbnailUrl(user.id,"person-photos",current??person.profile_photo_path,"avatar")};
+  });
 
   // 5. Find the person profile connected to the logged-in user.
   const rootPerson = peopleWithPhotoUrls.find(
