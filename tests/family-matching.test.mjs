@@ -1,0 +1,15 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {rankMatches,findDuplicates,relationshipHintsForIncoming,normalizeName} from "../lib/family/matching.ts";
+const p=(id,first="Celine",last="Gentry",extra={})=>({id,first_name:first,last_name:last,display_name:null,linked_user_id:null,birth_date:null,death_date:null,is_living:true,...extra});
+const target={id:"account",first_name:"Céline",last_name:"Gentry"};
+const rank=(people,aliases=[],rels=[],expected=[],t=target)=>rankMatches(t,people,aliases,rels,"self",expected);
+test("accent and case normalization",()=>assert.equal(normalizeName("CÉLINE  Gentry"),"celine gentry"));
+test("exact names rank ahead of typo",()=>assert.deepEqual(rank([p("typo","Celina"),p("exact")]).map(m=>m.person.id),["exact","typo"]));
+test("maiden name is a matching signal",()=>assert.equal(rank([p("maiden","Celine","Smith")],[{person_id:"maiden",name:"Celine Gentry"}])[0].reasons[0],"Matching alternate or maiden name"));
+test("relationship differentiates same name",()=>assert.equal(rank([p("wrong"),p("right")],[],[{person_id:"self",related_person_id:"right",relationship_type:"mother"}],["mother"])[0].person.id,"right"));
+test("known link wins and conflicting link or deceased records are excluded",()=>assert.deepEqual(rank([p("other","Celine","Gentry",{linked_user_id:"other"}),p("dead","Celine","Gentry",{is_living:false}),p("known","Unknown","Surname",{linked_user_id:"account"}),p("exact")]).map(m=>m.person.id),["known","exact"]));
+test("same first name plus relationship suggests changed surname but not without context",()=>{const row=p("candidate","Celine","Smith");assert.equal(rank([row]).length,0);assert.equal(rank([row],[],[{person_id:"self",related_person_id:"candidate",relationship_type:"sister"}],["sister"]).length,1);});
+test("birth date conflict lowers confidence but doesn't erase match",()=>{const t={...target,birth_month:3,birth_day:15};assert.equal(rank([p("wrong","Celine","Gentry",{birth_date:"1990-03-12"}),p("right","Celine","Gentry",{birth_date:"1990-03-15"})],[],[],[],t)[0].person.id,"right");});
+test("reciprocal hints reflect request direction",()=>assert.deepEqual(relationshipHintsForIncoming("mother"),["child","son","daughter"]));
+test("existing duplicate records found, distinct account links excluded",()=>{const duplicates=findDuplicates([p("a","Celine","Gentry",{linked_user_id:"account"}),p("b"),p("c","Celine","Gentry",{linked_user_id:"other"})],[]);assert.ok(duplicates.some(d=>d.left.id==="a"&&d.right.id==="b"));assert.ok(!duplicates.some(d=>d.left.id==="a"&&d.right.id==="c"));});
+test("same linked id detected even if spelling changed",()=>assert.equal(findDuplicates([p("a","Celine","Gentry",{linked_user_id:"account"}),p("b","Different","Surname",{linked_user_id:"account"})],[])[0].reason,"Same linked account"));

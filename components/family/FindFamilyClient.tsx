@@ -1,15 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {rankMatches,findDuplicates,eligible,relationshipHintsForIncoming,type MatchPerson,type AlternateName,type TreeRelation,type MatchTarget} from "@/lib/family/matching";
 import { createClient } from "@/utils/supabase/client";
 
-type ExistingPerson = {
-  id: string;
-  first_name: string | null;
-  last_name: string | null;
-  display_name: string | null;
-  linked_user_id: string | null;
-};
+type ExistingPerson = MatchPerson;
 
 type ProfileSearchResult = {
   id: string;
@@ -33,6 +30,10 @@ type Props = {
   currentUserPersonId: string | null;
   existingPeople: ExistingPerson[];
   incomingRequests: IncomingRequest[];
+  alternateNames: AlternateName[];
+  relationships: TreeRelation[];
+  connectionRequests: {requester_user_id:string;recipient_user_id:string;status:string}[];
+  connectedBirthdays: {account_id:string;display_name:string;birth_month:number;birth_day:number}[];
 };
 
 const relationshipOptions = [
@@ -83,9 +84,11 @@ export default function FindFamilyClient({
   currentUserId,
   currentUserPersonId,
   existingPeople,
-  incomingRequests,
+  incomingRequests, alternateNames, relationships, connectionRequests, connectedBirthdays,
 }: Props) {
   const supabase = createClient();
+  const router=useRouter();
+  const searchVersion=useRef(0);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProfileSearchResult[]>([]);
@@ -94,7 +97,7 @@ export default function FindFamilyClient({
   const [selectedProfile, setSelectedProfile] =
     useState<ProfileSearchResult | null>(null);
 
-  const [relationshipType, setRelationshipType] = useState("mother");
+  const [relationshipType, setRelationshipType] = useState("");
   const [nickname, setNickname] = useState("");
   const [existingRelatedPersonId, setExistingRelatedPersonId] = useState("");
   const [message, setMessage] = useState("");
@@ -104,12 +107,56 @@ export default function FindFamilyClient({
   const [isSending, setIsSending] = useState(false);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
 
-  const availableExistingPeople = useMemo(() => {
-    return existingPeople.filter((person) => !person.linked_user_id);
-  }, [existingPeople]);
+  const [incomingChoices,setIncomingChoices]=useState<Record<string,string>>({});
+  const [linkedUpdates,setLinkedUpdates]=useState<Record<string,string>>({});
+  const [sentIds,setSentIds]=useState<string[]>([]);
+  const effectivePeople=useMemo(()=>existingPeople.map(p=>linkedUpdates[p.id]?{...p,linked_user_id:linkedUpdates[p.id]}:p),[existingPeople,linkedUpdates]);
+  const duplicates=useMemo(()=>findDuplicates(effectivePeople,alternateNames),[effectivePeople,alternateNames]);
+  const connectedSuggestions=useMemo(()=>connectedBirthdays.flatMap(member=>{
+    const name=member.display_name.trim().split(/\s+/);
+    const linked=effectivePeople.find(person=>person.linked_user_id===member.account_id);
+    const target={id:member.account_id,first_name:linked?.first_name||name[0]||null,last_name:linked?.last_name||name.slice(1).join(" ")||null,birth_month:member.birth_month,birth_day:member.birth_day};
+    const matches=rankMatches(target,effectivePeople,alternateNames,relationships,currentUserPersonId,[]).filter(m=>!m.linked);
+    return matches.length?[{member,matches:matches.slice(0,3)}]:[];
+  }),[connectedBirthdays,effectivePeople,alternateNames,relationships,currentUserPersonId]);
+  const connectedStatus=selectedProfile?connectionRequests.find(r=>r.requester_user_id===selectedProfile.id||r.recipient_user_id===selectedProfile.id)?.status:null;
+  const outgoingCandidates=useMemo(()=>selectedProfile?rankMatches(selectedProfile,effectivePeople,alternateNames,relationships,currentUserPersonId,relationshipType?[relationshipType]:[]):[],[selectedProfile,effectivePeople,alternateNames,relationships,currentUserPersonId,relationshipType]);
+  const availableExistingPeople=selectedProfile?effectivePeople.filter(p=>p.id!==currentUserPersonId&&eligible(p,selectedProfile.id)):[];
+  const alreadyLinked=outgoingCandidates.filter(p=>p.linked);
+  const blocked=!!connectedStatus||!!selectedProfile&&sentIds.includes(selectedProfile.id);
+
+  function matchingPicker(target:MatchTarget, expected:string[], value:string, onChange:(value:string)=>void, incoming=false){
+    const matches=rankMatches(target,effectivePeople,alternateNames,relationships,currentUserPersonId,expected);
+    const options=effectivePeople.filter(p=>p.id!==currentUserPersonId&&eligible(p,target.id));
+    const linked=matches.filter(m=>m.linked);
+    const candidates=linked.length?linked:matches;
+    const ids=new Set(candidates.map(m=>m.person.id));
+    return <div className="space-y-2">
+      {candidates.length>0&&<div className="rounded-xl border border-night-sky/15 bg-white p-3">
+        <p className="font-semibold text-sm text-night-sky">{linked.length?"Already linked in your tree":"Possible matches in your tree"}</p>
+        <p className="mt-1 text-xs text-night-sky/70">Review the evidence and choose the correct person. No records will be combined automatically.</p>
+        <div className="mt-3 space-y-2">{candidates.slice(0,5).map(m=><label key={m.person.id} className="flex cursor-pointer gap-2 rounded-lg border border-night-sky/15 p-2.5 text-sm">
+          <input className="mt-1 accent-night-sky" type="radio" name={incoming?"incoming-"+target.id:"outgoing-match"} checked={value===m.person.id} onChange={()=>onChange(m.person.id)}/>
+          <span><span className="block font-semibold">{getPersonDisplayName(m.person)}</span><span className="block text-xs text-night-sky/70">{m.reasons.join(" · ")}</span>{m.person.birth_date&&<span className="block text-xs text-night-sky/65">Your tree: born {m.person.birth_date}</span>}</span>
+        </label>)}</div>
+      </div>}
+      <label className="block text-sm font-medium text-night-sky">Choose a tree record
+        <select value={value} onChange={e=>onChange(e.target.value)} className="mt-2 w-full rounded-xl border border-night-sky/20 bg-white px-3 py-3 text-sm text-night-sky">
+          <option value="">Select an option</option>
+          {!linked.length&&<option value="new">{incoming?"Connect without linking my tree yet":"Create a new person when accepted"}</option>}
+          {candidates.map(m=><option key={m.person.id} value={m.person.id}>{getPersonDisplayName(m.person)} — {m.linked?"already linked":"possible match"}</option>)}
+          {!linked.length&&options.filter(p=>!ids.has(p.id)).map(p=><option key={p.id} value={p.id}>{getPersonDisplayName(p)}</option>)}
+        </select>
+      </label>
+      <p className="text-xs leading-5 text-night-sky/65">Linking keeps your existing photos, milestones, journal tags and memories attached to the same record.</p>
+    </div>;
+  }
 
   async function handleSearch(value: string) {
+    const version=++searchVersion.current;
     setQuery(value);
+    setSelectedProfile(null);
+    setExistingRelatedPersonId("");
     setStatusMessage("");
 
     const trimmedValue = value.trim();
@@ -126,6 +173,7 @@ export default function FindFamilyClient({
       search_text: trimmedValue,
     });
 
+    if(version!==searchVersion.current)return;
     if (error) {
       console.error(error);
       setStatusMessage("Something went wrong while searching.");
@@ -151,6 +199,10 @@ export default function FindFamilyClient({
       return;
     }
 
+    if(blocked){setStatusMessage("This account already has a family connection or pending request.");return;}
+    if(!relationshipType||!existingRelatedPersonId){setStatusMessage("Choose the relationship and confirm which tree record to use.");return;}
+    if(existingRelatedPersonId==="new"&&alreadyLinked.length){setStatusMessage("This account is already linked to an existing person.");return;}
+    if(existingRelatedPersonId!=="new"&&!availableExistingPeople.some(p=>p.id===existingRelatedPersonId)){setStatusMessage("Please select an available living person in your tree.");return;}
     setIsSending(true);
     setStatusMessage("");
 
@@ -158,7 +210,7 @@ export default function FindFamilyClient({
       requester_user_id: currentUserId,
       recipient_user_id: selectedProfile.id,
       requester_person_id: currentUserPersonId,
-      existing_related_person_id: existingRelatedPersonId || null,
+      existing_related_person_id: existingRelatedPersonId === "new" ? null : existingRelatedPersonId,
       relationship_type: relationshipType,
       nickname: nickname.trim() || null,
       message: message.trim() || null,
@@ -172,9 +224,10 @@ export default function FindFamilyClient({
       return;
     }
 
+    setSentIds(ids=>[...ids,selectedProfile.id]);
     setStatusMessage("Family connection request sent.");
     setSelectedProfile(null);
-    setRelationshipType("mother");
+    setRelationshipType("");
     setNickname("");
     setExistingRelatedPersonId("");
     setMessage("");
@@ -184,16 +237,20 @@ export default function FindFamilyClient({
   }
 
   async function acceptRequest(requestId: string) {
+    const request=requests.find(r=>r.id===requestId);
+    const choice=incomingChoices[requestId];
+    if(!request||!choice){setStatusMessage("Please choose a tree record or connect without linking first.");return;}
     setActiveRequestId(requestId);
     setStatusMessage("");
 
-    const { error } = await supabase.rpc("accept_family_connection_request", {
+    const { error } = await supabase.rpc("accept_family_connection_with_match", {
       request_id: requestId,
+      recipient_match_id: choice==="new"?null:choice,
     });
 
     if (error) {
       console.error(error);
-      setStatusMessage("Something went wrong while accepting the request.");
+      setStatusMessage("Unable to accept. The selected record may have changed or this account may already be connected. Refresh and review the match.");
       setActiveRequestId(null);
       return;
     }
@@ -201,7 +258,9 @@ export default function FindFamilyClient({
     setRequests((currentRequests) =>
       currentRequests.filter((request) => request.id !== requestId)
     );
+    if(choice!=="new")setLinkedUpdates(old=>({...old,[choice]:request.requester_user_id}));
     setStatusMessage("Family connection accepted.");
+    router.refresh();
     setActiveRequestId(null);
   }
 
@@ -258,7 +317,10 @@ export default function FindFamilyClient({
                     key={profile.id}
                     type="button"
                     onClick={() => {
+                      ++searchVersion.current;
                       setSelectedProfile(profile);
+                      setExistingRelatedPersonId("");
+                      setRelationshipType("");
                       setResults([]);
                       setQuery(getDisplayName(profile));
                       setStatusMessage("");
@@ -307,9 +369,10 @@ export default function FindFamilyClient({
                 </label>
                 <select
                   value={relationshipType}
-                  onChange={(event) => setRelationshipType(event.target.value)}
+                  onChange={(event) => {setRelationshipType(event.target.value);setExistingRelatedPersonId("");}}
                   className="mt-2 w-full rounded-xl border border-night-sky/20 bg-white px-4 py-3 text-sm text-night-sky outline-none focus:border-night-sky"
                 >
+                  <option value="">Select relationship</option>
                   {relationshipOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -330,34 +393,7 @@ export default function FindFamilyClient({
                 />
               </div>
 
-              <div>
-                <label className="text-sm font-medium text-night-sky/75">
-                  Is this person already in your tree?
-                </label>
-                <select
-                  value={existingRelatedPersonId}
-                  onChange={(event) =>
-                    setExistingRelatedPersonId(event.target.value)
-                  }
-                  className="mt-2 w-full rounded-xl border border-night-sky/20 bg-white px-4 py-3 text-sm text-night-sky outline-none focus:border-night-sky"
-                >
-                  <option value="">
-                    No, create a new person when accepted
-                  </option>
-
-                  {availableExistingPeople.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      Link to {getPersonDisplayName(person)}
-                    </option>
-                  ))}
-                </select>
-
-                <p className="mt-2 text-xs leading-5 text-night-sky/60">
-                  If this person is already in your tree, linking keeps existing
-                  photos, journal tags, and memories attached to that person.
-                </p>
-              </div>
-
+              {blocked?<p className="rounded-lg bg-white p-3 text-sm text-night-sky">{connectedStatus==="accepted"?"You are already connected to this account.":"A connection request is already pending."}</p>:matchingPicker(selectedProfile,relationshipType?[relationshipType]:[],existingRelatedPersonId,setExistingRelatedPersonId)}
               <div>
                 <label className="text-sm font-medium text-night-sky/75">
                   Message, optional
@@ -375,7 +411,7 @@ export default function FindFamilyClient({
                 <button
                   type="button"
                   onClick={sendConnectionRequest}
-                  disabled={isSending}
+                  disabled={isSending||blocked||!relationshipType||!existingRelatedPersonId}
                   className="button-primary"
                 >
                   {isSending ? "Sending..." : "Send family request"}
@@ -385,7 +421,7 @@ export default function FindFamilyClient({
                   type="button"
                   onClick={() => {
                     setSelectedProfile(null);
-                    setRelationshipType("mother");
+                    setRelationshipType("");
                     setNickname("");
                     setExistingRelatedPersonId("");
                     setMessage("");
@@ -415,6 +451,7 @@ export default function FindFamilyClient({
             Incoming requests
           </h2>
 
+          {statusMessage&&<p role="status" className="mt-2 text-sm text-night-sky/70">{statusMessage}</p>}
           {requests.length === 0 ? (
             <p className="mt-2 text-sm leading-6 text-night-sky/70">
               You do not have any pending family requests.
@@ -444,11 +481,12 @@ export default function FindFamilyClient({
                     </p>
                   )}
 
+                  <div className="mt-4">{matchingPicker({id:request.requester_user_id,first_name:request.requester_first_name,last_name:request.requester_last_name},relationshipHintsForIncoming(request.relationship_type),incomingChoices[request.id]??"",value=>setIncomingChoices(old=>({...old,[request.id]:value})),true)}</div>
                   <div className="mt-4 flex gap-2">
                     <button
                       type="button"
                       onClick={() => acceptRequest(request.id)}
-                      disabled={activeRequestId === request.id}
+                      disabled={activeRequestId !== null||!incomingChoices[request.id]}
                       className="button-primary px-3 py-2 text-xs"
                     >
                       {activeRequestId === request.id ? "Working..." : "Accept"}
@@ -457,7 +495,7 @@ export default function FindFamilyClient({
                     <button
                       type="button"
                       onClick={() => declineRequest(request.id)}
-                      disabled={activeRequestId === request.id}
+                      disabled={activeRequestId !== null}
                       className="button-secondary px-3 py-2 text-xs"
                     >
                       Decline
@@ -469,25 +507,20 @@ export default function FindFamilyClient({
           )}
         </section>
 
-        <section className="rounded-2xl border border-night-sky/10 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-night-sky">
-            Suggested later
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-night-sky/70">
-            Eventually, this area can suggest relatives based on shared
-            ancestors, mutual family connections, FamilySearch IDs, or account
-            invitations.
-          </p>
-
-          <div className="mt-5 rounded-xl bg-sand p-4">
-            <p className="text-sm font-medium text-night-sky">
-              People you may be related to
-            </p>
-            <p className="mt-2 text-xs leading-5 text-night-sky/60">
-              Once more accounts are connected, LegacyLink can recommend close
-              relatives here.
-            </p>
-          </div>
+        {connectedSuggestions.length>0&&<section className="rounded-xl border border-night-sky/10 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-night-sky">Connected family to review</h2>
+          <p className="mt-2 text-sm text-night-sky/70">These connected accounts may match existing unlinked people. Review their records; reconciliation will be available in a later update.</p>
+          <div className="mt-3 space-y-3">{connectedSuggestions.map(({member,matches})=><div key={member.account_id} className="rounded-lg border border-night-sky/10 p-3 text-sm">
+            <p className="font-semibold">{member.display_name}</p>{matches.map(match=><div key={match.person.id} className="mt-2"><Link className="underline" href={"/people/"+match.person.id}>{getPersonDisplayName(match.person)}</Link><p className="text-xs text-night-sky/65">{match.reasons.join(" · ")}</p></div>)}
+          </div>)}</div>
+        </section>}
+        <section className="rounded-xl border border-night-sky/10 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-night-sky">Possible duplicates</h2>
+          {duplicates.length===0?<p className="mt-2 text-sm text-night-sky/70">No matching names or account links found in your existing records.</p>:<>
+          <p className="mt-2 text-sm text-night-sky/70">Review these records before merging. Nothing has been changed.</p>
+          <div className="mt-3 space-y-3">{duplicates.map(({left,right,reason})=><div key={left.id+right.id} className="rounded-lg border border-night-sky/10 p-3 text-sm">
+            <p className="font-semibold">{reason}</p><Link className="block underline mt-1" href={"/people/"+left.id}>{getPersonDisplayName(left)}{left.birth_date?" · "+left.birth_date:""}</Link><Link className="block underline mt-1" href={"/people/"+right.id}>{getPersonDisplayName(right)}{right.birth_date?" · "+right.birth_date:""}</Link>
+          </div>)}</div>{duplicates.length===50&&<p className="mt-2 text-xs text-night-sky/70">Showing the first 50 possible pairs.</p>}</>}
         </section>
       </aside>
     </div>

@@ -22,17 +22,22 @@ export default async function ConnectFamilyPage() {
     .from("people")
     .select("id, first_name, last_name, display_name")
     .eq("linked_user_id", user.id)
-    .maybeSingle();
+    .eq("created_by_user_id", user.id)
+    .order("updated_at",{ascending:false}).limit(1).maybeSingle();
 
   const { data: existingPeople } = await supabase
     .from("people")
-    .select("id, first_name, last_name, display_name, linked_user_id")
+    .select("id, first_name, last_name, display_name, linked_user_id, birth_date, death_date, is_living")
     .eq("created_by_user_id", user.id)
     .order("display_name", { ascending: true });
 
-  const { data: incomingRequests } = await supabase.rpc(
-    "get_incoming_family_connection_requests"
-  );
+  const [{data: incomingRequests},{data:alternateNames},{data:relationships},{data:connectionRequests},{data:connectedBirthdays}] = await Promise.all([
+    supabase.rpc("get_incoming_family_connection_requests"),
+    supabase.from("person_alternate_names").select("person_id,name").eq("created_by_user_id",user.id),
+    supabase.from("family_relationships").select("person_id,related_person_id,relationship_type").eq("created_by_user_id",user.id),
+    supabase.from("family_connection_requests").select("requester_user_id,recipient_user_id,status").in("status",["accepted","pending"]),
+    supabase.rpc("get_connected_family_birthdays")
+  ]);
 
   return (
     <AppShell
@@ -57,6 +62,10 @@ export default async function ConnectFamilyPage() {
           currentUserPersonId={currentUserPerson?.id ?? null}
           existingPeople={existingPeople ?? []}
           incomingRequests={incomingRequests ?? []}
+          alternateNames={alternateNames ?? []}
+          relationships={relationships ?? []}
+          connectionRequests={connectionRequests ?? []}
+          connectedBirthdays={connectedBirthdays ?? []}
         />
       </section>
     </AppShell>
