@@ -6,7 +6,7 @@ import {createClient} from "@/utils/supabase/server";
 import {isTemporarySessionError,SessionRetry} from "@/components/auth/SessionRetry";
 import {signStoragePaths} from "@/utils/images/signStoragePaths";
 import {getProfileNavHref} from "@/utils/people/getProfileNavHref";
-import {personName,isoDay,upcomingDates,trophies,monthlyTrophies,type HomePerson,type LifeDate,type JournalDay} from "@/lib/home/dashboard";
+import {personName,isoDay,upcomingDates,trophies,monthlyTrophies,type HomePerson,type LifeDate,type JournalDay,type ConnectedBirthday} from "@/lib/home/dashboard";
 import {validHomeStickers} from "@/lib/home/stickers";
 import HomeFeed,{type FeedPost,type PersonalActivity,type Highlight,type Reaction} from "@/components/dashboard/HomeFeed";
 import {Avatar,Friends,TrophyCase,JournalStreak,type RecentChat} from "@/components/dashboard/HomeWidgets";
@@ -25,7 +25,7 @@ export default async function DashboardPage(){
  const {data:{user},error:authError}=await sb.auth.getUser();
  if(!user&&isTemporarySessionError(authError))return <SessionRetry href="/dashboard"/>;
  if(!user)redirect("/login?next=/dashboard");
- const [profile,peopleResult,journal,images,eventsResult,connections,findResult,cachesResult,admin,profileHref,postResult,awardsResult,memberships,ownMedia,stickerResult]=await Promise.all([
+ const [profile,peopleResult,journal,images,eventsResult,connections,findResult,cachesResult,admin,profileHref,postResult,awardsResult,memberships,ownMedia,stickerResult,connectedBirthdays]=await Promise.all([
   sb.from("profiles").select("first_name,last_name").eq("id",user.id).maybeSingle(),
   sb.from("people").select("id,linked_user_id,first_name,last_name,display_name,birth_date,death_date,is_living,profile_photo_path,cover_photo_path,cover_photo_position_x,cover_photo_position_y").eq("created_by_user_id",user.id),
   sb.from("journal_entries").select("id,title,entry_date,created_at,source_home_post_id").eq("user_id",user.id).order("entry_date",{ascending:false}),
@@ -37,7 +37,8 @@ export default async function DashboardPage(){
   sb.from("home_trophy_awards").select("trophy_key,earned_at").eq("user_id",user.id).order("earned_at",{ascending:false}),
   sb.from("chat_thread_members").select("thread_id,chat_threads(id,title,thread_type,last_message_at,deleted_at)").eq("user_id",user.id).is("left_at",null),
   sb.from("home_feed_posts").select("id,author_id,body,image_path,media_paths,created_at").eq("author_id",user.id),
-  sb.from("home_feed_posts").select("id,sticker_keys").order("created_at",{ascending:false}).limit(40)
+  sb.from("home_feed_posts").select("id,sticker_keys").order("created_at",{ascending:false}).limit(40),
+  sb.rpc("get_connected_family_birthdays")
  ]);
  const enhanced=!postResult.error&&!journal.error;
  // Preserve existing journal and feed reads until the additive database migration is available.
@@ -55,7 +56,7 @@ export default async function DashboardPage(){
  const connectionIds=[...new Set((connections.data??[]) as string[])].filter(id=>id!==user.id);
  const eventRows=(eventsResult.data??[]) as LifeDate[];
  const today=isoDay(new Date());
- const special=upcomingDates(people.filter(p=>p.id!==self?.id),eventRows,today);
+ const special=upcomingDates(people.filter(p=>p.linked_user_id!==user.id),eventRows,today,((connectedBirthdays.data??[]) as ConnectedBirthday[]).filter(p=>p.account_id!==user.id&&connectionIds.includes(p.account_id)));
  const awardRows=(awardsResult.data??[]) as {trophy_key:string;earned_at:string}[];
  const awardKeys=new Set(awardRows.map(a=>a.trophy_key));const awardDate=new Map(awardRows.map(a=>[a.trophy_key,a.earned_at]));
  const photoCount=(images.count??0)+((ownMedia.data??[]) as PostRow[]).reduce((sum,p)=>sum+mediaPaths(p).filter(path=>!isVideo(path)).length,0);
@@ -104,7 +105,7 @@ export default async function DashboardPage(){
  <div className="my-3 grid grid-cols-3 gap-1 text-center">{[{v:connections.error?"—":connectionIds.length,n:"Connections",href:"/family"},{v:images.error?"—":photoCount,n:"Photos",href:profileHref.startsWith("/people/")?`${profileHref}#photos`:"/profile/gallery"},{v:eventsResult.error?"—":eventRows.filter(e=>e.person_id===self?.id).length,n:"Milestones",href:profileHref+"#milestones"}].map(s=><Link href={s.href} key={s.n}><p className="text-xl font-bold tabular-nums">{s.v}</p><p className="text-[11px] font-medium text-night-sky/75">{s.n}</p></Link>)}</div><div className="divide-y divide-night-sky/40 text-sm font-medium"><Link href="/profile" className="flex items-center gap-2 py-3"><HomeIcon name="user"/><span className="flex-1">Account settings</span><HomeIcon name="chevron" className="h-4 w-4"/></Link><Link href="/profile/devices" className="flex items-center gap-2 py-3"><HomeIcon name="device"/><span className="flex-1">My devices <span className="ml-1 text-[10px] font-normal">Coming soon</span></span><HomeIcon name="chevron" className="h-4 w-4"/></Link></div></div></section>
  <JournalStreak entries={entries} today={today} available={!journal.error||!oldJournal?.error}/>
  <TrophyCase items={trophyRows} href={trophyHref}/>
- <section className="home-card"><div className="home-card-heading"><h2>Upcoming moments</h2></div>{special.length?special.slice(0,5).map(e=><Link href={`/people/${e.personId}`} key={e.id} className="mb-3 flex items-center gap-3 last:mb-0"><span className={`grid w-11 shrink-0 place-items-center rounded-lg p-1.5 ${e.kind==="remembrance"?"bg-night-sky/5":e.kind==="anniversary"?"bg-coral/15":"bg-sunshine/60"}`}><span className="text-[10px] font-bold uppercase">{dateText(e.date,{month:"short"})}</span><span className="text-lg font-bold">{Number(e.date.slice(-2))}</span></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{e.label}</span><span className="text-xs text-night-sky/65">{e.days===0?"Today":e.days===1?"Tomorrow":`In ${e.days} days`} · {e.kind==="remembrance"?"In remembrance":e.kind}</span></span></Link>):<p className="home-muted">Birthdays, anniversaries and remembrance dates from your family tree appear here.</p>}</section>
+ <section className="home-card"><div className="home-card-heading"><h2>Upcoming moments</h2></div>{special.length?special.slice(0,5).map(e=><Link href={e.personId?`/people/${e.personId}`:"/family/connect"} key={e.id} className="mb-3 flex items-center gap-3 last:mb-0"><span className={`grid w-11 shrink-0 place-items-center rounded-lg p-1.5 ${e.kind==="remembrance"?"bg-night-sky/5":e.kind==="anniversary"?"bg-coral/15":"bg-sunshine/60"}`}><span className="text-[10px] font-bold uppercase">{dateText(e.date,{month:"short"})}</span><span className="text-lg font-bold">{Number(e.date.slice(-2))}</span></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{e.label}</span><span className="text-xs text-night-sky/65">{e.days===0?"Today":e.days===1?"Tomorrow":`In ${e.days} days`} · {e.kind==="remembrance"?"In remembrance":e.kind}</span></span></Link>):<p className="home-muted">Birthdays, anniversaries and remembrance dates from your family tree and connected family appear here.</p>}</section>
  </aside>
  <div className="home-center min-w-0"><HomeFeed userId={user.id} name={name} avatar={avatar} posts={feed} activities={activities} available={!(oldPosts?.error??postResult.error)&&!likes.error&&!comments.error} enhanced={enhanced} stickersAvailable={!stickerResult.error}/></div>
  <aside className="home-right min-w-0 space-y-5 md:space-y-7"><Friends people={friends}/><TrailheadWidget finds={finds} caches={(cachesResult.data??[]) as HuntCandidate[]} today={today} available={!findResult.error&&!cachesResult.error}/><PetopiaAd/></aside>

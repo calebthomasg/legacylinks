@@ -5,7 +5,8 @@ export type HomePerson = {
 };
 export type JournalDay = {id:string;title:string;entry_date:string|null;created_at:string};
 export type LifeDate = {id:string;person_id:string;event_type:string;title:string;event_date:string|null};
-export type SpecialDate = {id:string;personId:string;label:string;kind:"birthday"|"remembrance"|"anniversary";date:string;days:number};
+export type ConnectedBirthday = {account_id:string;display_name:string;birth_month:number;birth_day:number};
+export type SpecialDate = {id:string;personId:string|null;label:string;kind:"birthday"|"remembrance"|"anniversary";date:string;days:number};
 export type Trophy = {key:string;title:string;description:string;icon:"journal"|"photos"|"trail"|"family";earned:boolean;current:number;target:number;earnedAt?:string;challenge?:boolean};
 export function personName(p:Pick<HomePerson,"display_name"|"first_name"|"last_name">) {
  return p.display_name || [p.first_name,p.last_name].filter(Boolean).join(" ") || "Family member";
@@ -33,17 +34,41 @@ export function nextOccurrence(value:string,today:string):{date:string;days:numb
  }
  return null;
 }
-export function upcomingDates(people:HomePerson[],events:LifeDate[],today:string):SpecialDate[]{
+export function upcomingDates(people:HomePerson[],events:LifeDate[],today:string,connected:ConnectedBirthday[]=[]):SpecialDate[]{
  const result:SpecialDate[]=[];
  const lookup=new Map(people.map(p=>[p.id,p]));
- function add(id:string,personId:string,label:string,kind:SpecialDate["kind"],value:string|null){
+ const shared=new Map(connected.map(p=>[p.account_id,p]));
+ const birthdays=new Set<string>();
+ function add(id:string,personId:string|null,label:string,kind:SpecialDate["kind"],value:string|null){
   if(!value)return; const next=nextOccurrence(value,today);if(next&&next.days<=365)result.push({id,personId,label,kind,...next});
  }
- for(const p of people){
-  if(p.is_living!==false&&!p.death_date)add("birth-"+p.id,p.id,personName(p)+"’s birthday","birthday",p.birth_date);
-  if(p.death_date)add("death-"+p.id,p.id,"Remembering "+personName(p),"remembrance",p.death_date);
+ // Calendar dates are supplied without a birth year. Use a synthetic leap year for recurrence only.
+ function sharedDate(p:ConnectedBirthday){
+  if(!Number.isInteger(p.birth_month)||!Number.isInteger(p.birth_day)||p.birth_month<1||p.birth_month>12||p.birth_day<1||p.birth_day>31)return null;
+  const date=new Date(Date.UTC(2000,p.birth_month-1,p.birth_day));
+  return date.getUTCMonth()===p.birth_month-1&&date.getUTCDate()===p.birth_day?isoDay(date):null;
  }
- for(const e of events){const p=lookup.get(e.person_id);if(p&&e.event_type==="marriage")add(e.id,p.id,personName(p)+" · "+(e.title||"Marriage anniversary"),"anniversary",e.event_date);}
+ for(const p of people){
+  const key=p.linked_user_id??p.id;
+  const authoritative=p.linked_user_id?shared.get(p.linked_user_id):undefined;
+  if(authoritative){
+   if(!birthdays.has(key)){const value=sharedDate(authoritative);if(value){add("birth-"+key,p.id,authoritative.display_name+"’s birthday","birthday",value);birthdays.add(key);}}
+  }else if(p.is_living!==false&&!p.death_date&&p.birth_date&&!birthdays.has(key)){
+   add("birth-"+key,p.id,personName(p)+"’s birthday","birthday",p.birth_date);birthdays.add(key);
+  }
+  // A connected member's confirmed living profile supersedes a stale local death date in the calendar only.
+  if(p.death_date&&!authoritative)add("death-"+p.id,p.id,"Remembering "+personName(p),"remembrance",p.death_date);
+ }
+ for(const p of connected){
+  if(!birthdays.has(p.account_id)){
+   const value=sharedDate(p);if(value){add("birth-"+p.account_id,null,p.display_name+"’s birthday","birthday",value);birthdays.add(p.account_id);}
+  }
+ }
+ const anniversaries=new Set<string>();
+ for(const e of events){const p=lookup.get(e.person_id);if(p&&e.event_type==="marriage"&&e.event_date){
+  const key=(p.linked_user_id??p.id)+":"+e.event_date;
+  if(!anniversaries.has(key)){add(e.id,p.id,personName(p)+" · "+(e.title||"Marriage anniversary"),"anniversary",e.event_date);anniversaries.add(key);}
+ }}
  return result.sort((a,b)=>a.days-b.days||a.label.localeCompare(b.label));
 }
 export function trophies(stats:{journal:number;photos:number;finds:number;connections:number},earned:Set<string>):Trophy[]{
