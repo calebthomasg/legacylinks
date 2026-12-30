@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import AppShell from "@/components/layout/AppShell";
@@ -55,6 +56,7 @@ export default async function ConnectFamilyPage() {
           Search for relatives on LegacyLink, send a family connection request,
           and link their account to someone in your family tree.
         </p>
+        <Link href="/family/reconcile" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-sky px-4 py-2 text-sm font-semibold text-night-sky">Link existing family connections</Link>
         </div>
 
         <FindFamilyClient
