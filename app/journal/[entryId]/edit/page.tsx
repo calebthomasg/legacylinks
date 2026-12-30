@@ -48,7 +48,7 @@ export default async function EditJournalEntryPage({
   }
 
   if (entry.user_id !== user.id) {
-    redirect("/dashboard");
+    redirect("/journal");
   }
 
   const { data: people } = await supabase

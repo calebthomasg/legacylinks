@@ -35,12 +35,12 @@ export default async function ProfilePage() {
       <section className="mx-auto max-w-3xl px-6 py-10">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-night-sky/60">
-            Profile
+            Settings
           </p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-night-sky">
-            Your LegacyLinks profile
+            Account settings
           </h1>
-          <Link className="button-primary mt-4" href="/profile/devices">Devices</Link>
+          <nav aria-label="Account sections" className="mt-5 flex gap-6 border-b border-night-sky/10 text-sm font-bold"><Link className="pb-3" href={profileHref}>Profile</Link><span className="border-b-2 border-forest pb-3 text-forest" aria-current="page">Account</span><Link className="pb-3" href="/profile/devices">Devices</Link></nav>
         </div>
 
         <div className="mt-10 rounded-2xl border border-night-sky/10 bg-white p-6 shadow-sm">

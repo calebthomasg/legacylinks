@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {journalStats,nextOccurrence,upcomingDates,trophies} from "../lib/home/dashboard.ts";
+test("counts entries and deduplicates streak days",()=>{
+ const entries=["2026-12-29","2026-12-29","2026-12-28","2026-12-26"].map((entry_date,i)=>({id:String(i),title:"",entry_date,created_at:entry_date+"T00:00:00Z"}));
+ const s=journalStats(entries,"2026-12-29");
+ assert.equal(s.streak,2);assert.equal(s.weekDays,3);assert.equal(s.week.at(-1).count,2);
+});
+test("dates roll over and leap dates stay valid",()=>{
+ assert.deepEqual(nextOccurrence("1990-01-01","2026-12-29"),{date:"2027-01-01",days:3});
+ assert.equal(nextOccurrence("2000-02-29","2027-01-01").date,"2028-02-29");
+ assert.equal(nextOccurrence("2027-01-01","2026-12-29"),null);
+});
+test("deceased relatives receive remembrance rather than birthday",()=>{
+ const p={id:"1",first_name:"Test",last_name:"Relative",display_name:null,birth_date:"1950-12-30",death_date:"2020-12-31",is_living:false};
+ const events=upcomingDates([p],[],"2026-12-29");
+ assert.equal(events.length,1);assert.equal(events[0].kind,"remembrance");assert.equal(events[0].days,2);
+});
+test("earned trophies persist and thresholds use verified counts",()=>{
+ const items=trophies({journal:10,photos:0,finds:4,connections:0},new Set(["first-photo"]));
+ assert.equal(items.filter(i=>i.earned).length,4);
+ assert.equal(items.find(i=>i.key==="five-finds").earned,false);
+});
