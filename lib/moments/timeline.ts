@@ -1,6 +1,6 @@
-export const SLIDE_PATTERN = [4,2,2,4,1,1,1,1,2] as const;
-// Two complete cycles plus 4+2+2 seconds; 44 seconds of photos and a 2-second branded ending.
-export const DEFAULT_PHOTOS = 21;
+export const SLIDE_PATTERN = [5,3,3,4,3,3,3,5] as const;
+// Two 29-second cycles plus the two-second branded ending.
+export const DEFAULT_PHOTOS = 16;
 export const MAX_PHOTOS = 80;
 export const OUTRO_SECONDS = 2;
 export function makeTimeline<T>(photos: T[]) {
@@ -28,7 +28,7 @@ export function momentFrameAt<T>(timeline:ReturnType<typeof makeTimeline<T>>,sec
   return {index:-1,previousIndex:timeline.slides.length-1,opacity:smooth(time/1),scale:1,outro:true,logoScale:.88+.12*smooth(time/OUTRO_SECONDS)};
  }
  const time=seconds-slide.start;
- const transition=Math.min(.95,slide.seconds*.4);
- const startScale=slide.seconds>=4?.90:slide.seconds>=2?.92:.94;
+ const transition=Math.min(1,slide.seconds*.25);
+ const startScale=slide.seconds>=4?.92:.95;
  return {index,previousIndex:index>0&&time<transition?index-1:-1,opacity:index===0?1:smooth(time/transition),scale:startScale+(1-startScale)*smooth(time/slide.seconds),outro:false,logoScale:1};
 }
