@@ -1,3 +1,4 @@
+import {isMemoryPhotoPath} from "@/utils/images/imageFormats";
 import {parseMemoryMoment} from "@/lib/moments/catalog";
 import {getPersonGalleryPhotos} from "@/lib/gallery/personGallery";
 import Link from "next/link";
@@ -54,7 +55,7 @@ export default async function MomentPage({params,searchParams}:{params:Promise<{
  const photos:MomentPhoto[]=[],seen=new Set<string>(),defaultIds:string[]=[];
  const galleryBuckets=new Set(["legacy-gallery-photos","journal-images","person-photos","home-feed-private"]);
  function add(bucket:ThumbnailBucket,path:string|null|undefined,source:string,automatic=true){
-  if(!galleryBuckets.has(bucket)||!path||photos.length>=240||!/\.(jpe?g|png|webp|avif|heic|heif)$/i.test(path))return;
+  if(!galleryBuckets.has(bucket)||!path||photos.length>=240||!isMemoryPhotoPath(path))return;
   const id=bucket+":"+path;if(seen.has(id))return;
   const url=thumbnailUrl(user!.id,bucket,path,"cover");if(!url)return;
   seen.add(id);photos.push({id,url,source});if(automatic)defaultIds.push(id);
