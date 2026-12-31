@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import {createClient} from "@/utils/supabase/client";
 import {getJournalImageStoragePath,optimizeJournalImage,MAX_JOURNAL_ENTRY_IMAGES} from "@/utils/images/client";
+import { HOME_STICKERS, homeStickerSrc } from "@/lib/home/stickers";
 import "./journal.css";
 
 type Run={text:string;color?:string;line?:string;tags?:string;link?:string;person?:string;kind?:string;size?:string};
@@ -12,7 +13,8 @@ type Entry={id:string;title:string;body:string;entry_date:string|null;created_at
 type Person={id:string;first_name:string;last_name:string|null;display_name:string|null;aliases:string[];profilePhotoUrl:string|null};
 type Props={entries:Entry[];people:Person[];userId:string};
 const colors=["#ff5266","#ff962e","#ffcf23","#9bc732","#17c9bd","#45aaf9","#9751ff","#ef62ca","#c68054","#92a2b8"];
-const stamps="😂 😍 🔥 🤯 🫠 🎉 👀 🥳 🤔 🙄 🤩 😎 💓 🌈 💫 🌻 🦋 🚀 🐝 🍃 🥰 🎈 ⭐ 💖".split(" ");
+const stickerEmoji=["😂","😍","🔥","🤯","🫠","🎉","😭","💀","💯","👏","👀","🫡","🤔","🙄","🤩","😎"];
+const stamps=HOME_STICKERS.map((_,i)=>stickerEmoji[i]);
 const emojis=Array.from("😀😃😄😁😆🥹😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😋😜🤪🤗🤭🤫🤔😐😏😴🥵🥶😎🥳😢😭😤😡🤯😱🥺🫶👏👍🙏💪🙌👋💛💚💙💜🧡💕💔💯💥🌞🌙⭐🌈🌧🌊🌲🌷🌻🐶🐱🐣🦊🐻🐼🦋🍎🍕🍩🎂🍿🎁🎈🎉🏆⚽🎸🚗🚲🏠📚📷");
 const date=(key:string)=>new Date(key+"T12:00:00");
 const key=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
@@ -29,7 +31,12 @@ function safeLink(s:string){try{const u=new URL(s);return /^https?:$/.test(u.pro
 function render(r:Run,images:Photo[]){
  const el=document.createElement(r.link?"a":"span");
  for(const k of ["color","line","tags","link","person","kind","size"] as const)if(r[k])el.dataset[k]=r[k];
- if(r.kind==="photo"){
+ const sticker=r.kind==="stamp" && HOME_STICKERS[stickerEmoji.indexOf(r.text)];
+ if(sticker){
+  const img=document.createElement("img");
+  img.src=homeStickerSrc(sticker[0]);img.alt=sticker[1];img.draggable=false;
+  el.append(img);
+ }else if(r.kind==="photo"){
   const img=document.createElement("img");
   const photo=images.find(i=>i.storage_path===r.text);
   if(photo?.signedUrl)img.src=photo.signedUrl;
@@ -150,7 +157,7 @@ function Book({entries,people,userId,today}:Props&{today:string}){
  return <div className="journal" data-panel={panel}>
  <div className="jmobile">{["Browse","Write","Tools"].map(p=><button key={p} aria-pressed={panel===p} onClick={()=>setPanel(p)}>{p}</button>)}</div>
  <aside className="jleft">
- <div className="jhead"><div><strong>{month.toLocaleString("en-US",{month:"long"})}<br/>{month.getFullYear()}</strong><button onClick={()=>{setTab("Week");open(today)}}>Today</button></div>
+ <div className="jhead"><div><strong>{month.toLocaleString("en-US",{month:"long"})} {month.getFullYear()}</strong><button className="button-primary" onClick={()=>{setTab("Week");open(today)}}>Today</button></div>
  <div className="jcal"><div><button aria-label="Previous month" onClick={()=>setMonth(new Date(first.getFullYear(),first.getMonth()-1,1))}>‹</button>{month.toLocaleString("en-US",{month:"short",year:"numeric"})}<button aria-label="Next month" onClick={()=>setMonth(new Date(first.getFullYear(),first.getMonth()+1,1))}>›</button></div>
  {Array.from("SMTWTFS",(v,i)=><small key={i}>{v}</small>)}
  {Array.from({length:new Date(first.getFullYear(),first.getMonth()+1,0).getDate()},(_,i)=>{
@@ -167,6 +174,78 @@ function Book({entries,people,userId,today}:Props&{today:string}){
 }
 
 type EditorProps=Pick<Props,"people"|"userId">&{day:string;active?:Entry;topics:Set<string>;guests:Set<string>;flush:React.RefObject<()=>Promise<boolean>>;saved:(entry:Entry)=>void;setPanel:(p:string)=>void};
+// Advance to the next explicit line boundary, even across marks or links.
+// Using the caret's visual wrap position would split prose on narrower screens.
+function photoPosition(root:HTMLElement,caret:Range|null){
+ const end=new Range();
+ end.selectNodeContents(root);end.collapse(false);
+ if(!caret||!root.contains(caret.endContainer))return end;
+ const cursor=caret.cloneRange();cursor.collapse(false);
+ const nodes=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+ while(nodes.nextNode()){
+  const node=nodes.currentNode;
+  if(node instanceof HTMLElement){
+   if(node.matches("br,div,p,[data-kind=photo]")&&cursor.comparePoint(node,0)===1){
+    end.setStartBefore(node);end.collapse(true);return end;
+   }
+  }else if(node instanceof Text&&cursor.comparePoint(node,node.length)>=0){
+   const newline=node.data.indexOf("\n",node===cursor.startContainer?cursor.startOffset:0);
+   if(newline>=0){end.setStart(node,newline);end.collapse(true);return end}
+  }
+ }
+ return end;
+}
+
+function SizeControl({item,dirty,dismiss}:{item:HTMLElement;dirty:()=>void;dismiss:()=>void}){
+ const bar=useRef<HTMLDivElement>(null);
+ const dragging=useRef(false);
+ const reposition=useRef(()=>{});
+ const photo=item.dataset.kind==="photo";
+ const limit=photo?Math.min(600,item.closest(".jbody")?.clientWidth||600):180;
+ const value=Math.min(limit,Number(item.dataset.size)||40);
+ useEffect(()=>{
+  const page=item.closest(".jpage");
+  function position(){
+   if(!bar.current||dragging.current)return;
+   if(!item.isConnected){dismiss();return}
+   const r=item.getBoundingClientRect();
+   const bottom=page?.querySelector("footer")?.getBoundingClientRect().top??innerHeight;
+   const top=page?.getBoundingClientRect().top??0;
+   bar.current.hidden=r.top>=bottom||r.bottom<=top;
+   bar.current.style.left=Math.max(6,Math.min(innerWidth-222,r.left+r.width/2-108))+"px";
+   bar.current.style.top=Math.max(top,Math.min(bottom-50,r.bottom+5))+"px";
+  }
+  const observer=new ResizeObserver(position);
+  reposition.current=position;observer.observe(item);position();
+  page?.addEventListener("scroll",position);
+  window.addEventListener("resize",position);
+  return()=>{observer.disconnect();page?.removeEventListener("scroll",position);window.removeEventListener("resize",position)}
+ },[item,dismiss]);
+ function apply(size:number){
+  if(Number(item.dataset.size)===size)return;
+  item.dataset.size=String(size);
+  item.style.setProperty("--size",size+"px");
+  dirty();
+ }
+ function slide(e:React.PointerEvent<HTMLInputElement>){
+  const rect=e.currentTarget.getBoundingClientRect();
+  const fraction=Math.min(1,Math.max(0,(e.clientX-rect.left-9)/(rect.width-18)));
+  apply(Math.round(18+(limit-18)*fraction));
+ }
+ return <div className="jresize" ref={bar}>
+  <input type="range" min="18" max={limit} value={value} aria-label="Resize"
+   onPointerDown={e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    e.preventDefault();dragging.current=true;
+    e.currentTarget.setPointerCapture(e.pointerId);slide(e)
+   }}
+   onPointerMove={e=>{if(dragging.current&&e.currentTarget.hasPointerCapture(e.pointerId))slide(e)}}
+   onLostPointerCapture={()=>{dragging.current=false;reposition.current()}}
+   onChange={e=>apply(Number(e.target.value))}/>
+  <button aria-label="Remove from page" onClick={()=>{item.remove();dismiss();dirty()}}>×</button>
+ </div>
+}
+
 function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:EditorProps){
  const [initial]=useState(()=>active);
  const [eid]=useState(()=>initial?.id||crypto.randomUUID());
@@ -183,7 +262,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  const [input,setInput]=useState("");
  const [chosen,setChosen]=useState<string[]>([]);
  const [item,setItem]=useState<HTMLElement>();
- const [size,setSize]=useState(0);
+
  const title=useRef<HTMLInputElement>(null),root=useRef<HTMLDivElement>(null);
  const ghost=useRef<HTMLElement|null>(null);
  const caret=useRef<Range|null>(null),drag=useRef<{run:Run;source?:HTMLElement}|null>(null);
@@ -194,6 +273,22 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  useEffect(()=>{
   const el=root.current!;
   if(initial)el.replaceChildren(...runsFor(initial).map(r=>render(r,initial.images)));
+  // Round photo rows to the paper grid without stretching the photograph.
+  const sizes=new ResizeObserver(entries=>{
+   for(const entry of entries){
+    const h=entry.contentRect.height;
+    (entry.target as HTMLElement).style.setProperty("--photo-pad",Math.max(8,Math.ceil((h+16)/32)*32-h-8)+"px");
+   }
+  });
+  function observeRows(){
+   sizes.disconnect();
+   el.querySelectorAll('[data-kind="photo"]').forEach(row=>sizes.observe(row));
+  }
+  observeRows();
+  const changes=new MutationObserver(records=>{
+   if(records.some(rec=>[...rec.addedNodes,...rec.removedNodes].some(n=>n instanceof HTMLElement&&n.matches('[data-kind="photo"]'))))observeRows();
+  });
+  changes.observe(el,{childList:true,subtree:true});
   function leave(e:BeforeUnloadEvent){if(revision.current!==written.current||uploading.current)e.preventDefault()}
   function away(e:MouseEvent){
    if(!(e.target as Element).closest(".jpopup,.jsheet,.jtools,.jresize,[data-kind]")){setMenu("");setItem(undefined)}
@@ -205,7 +300,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
    }
   }
   window.addEventListener("beforeunload",leave);document.addEventListener("pointerdown",away);document.addEventListener("click",guard,true);
-  return()=>{clearTimeout(timer.current);window.removeEventListener("beforeunload",leave);document.removeEventListener("pointerdown",away);document.removeEventListener("click",guard,true)}
+  return()=>{changes.disconnect();sizes.disconnect();clearTimeout(timer.current);window.removeEventListener("beforeunload",leave);document.removeEventListener("pointerdown",away);document.removeEventListener("click",guard,true)}
  },[initial]);
  function family(runs:Run[]){return Array.from(new Set([...legacy,...runs.flatMap(r=>r.person&&!r.person.startsWith("@")?[r.person]:[])]))}
  function dirty(){
@@ -301,11 +396,13 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  function endDrag(){ghost.current?.remove();ghost.current=null;drag.current=null}
  function resize(el:HTMLElement){
   if(el.dataset.kind==="mention")return;
-  setMenu("");setItem(el);setSize(Number(el.dataset.size)||40);
+  setMenu("");setItem(el);
  }
  function place(run:Run,r=caret.current,source?:HTMLElement,photos=images){
   if(source?.contains(r?.startContainer||null))return;
-  const el=source||render(run,photos);insert(el,r);setPanel("Write");requestAnimationFrame(()=>resize(el));
+  const el=source||render(run,photos);
+  if(run.kind==="photo")r=photoPosition(root.current!,r);
+  insert(el,r);setPanel("Write");requestAnimationFrame(()=>resize(el));
  }
  async function upload(file:File,r=caret.current){
   if(uploading.current)return;
@@ -333,22 +430,22 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  const matches=people.filter(p=>[...p.aliases,nameOf(p),p.first_name,p.last_name].some(n=>n?.toLowerCase().startsWith(input.toLowerCase())));
  const known=Array.from(guests).filter(n=>n.toLowerCase().startsWith(input.toLowerCase()));
  const activeTags=Array.from(new Set([...topics,...chosen]));
- const rect=item?.isConnected?item.getBoundingClientRect():null;
+
  function style(color:string,line=mark.line){change({color,line});setMenu("style")}
  function palette(list:string[],kind:string){
  return <div className="jgrid">{list.slice(0,more===kind?undefined:12).map(text=>{
  const run={text,kind,size:kind==="stamp"?"56":"28"};
- return <button key={text} draggable onDragStart={e=>{e.dataTransfer.setData("text/plain",text);drag.current={run}}} onDragEnd={endDrag} onClick={()=>place(run)}><span data-kind={kind}>{text}</span></button>
+ return <button key={text} draggable onDragStart={e=>{e.dataTransfer.setData("text/plain",text);drag.current={run}}} onDragEnd={endDrag} onClick={()=>place(run)}>{kind==="stamp"?<img draggable={false} src={homeStickerSrc(HOME_STICKERS[stamps.indexOf(text)][0])} alt={HOME_STICKERS[stamps.indexOf(text)][1]}/>:text}</button>
  })}<button className="jmore" onClick={()=>setMore(more===kind?"":kind)}>{more===kind?"Show less −":"View more ⊕"}</button></div>
  }
 
  return <>
- <section className="jpage" onScroll={()=>{setItem(undefined);setMenu("")}}>
- <div className="jpaper" style={{backgroundColor:design.tint}}>
+ <section className="jpage" onScroll={()=>setMenu("")}>
+ <div className={"jpaper "+design.style} style={{backgroundColor:design.tint}}>
  {userId==="demo"&&<div className="jdemo">Sample journal · Saves in this tab only</div>}
  <time>{date(day).toLocaleDateString("en-US",{dateStyle:"full"})}</time>
- <input className="jtitle" aria-label="Journal title" ref={title} defaultValue={initial?.title} onChange={dirty} placeholder="Give today a title"/>
- <div className={"jbody "+design.style+(design.serif?" serif":"")} ref={root} contentEditable suppressContentEditableWarning role="textbox" aria-label="Journal entry" aria-multiline
+ <input data-field-variant="unstyled" className="jtitle" aria-label="Journal title" ref={title} defaultValue={initial?.title} onChange={dirty} placeholder="Give today a title"/>
+ <div className={"jbody"+(design.serif?" serif":"")} ref={root} contentEditable suppressContentEditableWarning role="textbox" aria-label="Journal entry" aria-multiline
  onInput={()=>{dirty();capture();mention()}} onMouseUp={capture} onTouchEnd={()=>setTimeout(capture,40)} onKeyUp={e=>{if(e.key.startsWith("Arrow")||e.key==="Shift")capture()}}
  onKeyDown={e=>{
  if(e.key==="Escape"){setMenu("");return}
@@ -367,7 +464,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  }}
  onDragStart={e=>{const el=(e.target as Element).closest<HTMLElement>("[data-kind]");if(el){drag.current={run:{text:el.dataset.value||"",...el.dataset},source:el};e.dataTransfer.setData("text/plain",el.dataset.value||"")}}}
  onDragEnd={endDrag}
- onDragOver={e=>{e.preventDefault();const r=point(e.clientX,e.clientY);if(r&&root.current!.contains(r.startContainer)&&drag.current&&!drag.current.source?.contains(r.startContainer)&&!ghost.current?.contains(r.startContainer)){const preview=ghost.current||render(drag.current.run,images);preview.dataset.ghost="";preview.style.opacity=".35";preview.style.pointerEvents="none";ghost.current=preview;r.insertNode(preview)}}}
+ onDragOver={e=>{e.preventDefault();const r=point(e.clientX,e.clientY);if(r&&root.current!.contains(r.startContainer)&&drag.current&&drag.current.run.kind!=="photo"&&!drag.current.source?.contains(r.startContainer)&&!ghost.current?.contains(r.startContainer)){const preview=ghost.current||render(drag.current.run,images);preview.dataset.ghost="";preview.style.opacity=".35";preview.style.pointerEvents="none";ghost.current=preview;r.insertNode(preview)}}}
  onDragLeave={e=>{if(!root.current?.contains(e.relatedTarget as Node))ghost.current?.remove()}}
  onDrop={e=>{e.preventDefault();const r=point(e.clientX,e.clientY);if(r&&ghost.current?.isConnected){r.setStartBefore(ghost.current);r.collapse(true)}ghost.current?.remove();ghost.current=null;if(!r||!root.current!.contains(r.startContainer))return;
  if(drag.current)place(drag.current.run,r,drag.current.source);
@@ -378,21 +475,18 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  const p=people.find(p=>p.id===id);if(!p)return null;
  return <button key={id} title={nameOf(p)+(legacy.includes(id)?" · Remove tag":"")} onClick={()=>{if(legacy.includes(id)){setLegacy(legacy.filter(x=>x!==id));dirty();setIds(ids.filter(x=>x!==id))}}}>{p.profilePhotoUrl?<img src={p.profilePhotoUrl} alt={nameOf(p)}/>:p.first_name[0]}</button>
  })}</div>
- <small role="status">{error||status}</small><button className="jsave" onClick={save}>Save</button></footer>
+ <small role="status">{error||status}</small><button className="button-primary jsave" onClick={save}>Save</button></footer>
  </section>
- <aside className="jtools" onMouseDown={e=>{if((e.target as Element).closest(".jpens"))e.preventDefault()}}>
+ <aside className="jtools">
  <h2>Animated Stickers</h2>{palette(stamps,"stamp")}
  <h2>Emojis</h2>{palette(emojis,"emoji")}
- <h2>Highlighter</h2><div className="jpens">{[0,2,4,3,5,6].map(i=><button key={i} aria-label={"Highlight "+colors[i]} style={{background:colors[i]}} onClick={()=>{if(caret.current&&!caret.current.collapsed){change({color:colors[i]});setPanel("Write")}else setError("Select text first to highlight it.")}}/>)}</div>
  <h2>Images</h2><div className="jphotos"><label className="landscape" title="Add a photo"><input aria-label="Add a photo" type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f)upload(f);e.target.value=""}}/>＋</label>
  {images.map(i=>{const run={kind:"photo",text:i.storage_path,size:"240"};return <button key={i.storage_path} draggable onDragStart={e=>{drag.current={run};e.dataTransfer.setData("text/plain","Photo")}} onDragEnd={endDrag} onClick={()=>place(run)}><img draggable={false} src={i.signedUrl||undefined} alt={i.file_name||"Photo"}/></button>})}</div>
  <h2>Page Styles</h2><div className="jstyles">{["Lined","Graph","Blank"].map(style=><button key={style} aria-pressed={design.style===style} onClick={()=>{setDesign({...design,style});dirty()}}><span className={style}/>{style}</button>)}</div>
  <div className="jtints">{["#ffffff","#ffedef","#fff6d6","#ecf9e4","#e0f7f3","#eaf5ff"].map(tint=><button key={tint} aria-label={"Paper "+tint} aria-pressed={design.tint===tint} style={{background:tint}} onClick={()=>{setDesign({...design,tint});dirty()}}/>)}</div>
  <button onClick={()=>{setDesign({...design,serif:!design.serif});dirty()}}>Aa　{design.serif?"Newsreader":"DM Sans"} ⇄</button>
  </aside>
- {rect&&item&&<div className="jresize" style={{left:Math.max(5,Math.min(innerWidth-200,rect.left+rect.width/2-95)),top:Math.min(innerHeight-55,rect.bottom+4)}}>
- <input type="range" min="18" max={item.dataset.kind==="photo"?600:180} value={size} aria-label="Resize" onChange={e=>{item.dataset.size=e.target.value;item.style.setProperty("--size",e.target.value+"px");setSize(+e.target.value);dirty()}}/>
- <button aria-label="Remove from page" onClick={()=>{item.remove();setItem(undefined);dirty()}}>×</button></div>}
+ {item&&<SizeControl item={item} dirty={dirty} dismiss={()=>setItem(undefined)}/>}
  {menu&&menu!=="tag"&&<div className="jpopup" style={coords} onMouseDown={e=>{if((e.target as Element).tagName!=="INPUT")e.preventDefault()}}>
  {menu==="actions"&&<>
  <button onClick={()=>mark.color?setMenu("style"):change({color:colors[2]})}><b style={{background:mark.color?mark.color+"55":""}}>{mark.color?"A":"✎"}</b>{mark.color?"Style":"Mark"}</button>
@@ -410,7 +504,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  {!input&&!matches.length&&!known.length&&"Type a name"}</div>}
  </div>}
  {menu==="tag"&&<div className="jsheet"><div role="dialog" aria-label="Tag passage">
- <div className="jline"><button onClick={()=>setMenu("")}>×</button>Tag<button className="jsave" aria-label="Confirm tags" onClick={()=>{change({tags:Array.from(new Set([...chosen,input.trim()])).filter(Boolean).join("|")});setMenu("")}}>✓</button></div>
+ <div className="jline"><button onClick={()=>setMenu("")}>×</button>Tag<button className="button-primary jsave" aria-label="Confirm tags" onClick={()=>{change({tags:Array.from(new Set([...chosen,input.trim()])).filter(Boolean).join("|")});setMenu("")}}>✓</button></div>
  {chosen.map(t=><button className="jchip" key={t} onClick={()=>setChosen(chosen.filter(v=>v!==t))}>{t} ×</button>)}
  <form onSubmit={e=>{e.preventDefault();if(input.trim())setChosen(Array.from(new Set([...chosen,input.trim()])));setInput("")}}><input autoFocus value={input} placeholder="Add tag" onChange={e=>setInput(e.target.value.replaceAll("|",""))}/><button>＋</button></form>
  {activeTags.filter(t=>!chosen.includes(t)&&t.toLowerCase().includes(input.toLowerCase())).map(t=><button key={t} className="jresult" onClick={()=>{setChosen([...chosen,t]);setInput("")}}>{t}</button>)}
