@@ -1,3 +1,4 @@
+import {getPersonGalleryPhotos} from "@/lib/gallery/personGallery";
 import Link from "next/link";
 import {notFound,redirect} from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
@@ -39,6 +40,7 @@ export default async function MomentPage({params,searchParams}:{params:Promise<{
  if(account)name=[account.first_name,account.last_name].filter(Boolean).join(" ")||name;
  const tagIds=[...new Set((tags.data??[]).map(t=>t.journal_entry_id))];
  const images=tagIds.length?await sb.from("journal_entry_images").select("storage_path").eq("user_id",user.id).in("journal_entry_id",tagIds).order("created_at",{ascending:false}).limit(100):{data:[]};
+ const direct=personId?await getPersonGalleryPhotos(sb,user.id,personId,100):{photos:[]};
  const photos:MomentPhoto[]=[],seen=new Set<string>();
  function add(bucket:ThumbnailBucket,path:string|null|undefined,source:string){
   if(!path||photos.length>=120||!/\.(jpe?g|png|webp|avif|heic|heif)$/i.test(path))return;
@@ -47,6 +49,7 @@ export default async function MomentPage({params,searchParams}:{params:Promise<{
   seen.add(id);photos.push({id,url,source});
  }
  // Images only, no journal text or private account gallery access.
+ for(const p of direct.photos)add("legacy-gallery-photos",p.storage_path,"Profile gallery photo");
  for(const p of images.data??[])add("journal-images",p.storage_path,"Tagged photograph");
  for(const p of (posts.data??[]) as {image_path:string|null;media_paths?:string[]}[])for(const path of [...(p.media_paths??[]),p.image_path])add("home-feed-private",path,"Shared family photo");
  const avatar=(avatars.data??[])[0] as {photo_path?:string}|undefined;

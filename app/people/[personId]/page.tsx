@@ -1,5 +1,6 @@
 import {normalizeFamilyEdges,sharedSiblingEdges} from "@/lib/family/familyGraph";
 import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
+import {getPersonGalleryPhotos} from "@/lib/gallery/personGallery";
 import DeferredVideo from "@/components/gallery/DeferredVideo";
 import MilestonesTimeline from "@/components/people/MilestonesTimeline";
 import {thumbnailUrl} from "@/utils/images/thumbnail";
@@ -459,6 +460,7 @@ export default async function PersonProfilePage({
   const own=await ownPromise;
   const ownBadges=own?.[0]??[],postedMedia=own?.[1].items??[];
   const galleryImages=((imagesData??[]) as JournalEntryImage[]).slice(0,12);
+  const directGallery=await getPersonGalleryPhotos(supabase,user.id,personId,6);
   const [galleryUrls,history]=await Promise.all([signStoragePaths(supabase,"journal-images",galleryImages.map(i=>i.storage_path),3600),profileHistoryPromise]);
   const profilePhotoHistory=((history.data??[]) as PersonProfilePhoto[]).map(photo=>({...photo,signedUrl:thumbnailUrl(user.id,"person-photos",photo.storage_path,"avatar")}));
   const userName =
@@ -502,7 +504,7 @@ export default async function PersonProfilePage({
         {isPersonDeceased(typedPerson)&&<Link href={`/moments/${personId}?occasion=remembrance`} className="my-5 flex items-center justify-between gap-3 rounded-xl bg-sunshine p-5 text-night-sky"><span><span className="block font-semibold text-xl">Remembering {personName}</span><span className="text-sm">Watch a slideshow of family photographs</span></span><span aria-hidden="true">▶</span></Link>}
         {typedPerson.sharedProfile&&<p className="mt-3 text-sm text-night-sky/70">Connected family profile · Shared account details are shown alongside your own family history.</p>}
         <nav aria-label="Profile sections" className="my-5 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-bold text-forest">
-          { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><a key={id} href={`#${id}`} className="hover:underline">{label}</a>) }
+          { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><Link key={id} href={id==="photos"?`/people/${personId}/photos`:`#${id}`} className="hover:underline">{label}</Link>) }
         </nav>
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-6">
@@ -522,9 +524,10 @@ export default async function PersonProfilePage({
                </InfoCard>
             </div>
             <div id="photos" className="scroll-mt-24"><InfoCard title="Photo gallery">
-              {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={thumbnailUrl(user.id,"journal-images",i.storage_path)!} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : <EmptyState>Photographs from memories tagged with this person will appear here.</EmptyState>}
+              {directGallery.photos.length>0&&<div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{directGallery.photos.map(photo=><Link href={`/people/${personId}/photos`} key={photo.id}><img src={thumbnailUrl(user.id,"legacy-gallery-photos",photo.storage_path)!} alt={photo.file_name} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover"/></Link>)}</div>}
+              {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={thumbnailUrl(user.id,"journal-images",i.storage_path)!} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : directGallery.photos.length===0?<EmptyState>Add photographs to this person’s gallery, or tag them in existing memories.</EmptyState>:null}
               {isOwnProfile&&postedMedia.length>0&&<><h3 className="mt-5 text-lg font-semibold">From your posts</h3><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{postedMedia.slice(0,12).map(m=>m.video?<DeferredVideo key={m.path} src={m.url} className="aspect-[4/3] w-full rounded-lg object-cover"/>:<a key={m.path} href={m.url} target="_blank" rel="noreferrer"><img src={thumbnailUrl(user.id,"home-feed-private",m.path)!} loading="lazy" decoding="async" width={480} height={480} alt="Photo shared in your feed" className="aspect-[4/3] w-full rounded-lg object-cover"/></a>)}</div></>}
-              <Link href={isOwnProfile?"/profile/gallery":"/journal"} className="home-link mt-4 block">{isOwnProfile?"Open full gallery →":"Open Journal →"}</Link>
+              <div className="mt-4 flex flex-wrap items-center gap-3"><Link href={`/people/${personId}/photos`} className="rounded-full bg-sky px-5 py-2.5 text-sm font-semibold text-night-sky">+ Add photos</Link><Link href={`/people/${personId}/photos`} className="home-link">Open photo gallery →</Link>{isOwnProfile&&<Link href="/profile/gallery" className="home-link">View all account media →</Link>}</div>
             </InfoCard></div>
             {isOwnProfile&&<FullTrophyCase items={ownBadges}/>}
             <InfoCard title="Stories & memories">
