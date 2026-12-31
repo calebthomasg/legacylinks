@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
+import MemorySharePanel from "./MemorySharePanel";
 import {createClient} from "@/utils/supabase/client";
 import {MOMENT_TRACKS,momentTrack,parseMemoryMoment,photoRef,type SharedMemoryMoment,type MomentTrackId} from "@/lib/moments/catalog";
 import {DEFAULT_PHOTOS,MAX_PHOTOS,makeTimeline,momentFrameAt} from "@/lib/moments/timeline";
@@ -9,6 +10,7 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
  const initialIds=()=>shared?.version?shared.photos.map(p=>p.bucket+":"+p.path).filter(id=>photos.some(p=>p.id===id)):defaultIds.slice(0,DEFAULT_PHOTOS);
  const [ids,setIds]=useState(initialIds),[savedIds,setSavedIds]=useState(initialIds);
  const [version,setVersion]=useState(shared?.version??0),[trackId,setTrackId]=useState<MomentTrackId>(momentTrack(shared?.trackId).id),[savedTrack,setSavedTrack]=useState<MomentTrackId>(momentTrack(shared?.trackId).id);
+ const [sharing,setSharing]=useState(false);
  const [saving,setSaving]=useState(false),[saveMessage,setSaveMessage]=useState(""),[conflict,setConflict]=useState(false);
  const track=momentTrack(trackId),dirty=version===0||trackId!==savedTrack||JSON.stringify(ids)!==JSON.stringify(savedIds);
  const [updatedAt,setUpdatedAt]=useState(shared?.updatedAt);
@@ -69,11 +71,13 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
   </div>
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div><p className="text-sm text-night-sky/70">{chosen.length} photos · {clock(timeline.total)} · {track.title}</p><p className="mt-1 text-xs text-night-sky/65">{version>0?(dirty?"Unsaved changes":`Family version ${version}`):"Not yet saved for family"}{updatedAt&&!dirty?" · Updated "+new Date(updatedAt).toLocaleDateString():""}</p></div>
-   <div className="flex flex-wrap gap-2"><button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>{setEditing(!editing);setPlaying(false);auditionRef.current?.pause();}} disabled={saving}>{editing?"Done editing":"Edit slideshow"}</button>
+   <div className="flex flex-wrap gap-2"><button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>{setEditing(!editing);setSharing(false);setPlaying(false);auditionRef.current?.pause();}} disabled={saving}>{editing?"Done editing":"Edit slideshow"}</button>
    {shared&&<button className={control} disabled={saving||!dirty||!chosen.length||conflict} onClick={()=>void saveForFamily()}>{saving?"Saving…":"Save for family"}</button>}
-   {version>0&&<button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>void copyFamilyLink()}>Copy family link</button>}</div>
+   {version>0&&<button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>void copyFamilyLink()}>Copy family link</button>}
+   {shared&&<button className={control} disabled={dirty||!chosen.length||saving||conflict||editing} onClick={()=>{setPlaying(false);auditionRef.current?.pause();setSharing(!sharing);}}>{sharing?"Close sharing":"Share memory"}</button>}</div>
   </div>
   {saveMessage&&<div role="status" className="rounded-lg bg-white p-3 text-sm text-night-sky">{saveMessage}{conflict&&<button className="ml-2 font-semibold underline" onClick={()=>window.location.reload()}>Reload latest (discard draft)</button>}</div>}
+  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} deceased={deceased}/>}
   {editing&&<div className="space-y-4 rounded-xl bg-white p-4 sm:p-6">
    <h2 className="text-xl font-semibold">Soundtrack</h2>
    <div className="grid gap-2 sm:grid-cols-2">{MOMENT_TRACKS.map(t=><button type="button" key={t.id} aria-pressed={trackId===t.id} disabled={saving} onClick={()=>chooseTrack(t.id)} className={`rounded-lg border p-3 text-left transition ${trackId===t.id?"border-night-sky bg-sunshine/30":"border-night-sky/10 hover:bg-sand"}`}><span className="block font-semibold">{t.title}</span><span className="block text-sm text-night-sky/70">{t.mood}</span><span className="block text-xs text-night-sky/65">{t.description}{t.seconds?" · "+clock(t.seconds):""}</span></button>)}</div>

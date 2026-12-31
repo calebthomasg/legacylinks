@@ -250,6 +250,8 @@ export function ProfileHeader({
   const [cropError,setCropError]=useState("");
   const canManageProfilePhoto=canEdit&&(!person.linked_user_id||person.linked_user_id===userId||isDeceased);
   const [showPhotoHistory, setShowPhotoHistory] = useState(false);
+  const photoOptionsRef=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{if(showPhotoHistory&&photoOptionsRef.current&&!photoOptionsRef.current.open)photoOptionsRef.current.showModal();},[showPhotoHistory]);
   const [failedProfilePhotoUrl,setFailedProfilePhotoUrl]=useState<string|null>(null);
   const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
   const [isRepositioning, setIsRepositioning] = useState(false);
@@ -452,7 +454,7 @@ export function ProfileHeader({
       if(downloadError||!blob)throw new Error("Original photo unavailable");
       const initialCrop=history?.source_storage_path?normalizeCrop({x:Number(history.crop_x??.5),y:Number(history.crop_y??.5),zoom:Number(history.crop_zoom??1)}):{...DEFAULT_PHOTO_CROP};
       setCropDraft({blob,file:null,sourcePath,name:history?.file_name||sourcePath.split("/").pop()||"Profile photo",initialCrop});
-    }catch{setMessage("Could not load the original profile photo. Please try again or choose a new photo.");}
+    }catch{setMessage("Could not load the original profile photo. You can choose a new one using the pencil menu.");setShowPhotoHistory(true);}
     finally{setIsSavingProfilePhoto(false);}
   }
 
@@ -651,10 +653,11 @@ export function ProfileHeader({
                 />
                 <button
                   type="button"
-                  onClick={() => person.profile_photo_path?void adjustCurrentProfilePhoto():profileInputRef.current?.click()}
+                  onClick={() => person.profile_photo_path?setShowPhotoHistory(current=>!current):profileInputRef.current?.click()}
                   disabled={isSavingProfilePhoto}
                   className="absolute inset-0 z-20 flex items-center justify-center rounded-full bg-night-sky/55 text-4xl font-black text-white opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={person.profile_photo_path?"Adjust profile photo crop":"Upload profile photo"}
+                  aria-expanded={person.profile_photo_path?showPhotoHistory:undefined}
+                  aria-label={person.profile_photo_path?"Edit profile photo":"Upload profile photo"}
                 >
                   {person.profile_photo_path?<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg>:"+"}
                 </button>
@@ -733,17 +736,6 @@ export function ProfileHeader({
               </button>
             )}
 
-            {canManageProfilePhoto&&person.profile_photo_path&&<button type="button" disabled={isSavingProfilePhoto} onClick={()=>void adjustCurrentProfilePhoto()} className="button-secondary">Adjust crop</button>}
-            {canManageProfilePhoto&&<button type="button" disabled={isSavingProfilePhoto} onClick={()=>profileInputRef.current?.click()} className="button-secondary">{person.profile_photo_path?"Change photo":"Add photo"}</button>}
-            {canManageProfilePhoto && profilePhotoHistory.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowPhotoHistory((current) => !current)}
-                className="button-secondary"
-              >
-                Photo history
-              </button>
-            )}
 
             {isDeceased && (
               <button type="button" disabled className="button-secondary">
@@ -761,10 +753,10 @@ export function ProfileHeader({
         )}
 
         {canManageProfilePhoto && showPhotoHistory && (
-          <div className="mt-6 rounded-2xl border border-night-sky/10 bg-sand/55 p-4">
-            <p className="text-sm font-semibold text-night-sky">
-              Previous profile photos
-            </p>
+          <dialog ref={photoOptionsRef} onCancel={e=>{e.preventDefault();setShowPhotoHistory(false);}} aria-label="Edit profile photo" className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,440px)] overflow-auto rounded-xl bg-white p-5 text-night-sky shadow-xl backdrop:bg-night-sky/60">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-night-sky">Edit profile photo</p><button type="button" aria-label="Close photo options" onClick={()=>setShowPhotoHistory(false)} className="text-xl px-3">×</button></div>
+            <div className="mt-2 flex flex-wrap gap-4 text-sm font-semibold"><button type="button" disabled={isSavingProfilePhoto} onClick={()=>{setShowPhotoHistory(false);void adjustCurrentProfilePhoto();}} className="underline">Adjust framing</button><button type="button" disabled={isSavingProfilePhoto} onClick={()=>{photoOptionsRef.current?.close();setShowPhotoHistory(false);profileInputRef.current?.click();}} className="underline">Choose another photo</button></div>
+            {profilePhotoHistory.length>0&&<p className="mt-4 text-sm font-medium">Previous photos</p>}
             <div className="mt-3 flex flex-wrap gap-3">
               {profilePhotoHistory.map((photo) => (
                 <button
@@ -796,7 +788,7 @@ export function ProfileHeader({
                 </button>
               ))}
             </div>
-          </div>
+          </dialog>
         )}
       </div>
     </header>
