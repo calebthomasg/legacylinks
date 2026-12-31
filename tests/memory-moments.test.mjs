@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeTimeline,slideIndexAt,SLIDE_PATTERN,DEFAULT_PHOTOS,MAX_PHOTOS} from '../lib/moments/timeline.ts';
-test('the fixed rhythm repeats exactly',()=>{const t=makeTimeline(Array.from({length:18},(_,i)=>i));assert.deepEqual(t.slides.map(s=>s.seconds),[...SLIDE_PATTERN,...SLIDE_PATTERN]);assert.equal(t.photoSeconds,32);});
-test('default 22 photos plus outro is 46 seconds',()=>{const t=makeTimeline(Array.from({length:DEFAULT_PHOTOS},(_,i)=>i));assert.equal(t.total,46);assert.equal(slideIndexAt(t,4),1);assert.equal(slideIndexAt(t,44),-1);});
+import {makeTimeline,slideIndexAt,momentFrameAt,SLIDE_PATTERN,DEFAULT_PHOTOS,MAX_PHOTOS} from '../lib/moments/timeline.ts';
+test('the fixed rhythm repeats exactly, minimum one second',()=>{const t=makeTimeline(Array.from({length:18},(_,i)=>i));assert.deepEqual(t.slides.map(s=>s.seconds),[...SLIDE_PATTERN,...SLIDE_PATTERN]);assert.equal(t.photoSeconds,36);assert.equal(Math.min(...SLIDE_PATTERN),1);});
+test('default 21 photos plus outro is 46 seconds',()=>{const t=makeTimeline(Array.from({length:DEFAULT_PHOTOS},(_,i)=>i));assert.equal(t.total,46);assert.equal(slideIndexAt(t,4),1);assert.equal(slideIndexAt(t,44),-1);});
 test('no photos means no video; sparse galleries are not duplicated',()=>{assert.equal(makeTimeline([]).total,0);assert.equal(makeTimeline(['one']).total,6);});
 test('reordered photos retain timing by position and max count is bounded',()=>{const t=makeTimeline(['b','a']);assert.deepEqual(t.slides.map(s=>[s.photo,s.seconds]),[['b',4],['a',2]]);assert.equal(makeTimeline(Array(100).fill('photo')).slides.length,MAX_PHOTOS);});
+test('crossfade preserves previous frame at transition start, then fades smoothly',()=>{const t=makeTimeline(['a','b']);const a=momentFrameAt(t,4),b=momentFrameAt(t,4.4),c=momentFrameAt(t,4.8);assert.equal(a.previousIndex,0);assert.equal(a.opacity,0);assert.ok(Math.abs(b.opacity-.5)<1e-10);assert.equal(c.opacity,1);});
+test('motion never scales past the player bounds',()=>{const t=makeTimeline(Array(21).fill('photo'));for(let i=0;i<=4600;i++){const f=momentFrameAt(t,i/100);assert.ok(f.scale>=.90&&f.scale<=1);assert.ok(f.opacity>=0&&f.opacity<=1);}});
+test('logo ending crossfades and scales over final two seconds',()=>{const t=makeTimeline(['a']);const a=momentFrameAt(t,4),b=momentFrameAt(t,4.5),c=momentFrameAt(t,6);assert.equal(a.outro,true);assert.equal(a.opacity,0);assert.equal(a.previousIndex,0);assert.equal(b.opacity,.5);assert.equal(c.opacity,1);assert.equal(c.logoScale,1);});

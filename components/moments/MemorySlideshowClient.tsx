@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {DEFAULT_PHOTOS,MAX_PHOTOS,makeTimeline,slideIndexAt} from "@/lib/moments/timeline";
+import {DEFAULT_PHOTOS,MAX_PHOTOS,makeTimeline,momentFrameAt} from "@/lib/moments/timeline";
 export type MomentPhoto={id:string;url:string;source:string};
 const clock=(n:number)=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
 export default function MemorySlideshowClient({name,photos}:{name:string;photos:MomentPhoto[]}){
@@ -10,11 +10,14 @@ export default function MemorySlideshowClient({name,photos}:{name:string;photos:
  const [elapsed,setElapsed]=useState(0),[playing,setPlaying]=useState(false),[editing,setEditing]=useState(false);
  const elapsedRef=useRef(0),audioRef=useRef<HTMLAudioElement>(null);
  const [music,setMusic]=useState(true);
- const index=slideIndexAt(timeline,elapsed),slide=timeline.slides[index],next=timeline.slides[index+1];
- const outro=!!chosen.length&&elapsed>=timeline.photoSeconds;
+ const visual=momentFrameAt(timeline,elapsed),index=visual.index,slide=timeline.slides[index],previous=timeline.slides[visual.previousIndex];
+ const outro=visual.outro;
+ const upcomingUrls=outro?"":timeline.slides.slice(Math.max(0,index+1),Math.max(0,index+1)+2).map(s=>s.photo.url).join("\n");
+ const [reducedMotion,setReducedMotion]=useState(false);
+ useEffect(()=>{const mq=window.matchMedia("(prefers-reduced-motion: reduce)");const update=()=>setReducedMotion(mq.matches);update();mq.addEventListener("change",update);return()=>mq.removeEventListener("change",update);},[]);
  function seek(t:number){const value=Math.max(0,Math.min(t,timeline.total));elapsedRef.current=value;setElapsed(value);const a=audioRef.current;if(a&&Number.isFinite(a.duration)&&a.duration>0)a.currentTime=value%a.duration;}
  useEffect(()=>{if(!playing)return;let frame=0,last=performance.now();function tick(now:number){const value=Math.min(timeline.total,elapsedRef.current+(now-last)/1000);last=now;elapsedRef.current=value;setElapsed(value);if(audioRef.current)audioRef.current.volume=Math.max(0,Math.min(.85,(timeline.total-value)/2*.85));if(value>=timeline.total){setPlaying(false);return;}frame=requestAnimationFrame(tick);}frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);},[playing,timeline.total]);
- useEffect(()=>{if(next?.photo.url){const image=new Image();image.src=next.photo.url;}},[next?.photo.url]);
+ useEffect(()=>{for(const url of upcomingUrls.split("\n").filter(Boolean)){const image=new Image();image.src=url;void image.decode().catch(()=>{});}},[upcomingUrls]);
  useEffect(()=>{const a=audioRef.current;if(!a)return;if(!playing||!music)a.pause();else{if(Number.isFinite(a.duration)&&a.duration>0)a.currentTime=elapsedRef.current%a.duration;void a.play().catch(()=>{});}},[playing,music]);
  function start(){if(elapsed>=timeline.total)seek(0);if(music){const a=audioRef.current;if(a){a.volume=.85;void a.play().catch(()=>{});}}setPlaying(true);}
  function change(nextIds:string[]){setPlaying(false);seek(0);setIds(nextIds);}
@@ -23,9 +26,12 @@ export default function MemorySlideshowClient({name,photos}:{name:string;photos:
  return <section className="space-y-5">
   <audio ref={audioRef} src="/audio/moments/first-light-preview.mp3" preload="none" loop/>
   <div className="overflow-hidden rounded-xl bg-night-sky text-white">
-   <div className="relative grid aspect-video place-items-center overflow-hidden">
-    {slide?<img key={slide.photo.id} src={slide.photo.url} alt={"Photo of "+name} className="h-full w-full object-contain moment-photo" style={{animationDuration:Math.min(.35,slide.seconds*.35)+"s"}}/>:outro?<div className="moment-outro rounded-xl bg-white px-6 py-5"><img src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" className="w-52 max-w-full sm:w-72"/></div>:<p className="max-w-xs px-4 text-center">No available photos yet. Add and tag photos to create a memory slideshow.</p>}
-    {!playing&&chosen.length>0&&!outro&&<button type="button" aria-label="Play slideshow" onClick={start} className="absolute grid h-14 w-14 place-items-center rounded-full bg-white/95 text-2xl text-night-sky shadow">▶</button>}
+   <div className="moment-stage relative isolate aspect-video w-full overflow-hidden bg-night-sky">
+    {previous&&visual.opacity<1&&<div key={previous.photo.id} className="moment-layer" aria-hidden="true"><img src={previous.photo.url} alt="" className="moment-photo" style={{transform:"scale(1)"}}/></div>}
+    {slide&&<div key={slide.photo.id} className="moment-layer" style={{opacity:reducedMotion?1:visual.opacity}}><img src={slide.photo.url} alt={"Photo of "+name} className="moment-photo" style={{transform:`scale(${reducedMotion?1:visual.scale})`}}/></div>}
+    {outro&&<div className="moment-layer moment-outro" style={{opacity:reducedMotion?1:visual.opacity}}><img src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" className="w-52 max-w-[70%] sm:w-72" style={{transform:`scale(${reducedMotion?1:visual.logoScale})`}}/></div>}
+    {!chosen.length&&<div className="absolute inset-0 grid place-items-center"><p className="max-w-xs px-4 text-center">No available photos yet. Add and tag photos to create a memory slideshow.</p></div>}
+    {!playing&&chosen.length>0&&!outro&&<button type="button" aria-label="Play slideshow" onClick={start} className="absolute left-1/2 top-1/2 z-10 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-2xl text-night-sky shadow">▶</button>}
    </div>
    <div className="flex flex-wrap items-center gap-3 px-4 py-4">
     <button type="button" className={control} disabled={!chosen.length} onClick={()=>playing?setPlaying(false):start()}>{playing?"Pause":outro?"Replay":"Play"}</button>
@@ -46,6 +52,11 @@ export default function MemorySlideshowClient({name,photos}:{name:string;photos:
    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{photos.filter(p=>!ids.includes(p.id)).map(p=><button key={p.id} disabled={ids.length>=MAX_PHOTOS} onClick={()=>change([...ids,p.id])} className="overflow-hidden rounded-lg border border-night-sky/10 text-left"><img loading="lazy" src={p.url} alt="" className="aspect-video w-full object-cover"/><span className="block p-2 text-sm">+ {p.source}</span></button>)}</div>
   </div>}
   <p className="text-sm text-night-sky/65">Soundtrack: First Light (original preview track). Shared saving, the music library and video sharing are not yet available.</p>
-  <style jsx>{`.moment-photo{animation:moment-fade ease-out both}.moment-outro{animation:moment-brand 1.7s ease-out both}@keyframes moment-fade{from{opacity:.3;transform:scale(1.015)}to{opacity:1;transform:scale(1)}}@keyframes moment-brand{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}@media(prefers-reduced-motion:reduce){.moment-photo,.moment-outro{animation:none!important}}`}</style>
+  <style jsx>{`
+   .moment-stage{height:auto;min-width:0;min-height:0;aspect-ratio:16/9}
+   .moment-layer{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;background:var(--moment-bg,#10213f)}
+   .moment-photo{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;transform-origin:center;will-change:transform}
+   .moment-outro{background:#fff}
+  `}</style>
  </section>
 }
