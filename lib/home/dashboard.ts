@@ -6,7 +6,7 @@ export type HomePerson = {
 export type JournalDay = {id:string;title:string;entry_date:string|null;created_at:string};
 export type LifeDate = {id:string;person_id:string;event_type:string;title:string;event_date:string|null};
 export type ConnectedBirthday = {account_id:string;display_name:string;birth_month:number;birth_day:number};
-export type SpecialDate = {id:string;personId:string|null;label:string;kind:"birthday"|"remembrance"|"anniversary";date:string;days:number};
+export type SpecialDate = {id:string;personId:string|null;accountId?:string;label:string;kind:"birthday"|"remembrance"|"anniversary";date:string;days:number};
 export type Trophy = {key:string;title:string;description:string;icon:"journal"|"photos"|"trail"|"family";earned:boolean;current:number;target:number;earnedAt?:string;challenge?:boolean};
 export function personName(p:Pick<HomePerson,"display_name"|"first_name"|"last_name">) {
  return p.display_name || [p.first_name,p.last_name].filter(Boolean).join(" ") || "Family member";
@@ -39,8 +39,8 @@ export function upcomingDates(people:HomePerson[],events:LifeDate[],today:string
  const lookup=new Map(people.map(p=>[p.id,p]));
  const shared=new Map(connected.map(p=>[p.account_id,p]));
  const birthdays=new Set<string>();
- function add(id:string,personId:string|null,label:string,kind:SpecialDate["kind"],value:string|null){
-  if(!value)return; const next=nextOccurrence(value,today);if(next&&next.days<=365)result.push({id,personId,label,kind,...next});
+ function add(id:string,personId:string|null,label:string,kind:SpecialDate["kind"],value:string|null,accountId?:string){
+  if(!value)return; const next=nextOccurrence(value,today);if(next&&next.days<=365)result.push({id,personId,...(accountId?{accountId}:{}),label,kind,...next});
  }
  // Calendar dates are supplied without a birth year. Use a synthetic leap year for recurrence only.
  function sharedDate(p:ConnectedBirthday){
@@ -61,7 +61,7 @@ export function upcomingDates(people:HomePerson[],events:LifeDate[],today:string
  }
  for(const p of connected){
   if(!birthdays.has(p.account_id)){
-   const value=sharedDate(p);if(value){add("birth-"+p.account_id,null,p.display_name+"’s birthday","birthday",value);birthdays.add(p.account_id);}
+   const value=sharedDate(p);if(value){add("birth-"+p.account_id,null,p.display_name+"’s birthday","birthday",value,p.account_id);birthdays.add(p.account_id);}
   }
  }
  const anniversaries=new Set<string>();
