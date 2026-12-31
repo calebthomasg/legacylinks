@@ -42,7 +42,7 @@ export default async function MomentPage({params,searchParams}:{params:Promise<{
  const [names,avatars,history,tags,posts,ownGallery]=await Promise.all([
   accountId?sb.rpc("read_chat_names",{user_ids:[accountId]}):Promise.resolve({data:[]}),
   accountId?sb.rpc("read_chat_profile_photos",{user_ids:[accountId]}):Promise.resolve({data:[]}),
-  personId?sb.from("person_profile_photos").select("storage_path").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(24):Promise.resolve({data:[]}),
+  personId?sb.from("person_profile_photos").select("storage_path,source_storage_path").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(24):Promise.resolve({data:[]}),
   personId?sb.from("journal_entry_people").select("journal_entry_id").eq("person_id",personId).eq("tagged_by_user_id",user.id).order("created_at",{ascending:false}).limit(80):Promise.resolve({data:[]}),
   accountId?sb.from("home_feed_posts").select("image_path,media_paths").eq("author_id",accountId).order("created_at",{ascending:false}).limit(60):Promise.resolve({data:[]}),
   sb.from("person_gallery_photos").select("storage_path").eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(100)
@@ -67,8 +67,9 @@ export default async function MomentPage({params,searchParams}:{params:Promise<{
  for(const p of images.data??[])add("journal-images",p.storage_path,"Tagged photograph");
  for(const p of (posts.data??[]) as {image_path:string|null;media_paths?:string[]}[])for(const path of [...(p.media_paths??[]),p.image_path])add("home-feed-private",path,"Shared family photo");
  const avatar=(avatars.data??[])[0] as {photo_path?:string}|undefined;
- add("person-photos",avatar?.photo_path,"Current profile photo");add("person-photos",personPhoto,"Tree profile photo");
- for(const p of history.data??[])add("person-photos",p.storage_path,"Profile photo history");
+ const originals=new Map((history.data??[]).map(p=>[p.storage_path,p.source_storage_path||p.storage_path]));
+ add("person-photos",avatar?.photo_path?(originals.get(avatar.photo_path)??avatar.photo_path):null,"Current profile photo");add("person-photos",personPhoto?(originals.get(personPhoto)??personPhoto):null,"Tree profile photo");
+ for(const p of history.data??[])add("person-photos",p.source_storage_path||p.storage_path,"Profile photo history");
  for(const p of ownGallery.data??[])add("legacy-gallery-photos",p.storage_path,"From your photo gallery",false);
  const viewerName=[viewer?.first_name,viewer?.last_name].filter(Boolean).join(" ")||"LegacyLink";
  return <AppShell active="home" userName={viewerName} userEmail={user.email} profileHref={profileHref} contentClassName="bg-sand">

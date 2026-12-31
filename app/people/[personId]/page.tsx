@@ -111,6 +111,10 @@ type PersonDocument = {
 type PersonProfilePhoto = {
   id: string;
   storage_path: string;
+  source_storage_path?:string|null;
+  crop_x?:number|null;
+  crop_y?:number|null;
+  crop_zoom?:number|null;
   file_name: string | null;
   is_current: boolean;
   created_at: string;
@@ -343,7 +347,7 @@ export default async function PersonProfilePage({
   const profilePhotoUrl=thumbnailUrl(user.id,"person-photos",photoPath(typedPerson),"avatar");
   const coverPhotoUrl=thumbnailUrl(user.id,"person-cover-photos",typedPerson.cover_photo_path,"cover");
 
-  const profileHistoryPromise=Promise.resolve(canEdit?supabase.from("person_profile_photos").select("id,storage_path,file_name,is_current,created_at").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(12):{data:[]});
+  const profileHistoryPromise=Promise.resolve(canEdit?supabase.from("person_profile_photos").select("id,storage_path,file_name,is_current,created_at,source_storage_path,crop_x,crop_y,crop_zoom").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(12):{data:[]});
   const relationshipsDataPromise=Promise.resolve(supabase
     .from("family_relationships")
     .select("id, person_id, related_person_id, relationship_type, nickname")

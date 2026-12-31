@@ -4,7 +4,9 @@ import Image from "next/image";
 import {displaySyncedBirthday,type SyncMetadata} from "@/lib/family/profileSync";
 import {lifeEventTitle,upsertLifeEvent} from "@/utils/people/lifeEvents.mjs";
 import {canonicalUploadExtension} from "@/utils/images/imageFormats";
-import { ensureProfileThumbnail, removeProfilePhotoFiles, uploadProfilePhotoFiles } from "@/utils/images/client";
+import { DEFAULT_PHOTO_CROP,normalizeCrop,type PhotoCrop } from "@/utils/images/photoCrop";
+import ProfilePhotoCrop from "@/components/people/ProfilePhotoCrop";
+import { ensureProfileThumbnail, uploadProfilePhotoFiles } from "@/utils/images/client";
 import Link from "next/link";
 import {
   useRef,
@@ -63,6 +65,10 @@ export type ProfilePhotoHistoryItem = {
   is_current: boolean;
   created_at: string;
   signedUrl: string | null;
+  source_storage_path?:string|null;
+  crop_x?:number|null;
+  crop_y?:number|null;
+  crop_zoom?:number|null;
 };
 
 export type AlternateName = {
@@ -240,6 +246,9 @@ export function ProfileHeader({
   const [message, setMessage] = useState("");
   const [isSavingCover, setIsSavingCover] = useState(false);
   const [isSavingProfilePhoto, setIsSavingProfilePhoto] = useState(false);
+  const [cropDraft,setCropDraft]=useState<{blob:Blob;file:File|null;sourcePath:string|null;name:string;initialCrop:PhotoCrop}|null>(null);
+  const [cropError,setCropError]=useState("");
+  const canManageProfilePhoto=canEdit&&(!person.linked_user_id||person.linked_user_id===userId||isDeceased);
   const [showPhotoHistory, setShowPhotoHistory] = useState(false);
   const [failedProfilePhotoUrl,setFailedProfilePhotoUrl]=useState<string|null>(null);
   const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
@@ -421,117 +430,69 @@ export function ProfileHeader({
     router.refresh();
   }
 
-  async function uploadProfilePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
+  function chooseProfilePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file=event.target.files?.[0]??null;
+    event.target.value="";
+    if(!file||!canManageProfilePhoto)return;
+    setMessage("");setCropError("");
+    if(!getSafeImagePath(userId,person.id,file)){setMessage("Please choose a supported image file.");return;}
+    if(file.size>50*1024*1024){setMessage("Please choose an image smaller than 50 MB.");return;}
+    setCropDraft({blob:file,file,sourcePath:null,name:file.name,initialCrop:{...DEFAULT_PHOTO_CROP}});
+  }
 
-    if (!file) return;
+  async function adjustCurrentProfilePhoto() {
+    if(!canManageProfilePhoto||!person.profile_photo_path||isSavingProfilePhoto)return;
+    setIsSavingProfilePhoto(true);setMessage("");setCropError("");
+    try{
+      const {data:history,error}=await supabase.from("person_profile_photos").select("storage_path,source_storage_path,file_name,crop_x,crop_y,crop_zoom").eq("person_id",person.id).eq("uploaded_by_user_id",userId).eq("storage_path",person.profile_photo_path).order("created_at",{ascending:false}).limit(1).maybeSingle();
+      if(error)throw error;
+      const sourcePath=history?.source_storage_path||person.profile_photo_path;
+      if(sourcePath.split("/")[0]!==userId)throw new Error("Profile original is not owned by you");
+      const {data:blob,error:downloadError}=await supabase.storage.from("person-photos").download(sourcePath);
+      if(downloadError||!blob)throw new Error("Original photo unavailable");
+      const initialCrop=history?.source_storage_path?normalizeCrop({x:Number(history.crop_x??.5),y:Number(history.crop_y??.5),zoom:Number(history.crop_zoom??1)}):{...DEFAULT_PHOTO_CROP};
+      setCropDraft({blob,file:null,sourcePath,name:history?.file_name||sourcePath.split("/").pop()||"Profile photo",initialCrop});
+    }catch{setMessage("Could not load the original profile photo. Please try again or choose a new photo.");}
+    finally{setIsSavingProfilePhoto(false);}
+  }
 
-    setIsSavingProfilePhoto(true);
-    setMessage("");
-
-    const storagePath = getSafeImagePath(userId, person.id, file);
-    if (!storagePath) {setMessage("Please choose a supported image file.");setIsSavingProfilePhoto(false);return;}
-    const { error: uploadError } = await uploadProfilePhotoFiles(supabase, storagePath, file);
-
-    if (uploadError) {
-      setMessage(uploadError.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    const { error: resetError } = await supabase
-      .from("person_profile_photos")
-      .update({ is_current: false })
-      .eq("person_id", person.id)
-      .eq("uploaded_by_user_id", userId);
-
-    if (resetError) {
-      await removeProfilePhotoFiles(supabase, storagePath);
-      setMessage(resetError.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    const { error: insertError } = await supabase
-      .from("person_profile_photos")
-      .insert({
-        person_id: person.id,
-        uploaded_by_user_id: userId,
-        storage_path: storagePath,
-        file_name: file.name,
-        is_current: true,
-      });
-
-    if (insertError) {
-      await removeProfilePhotoFiles(supabase, storagePath);
-      setMessage(insertError.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    const { error } = await supabase
-      .from("people")
-      .update({
-        profile_photo_path: storagePath,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", person.id);
-
-    if (error) {
-      setMessage(error.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    setIsSavingProfilePhoto(false);
-    router.refresh();
+  async function saveProfileCrop(avatar:Blob,crop:PhotoCrop) {
+    if(!cropDraft||!canManageProfilePhoto||isSavingProfilePhoto)return;
+    setIsSavingProfilePhoto(true);setCropError("");
+    let sourcePath=cropDraft.sourcePath;
+    try{
+      if(!sourcePath){
+        if(!cropDraft.file)throw new Error("Original file missing");
+        sourcePath=getSafeImagePath(userId,person.id,cropDraft.file);
+        if(!sourcePath)throw new Error("Unsupported image");
+        const result=await supabase.storage.from("person-photos").upload(sourcePath,cropDraft.file,{cacheControl:"31536000",contentType:cropDraft.file.type||undefined,upsert:false});
+        if(result.error)throw result.error;
+        // Re-use an already uploaded original if avatar upload or save needs retrying.
+        setCropDraft(d=>d?{...d,sourcePath}:d);
+      }
+      const avatarPath=`${userId}/${person.id}/${crypto.randomUUID()}.jpg`;
+      const cropFile=new File([avatar],"profile-crop.jpg",{type:"image/jpeg"});
+      const uploaded=await uploadProfilePhotoFiles(supabase,avatarPath,cropFile);
+      if(uploaded.error)throw uploaded.error;
+      const {data,error}=await supabase.rpc("save_profile_photo_crop",{target_person:person.id,avatar_path:avatarPath,original_path:sourcePath,original_name:cropDraft.name,position_x:crop.x,position_y:crop.y,zoom:crop.zoom});
+      if(error||!data)throw error??new Error("Crop save could not be verified");
+      setCropDraft(null);setMessage("Profile photo saved.");setFailedProfilePhotoUrl(null);router.refresh();
+    }catch{
+      // Do not delete the source or an avatar after an uncertain database response.
+      // Both objects are private; the previous current photo remains until an atomic save succeeds.
+      setCropError("Could not save the profile photo. Your original and framing are preserved; please try again.");
+    }finally{setIsSavingProfilePhoto(false);}
   }
 
   async function revertProfilePhoto(photo: ProfilePhotoHistoryItem) {
-    setIsSavingProfilePhoto(true);
-    setMessage("");
-
-    const { error: resetError } = await supabase
-      .from("person_profile_photos")
-      .update({ is_current: false })
-      .eq("person_id", person.id)
-      .eq("uploaded_by_user_id", userId);
-
-    if (resetError) {
-      setMessage(resetError.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    const { error: currentError } = await supabase
-      .from("person_profile_photos")
-      .update({ is_current: true })
-      .eq("id", photo.id)
-      .eq("uploaded_by_user_id", userId);
-
-    if (currentError) {
-      setMessage(currentError.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    const { error } = await supabase
-      .from("people")
-      .update({
-        profile_photo_path: photo.storage_path,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", person.id);
-
-    if (error) {
-      setMessage(error.message);
-      setIsSavingProfilePhoto(false);
-      return;
-    }
-
-    await ensureProfileThumbnail(supabase, photo.storage_path);
-    setIsSavingProfilePhoto(false);
-    router.refresh();
+    if(!canManageProfilePhoto)return;
+    setIsSavingProfilePhoto(true);setMessage("");
+    try{
+      const {data,error}=await supabase.rpc("restore_profile_photo_version",{target_person:person.id,photo_version:photo.id});
+      if(error||!data)throw error??new Error("Photo version unavailable");
+      await ensureProfileThumbnail(supabase,String(data));setFailedProfilePhotoUrl(null);router.refresh();
+    }catch{setMessage("Could not restore this profile photo. Please try again.");}
+    finally{setIsSavingProfilePhoto(false);}
   }
 
   return (
@@ -679,23 +640,23 @@ export function ProfileHeader({
               />
             )}
 
-            {canEdit && (
+            {canManageProfilePhoto && (
               <>
                 <input
                   ref={profileInputRef}
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={uploadProfilePhoto}
+                  onChange={chooseProfilePhoto}
                 />
                 <button
                   type="button"
-                  onClick={() => profileInputRef.current?.click()}
+                  onClick={() => person.profile_photo_path?void adjustCurrentProfilePhoto():profileInputRef.current?.click()}
                   disabled={isSavingProfilePhoto}
                   className="absolute inset-0 z-20 flex items-center justify-center rounded-full bg-night-sky/55 text-4xl font-black text-white opacity-0 transition group-hover:opacity-100"
-                  aria-label="Upload profile photo"
+                  aria-label={person.profile_photo_path?"Adjust profile photo crop":"Upload profile photo"}
                 >
-                  +
+                  {person.profile_photo_path?<span className="text-sm font-semibold">Adjust crop</span>:"+"}
                 </button>
               </>
             )}
@@ -772,7 +733,9 @@ export function ProfileHeader({
               </button>
             )}
 
-            {canEdit && profilePhotoHistory.length > 0 && (
+            {canManageProfilePhoto&&person.profile_photo_path&&<button type="button" disabled={isSavingProfilePhoto} onClick={()=>void adjustCurrentProfilePhoto()} className="button-secondary">Adjust crop</button>}
+            {canManageProfilePhoto&&<button type="button" disabled={isSavingProfilePhoto} onClick={()=>profileInputRef.current?.click()} className="button-secondary">{person.profile_photo_path?"Change photo":"Add photo"}</button>}
+            {canManageProfilePhoto && profilePhotoHistory.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowPhotoHistory((current) => !current)}
@@ -790,13 +753,14 @@ export function ProfileHeader({
           </div>
         </div>
 
+        {cropDraft&&<ProfilePhotoCrop photo={cropDraft.blob} initialCrop={cropDraft.initialCrop} busy={isSavingProfilePhoto} error={cropError} onSave={saveProfileCrop} onCancel={()=>{if(!isSavingProfilePhoto){setCropDraft(null);setCropError("");}}}/>}
         {message && (
           <p className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-night-sky/75">
             {message}
           </p>
         )}
 
-        {canEdit && showPhotoHistory && (
+        {canManageProfilePhoto && showPhotoHistory && (
           <div className="mt-6 rounded-2xl border border-night-sky/10 bg-sand/55 p-4">
             <p className="text-sm font-semibold text-night-sky">
               Previous profile photos
