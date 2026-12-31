@@ -49,7 +49,7 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
   const url=new URL("/moments/"+shared.subjectId,window.location.origin);
   if(shared.scope==="account")url.searchParams.set("account","1");
   if(occasion)url.searchParams.set("occasion",occasion);if(deceased)url.searchParams.set("memorial","1");
-  try{await navigator.clipboard.writeText(url.toString());setSaveMessage("Family link copied. Only confirmed family can view it.");}catch{setSaveMessage("Copy this family link: "+url.toString());}
+  try{await navigator.clipboard.writeText(url.toString());setSaveMessage("Family link copied. Only confirmed family can view it.");setSharing(false);}catch{setSaveMessage("Copy this family link: "+url.toString());setSharing(false);}
  }
  const control="rounded-full bg-sky px-5 py-2.5 font-semibold text-night-sky hover:brightness-95 disabled:opacity-40";
  return <section className="space-y-5">
@@ -60,7 +60,7 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
     {slide&&<div key={slide.photo.id} className="moment-layer" style={{opacity:reducedMotion?1:visual.opacity}}><img src={slide.photo.url} alt={"Photo of "+name} className="moment-photo" style={{transform:`scale(${reducedMotion?1:visual.scale})`}}/></div>}
     {outro&&<div className="moment-layer moment-outro" style={{opacity:reducedMotion?1:visual.opacity}}><img src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" className="w-52 max-w-[70%] sm:w-72" style={{transform:`scale(${reducedMotion?1:visual.logoScale})`}}/></div>}
     {!chosen.length&&<div className="absolute inset-0 grid place-items-center"><p className="max-w-xs px-4 text-center">No available photos yet. Add and tag photos to create a memory slideshow.</p></div>}
-    {!playing&&chosen.length>0&&!outro&&<button type="button" aria-label="Play slideshow" onClick={start} className="absolute left-1/2 top-1/2 z-10 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-2xl text-night-sky shadow">▶</button>}
+    {!playing&&chosen.length>0&&!outro&&<button type="button" aria-label="Play slideshow" onClick={start} className="absolute left-1/2 top-1/2 z-10 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-2xl text-night-sky shadow !p-0 !flex !items-center !justify-center !leading-none"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" className="block shrink-0"><path d="M6.6 4.7Q6.6 3 8.1 3.85L21 11.15Q22.5 12 21 12.85L8.1 20.15Q6.6 21 6.6 19.3Z"/></svg></button>}
    </div>
    <div className="flex flex-wrap items-center gap-3 px-4 py-4">
     <button type="button" className={control} disabled={!chosen.length} onClick={()=>playing?setPlaying(false):start()}>{playing?"Pause":outro?"Replay":"Play"}</button>
@@ -73,11 +73,11 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
    <div><p className="text-sm text-night-sky/70">{chosen.length} photos · {clock(timeline.total)} · {track.title}</p>{credit&&<p className="mt-1 text-xs text-night-sky/65">Music: {credit}</p>}<p className="mt-1 text-xs text-night-sky/65">{version>0?(dirty?"Unsaved changes":`Family version ${version}`):"Not yet saved for family"}{updatedAt&&!dirty?" · Updated "+new Date(updatedAt).toLocaleDateString():""}</p></div>
    <div className="flex flex-wrap gap-2"><button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>{setEditing(!editing);setSharing(false);setPlaying(false);auditionRef.current?.pause();}} disabled={saving}>{editing?"Done editing":"Edit slideshow"}</button>
    {shared&&<button className={control} disabled={saving||!dirty||!chosen.length||conflict} onClick={()=>void saveForFamily()}>{saving?"Saving…":"Save for family"}</button>}
-   {version>0&&<button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>void copyFamilyLink()}>Copy family link</button>}
-   {shared&&<button className={control} disabled={dirty||!chosen.length||saving||conflict||editing} onClick={()=>{setPlaying(false);auditionRef.current?.pause();setSharing(!sharing);}}>{sharing?"Close sharing":"Share memory"}</button>}</div>
+
+   {shared&&<button className={control} disabled={dirty||!chosen.length||saving||conflict||editing} onClick={()=>{setPlaying(false);auditionRef.current?.pause();setSharing(!sharing);}}>Share</button>}</div>
   </div>
   {saveMessage&&<div role="status" className="rounded-lg bg-white p-3 text-sm text-night-sky">{saveMessage}{conflict&&<button className="ml-2 font-semibold underline" onClick={()=>window.location.reload()}>Reload latest (discard draft)</button>}</div>}
-  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} deceased={deceased}/>}
+  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} deceased={deceased} onClose={()=>setSharing(false)} copyFamilyLink={copyFamilyLink}/>}
   {editing&&<div className="space-y-4 rounded-xl bg-white p-4 sm:p-6">
    <h2 className="text-xl font-semibold">Soundtrack</h2>
    <div className="grid gap-2 sm:grid-cols-2">{MOMENT_TRACKS.map(t=><button type="button" key={t.id} aria-pressed={trackId===t.id} disabled={saving} onClick={()=>chooseTrack(t.id)} className={`rounded-lg border p-3 text-left transition ${trackId===t.id?"border-night-sky bg-sunshine/30":"border-night-sky/10 hover:bg-sand"}`}><span className="block font-semibold">{t.title}</span><span className="block text-sm text-night-sky/70">{t.mood}</span><span className="block text-xs text-night-sky/65">{t.artist?"By "+t.artist+" · ":""}{t.description}{t.seconds?" · "+clock(t.seconds):""}</span></button>)}</div>

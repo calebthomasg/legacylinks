@@ -23,7 +23,7 @@ export default async function SharedMomentPage({params}:Props){
    <Link href="/" aria-label="LegacyLink home"><img src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" className="h-auto w-44"/></Link>
    <h1 className="home-welcome mt-8 mb-5">{share.title}</h1>
    <div className="overflow-hidden rounded-xl bg-night-sky"><video controls playsInline preload="none" poster={media+"/poster"} className="aspect-video w-full" src={media+"/video"}/></div>
-   <div className="mt-5 flex flex-wrap items-center gap-3"><a href={media+"/download"} className="rounded-full bg-sky px-6 py-3 font-semibold text-night-sky">Download video</a><Link href="/" className="rounded-full border border-night-sky/20 px-5 py-3 font-semibold">Explore LegacyLink</Link></div>
+   <div className="mt-5 flex flex-wrap items-center gap-3"><Link href="/" className="rounded-full border border-night-sky/20 px-5 py-3 font-semibold">Explore LegacyLink</Link></div>
    <p className="mt-5 text-sm text-night-sky/70">A family memory shared through LegacyLink. This video is available to anyone with its link until the publisher removes it or the link expires.</p>
   </div>
  </main>;
