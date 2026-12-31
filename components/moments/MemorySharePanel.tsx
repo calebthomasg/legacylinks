@@ -5,11 +5,11 @@ import {createClient} from "@/utils/supabase/client";
 import {renderMoment,type RenderedMoment} from "@/lib/moments/exportVideo";
 import {SHARE_BUCKET,SHARE_EXPIRES_SECONDS,sharePath,type OwnMomentShare} from "@/lib/moments/shareTypes";
 
-type Props={subjectId:string;scope:"person"|"account";version:number;name:string;photoUrls:string[];trackUrl:string|null;trackCredit:string|null;deceased:boolean};
+type Props={subjectId:string;scope:"person"|"account";version:number;name:string;photoUrls:string[];trackUrl:string|null;deceased:boolean};
 const primary="rounded-full bg-sky px-5 py-2.5 text-sm font-semibold text-night-sky disabled:opacity-40";
 const secondary="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold disabled:opacity-40";
 function linkFor(id:string){return window.location.origin+"/shared/moments/"+id;}
-export default function MemorySharePanel({subjectId,scope,version,name,photoUrls,trackUrl,trackCredit,deceased}:Props){
+export default function MemorySharePanel({subjectId,scope,version,name,photoUrls,trackUrl,deceased}:Props){
  const router=useRouter(),controller=useRef<AbortController|null>(null);
  const [rendered,setRendered]=useState<RenderedMoment|null>(null),[previewUrl,setPreviewUrl]=useState(""),[progress,setProgress]=useState<number|null>(null);
  const [caption,setCaption]=useState(deceased?"Remembering "+name:"Moments with "+name),[status,setStatus]=useState(""),[error,setError]=useState("");
@@ -25,7 +25,7 @@ export default function MemorySharePanel({subjectId,scope,version,name,photoUrls
  useEffect(()=>{void refreshLinks();},[subjectId,scope]);
  async function prepare(){
   if(busy||progress!==null)return;const abort=new AbortController();controller.current=abort;setProgress(0);setError("");setStatus("");
-  try{setRendered(await renderMoment(photoUrls,trackUrl,abort.signal,setProgress,trackCredit));setStatus("Your video is ready to share.");}catch(e){setError(e instanceof Error?e.message:"Unable to prepare the video.");}finally{controller.current=null;setProgress(null);}
+  try{setRendered(await renderMoment(photoUrls,trackUrl,abort.signal,setProgress));setStatus("Your video is ready to share.");}catch(e){setError(e instanceof Error?e.message:"Unable to prepare the video.");}finally{controller.current=null;setProgress(null);}
  }
  function download(){
   if(!rendered||!previewUrl)return;const a=document.createElement("a");a.href=previewUrl;a.download="LegacyLink-memory."+rendered.extension;a.click();
