@@ -127,3 +127,14 @@
 .jpopup b svg{width:24px;height:24px}
 .jpopup>button:hover{background:#edf8ff;color:var(--ink)}
 .jpopup>button:focus-visible{outline:2px solid var(--brand-sky-depth);outline-offset:-4px}
+
+.jdatebar,.jhistory,.jhistory button{display:flex;align-items:center}
+.jdatebar{height:32px;justify-content:space-between;gap:6px}
+.jdatebar time{font-size:clamp(12px,3.5vw,16px);white-space:nowrap}
+.jhistory{gap:3px}
+.jhistory button{width:34px;height:32px;border-radius:50%;justify-content:center}
+.jhistory button:last-child svg{transform:scaleX(-1)}
+.jhistory button:disabled{opacity:.32;cursor:default;color:var(--ink)}
+.jhistory button:enabled:hover{background:#5db4f932;color:var(--ink)}
+.jhistory button:focus-visible{outline:2px solid #168cc8}
+@media(max-width:370px){.jhistory button{width:28px}.jdatebar time{font-size:11px}}

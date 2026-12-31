@@ -207,9 +207,10 @@ function photoPosition(root:HTMLElement,caret:Range|null){
  return end;
 }
 
-function SizeControl({item,dirty,dismiss}:{item:HTMLElement;dirty:()=>void;dismiss:()=>void}){
+function SizeControl({item,dirty,dismiss}:{item:HTMLElement;dirty:(group?:string)=>void;dismiss:()=>void}){
  const bar=useRef<HTMLDivElement>(null);
  const dragging=useRef(false);
+ const gesture=useRef("");
  const reposition=useRef(()=>{});
  const photo=item.dataset.kind==="photo";
  const limit=photo?Math.min(600,item.closest(".jbody")?.clientWidth||600):180;
@@ -236,7 +237,7 @@ function SizeControl({item,dirty,dismiss}:{item:HTMLElement;dirty:()=>void;dismi
   if(Number(item.dataset.size)===size)return;
   item.dataset.size=String(size);
   item.style.setProperty("--size",size+"px");
-  dirty();
+  dirty(dragging.current?gesture.current:"resize-key");
  }
  function slide(e:React.PointerEvent<HTMLInputElement>){
   const rect=e.currentTarget.getBoundingClientRect();
@@ -247,7 +248,7 @@ function SizeControl({item,dirty,dismiss}:{item:HTMLElement;dirty:()=>void;dismi
   <input type="range" min="18" max={limit} value={value} aria-label="Resize"
    onPointerDown={e=>{
     if(!e.isPrimary||e.button!==0)return;
-    e.preventDefault();dragging.current=true;
+    e.preventDefault();dragging.current=true;gesture.current="resize-"+performance.now();
     e.currentTarget.setPointerCapture(e.pointerId);slide(e)
    }}
    onPointerMove={e=>{if(dragging.current&&e.currentTarget.hasPointerCapture(e.pointerId))slide(e)}}
@@ -280,10 +281,14 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const revision=useRef(0),written=useRef(0),version=useRef(initial?.updated_at);
  const pending=useRef<Promise<boolean>|null>(null),uploading=useRef(false);
+ type Snapshot={runs:Run[];heading:string;design:typeof design;legacy:string[];offset:number;inTitle:boolean};
+ const history=useRef<{past:Snapshot[];current?:Snapshot;future:Snapshot[];group:string;time:number}>({past:[],future:[],group:"",time:0});
+ const [available,setAvailable]=useState({undo:false,redo:false});
  const invoke=useRef<()=>Promise<boolean>>(async()=>false);
  useEffect(()=>{
   const el=root.current!;
   if(initial)el.replaceChildren(...runsFor(initial).map(r=>render(r,initial.images)));
+  history.current.current={runs:read(el),heading:title.current!.value,design,legacy,offset:0,inTitle:false};
   // Round photo rows to the paper grid without stretching the photograph.
   const sizes=new ResizeObserver(entries=>{
    for(const entry of entries){
@@ -313,15 +318,110 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
   window.addEventListener("beforeunload",leave);document.addEventListener("pointerdown",away);document.addEventListener("click",guard,true);
   return()=>{changes.disconnect();sizes.disconnect();clearTimeout(timer.current);window.removeEventListener("beforeunload",leave);document.removeEventListener("pointerdown",away);document.removeEventListener("click",guard,true)}
  },[initial]);
- function family(runs:Run[]){return Array.from(new Set([...legacy,...runs.flatMap(r=>r.person&&!r.person.startsWith("@")?[r.person]:[])]))}
- function dirty(){
-  revision.current++;setStatus("Unsaved");setIds(family(read(root.current!)));
+ function family(runs:Run[],retained=legacy){return Array.from(new Set([...retained,...runs.flatMap(r=>r.person&&!r.person.startsWith("@")?[r.person]:[])]))}
+ function schedule(){
+  revision.current++;setStatus("Unsaved");
   clearTimeout(timer.current);timer.current=setTimeout(()=>invoke.current(),5000);
+ }
+ function updateAvailability(){
+  const h=history.current;
+  setAvailable({undo:h.past.length>0,redo:h.future.length>0});
+ }
+ // Count an inline object as one position, regardless of the length of its URL or label.
+ function position(){
+  const el=root.current!, selection=getSelection();
+  if(!selection?.rangeCount||!el.contains(selection.focusNode))return 0;
+  const prefix=new Range();prefix.selectNodeContents(el);
+  prefix.setEnd(selection.focusNode!,selection.focusOffset);
+  const box=document.createElement("div");box.append(prefix.cloneContents());
+  return read(box).reduce((n,r)=>n+(r.kind?1:r.text.length),0);
+ }
+ function rememberCursor(inTitle:boolean){
+  const current=history.current.current;
+  if(!current)return;
+  current.inTitle=inTitle;
+  current.offset=inTitle?title.current!.selectionEnd||0:position();
+ }
+ function dirty(group="",nextDesign=design,nextLegacy=legacy){
+  const h=history.current,now=performance.now();
+  const runs=read(root.current!);
+  const merge=group&&group===h.group&&(group.startsWith("resize-")||now-h.time<800);
+  if(h.current&&!merge){
+   h.past.push(h.current);
+   if(h.past.length>100)h.past.shift();
+  }
+  h.future=[];h.group=group;h.time=now;
+  h.current={runs,heading:title.current!.value,design:nextDesign,legacy:nextLegacy,offset:0,inTitle:false};
+  rememberCursor(document.activeElement===title.current);
+  updateAvailability();setIds(family(runs,nextLegacy));schedule();
+ }
+ function applyDesign(next:typeof design){setDesign(next);dirty("",next)}
+ function restore(redo:boolean){
+  const h=history.current;
+  const target=(redo?h.future:h.past).pop();
+  if(!target||!h.current)return;
+  (redo?h.past:h.future).push(h.current);
+  h.current=target;h.group="";
+  const el=root.current!,field=title.current!;
+  endDrag();setItem(undefined);setMenu("");setError("");
+  field.value=target.heading;
+  el.replaceChildren(...target.runs.map(r=>render(r,images)));
+  setDesign(target.design);setLegacy(target.legacy);setIds(family(target.runs,target.legacy));
+  caret.current=null;
+  if(target.inTitle){
+   field.focus({preventScroll:true});field.setSelectionRange(target.offset,target.offset);
+  }else{
+   const range=new Range();range.selectNodeContents(el);range.collapse(false);
+   let remaining=target.offset;
+   for(const node of el.children){
+    const length=node.hasAttribute("data-kind")?1:node.textContent?.length||0;
+    if(remaining<=length){
+     if(!node.hasAttribute("data-kind")&&node.firstChild)range.setStart(node.firstChild,remaining);
+     else if(remaining)range.setStartAfter(node);else range.setStartBefore(node);
+     range.collapse(true);break;
+    }
+    remaining-=length;
+   }
+   el.focus({preventScroll:true});select(range);
+  }
+  updateAvailability();schedule();
+ }
+ useEffect(()=>{
+  const el=root.current!,field=title.current!;
+  function keydown(e:KeyboardEvent){
+   if(e.isComposing||e.defaultPrevented||e.altKey||!(e.metaKey||e.ctrlKey))return;
+   const key=e.key.toLowerCase();
+   if(key!=="z"&&!(e.ctrlKey&&key==="y"))return;
+   const target=e.target as HTMLElement;
+   if(target!==field&&!el.contains(target)&&target.closest("input,textarea,[contenteditable=true]"))return;
+   if(menu==="tag"||menu==="link")return;
+   e.preventDefault();restore(key==="y"||e.shiftKey);
+  }
+  function before(e:InputEvent){
+   if(e.inputType==="historyUndo"||e.inputType==="historyRedo"){
+    if(e.cancelable){e.preventDefault();restore(e.inputType==="historyRedo")}
+    return;
+   }
+   rememberCursor(e.target===field);
+  }
+  document.addEventListener("keydown",keydown);
+  for(const node of [el,field])node.addEventListener("beforeinput",before as EventListener);
+  return()=>{
+   document.removeEventListener("keydown",keydown);
+   for(const node of [el,field])node.removeEventListener("beforeinput",before as EventListener);
+  }
+ });
+ function typing(e:React.SyntheticEvent,area:string){
+  const type=(e.nativeEvent as InputEvent).inputType;
+  dirty(["insertText","deleteContentBackward","deleteContentForward","insertCompositionText"].includes(type)?area+type:"");
  }
  async function save():Promise<boolean>{
   if(uploading.current){setError("Wait for your image to finish uploading.");return false}
   if(pending.current)return await pending.current && invoke.current();
   if(revision.current===written.current)return true;
+  if(version.current===undefined&&!history.current.past.length&&!title.current!.value&&!read(root.current!).length){
+   written.current=revision.current;setStatus("");return true;
+  }
   const rev=revision.current;
   const runs=read(root.current!),body=prose(runs),paper={...design,runs};
   const heading=title.current!.value.trim()||date(day).toLocaleDateString("en-US",{dateStyle:"long"});
@@ -366,7 +466,8 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  }
  function insert(node:Node,r=caret.current){
   if(!r||!root.current!.contains(r.startContainer)){r=new Range();r.selectNodeContents(root.current!)}
-  r.collapse(false);r.insertNode(node);r.setStartAfter(node);r.collapse(true);root.current!.focus();select(r);dirty();setMenu("");
+  const last=node instanceof DocumentFragment?node.lastChild!:node;
+  r.collapse(false);r.insertNode(node);r.setStartAfter(last);r.collapse(true);root.current!.focus();select(r);dirty();setMenu("");
  }
  function change(attrs:Partial<Run>){
   const r=caret.current!;
@@ -402,7 +503,9 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  }
  function pick(label:string,person:string){
   const r=caret.current!;r.setStart(r.startContainer,r.startOffset-input.length-1);r.deleteContents();
-  insert(render({text:"@"+label,kind:"mention",person},images),r);insert(document.createTextNode(" "));
+  const fragment=document.createDocumentFragment();
+  fragment.append(render({text:"@"+label,kind:"mention",person},images),document.createTextNode(" "));
+  insert(fragment,r);
  }
  function endDrag(){ghost.current?.remove();ghost.current=null;drag.current=null}
  function resize(el:HTMLElement){
@@ -435,7 +538,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
    if(!signed.data)throw new Error("Cannot open image");
    const photos=[...images,{storage_path:path,file_name:file.name,signedUrl:signed.data.signedUrl}];
    setImages(photos);place({text:path,kind:"photo",size:"240"},r,undefined,photos);
-  }catch{setError("Image upload failed. Try again.");setStatus("Save");if(revision.current!==written.current)dirty()}
+  }catch{setError("Image upload failed. Try again.");setStatus("Save");if(revision.current!==written.current)schedule()}
   finally{uploading.current=false}
  }
  const matches=people.filter(p=>[...p.aliases,nameOf(p),p.first_name,p.last_name].some(n=>n?.toLowerCase().startsWith(input.toLowerCase())));
@@ -451,13 +554,25 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  }
 
  return <>
- <section className="jpage" onScroll={()=>setMenu("")}>
+ <section onPointerDownCapture={()=>history.current.group=""} onKeyDownCapture={e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))history.current.group=""}} className="jpage" onScroll={()=>setMenu("")}>
  <div className={"jpaper "+design.style} style={{backgroundColor:design.tint}}>
  {userId==="demo"&&<div className="jdemo">Sample journal · Saves in this tab only</div>}
+ <div className="jdatebar">
  <time>{date(day).toLocaleDateString("en-US",{dateStyle:"full"})}</time>
- <input data-field-variant="unstyled" className="jtitle" aria-label="Journal title" ref={title} defaultValue={initial?.title} onChange={dirty} placeholder="Give today a title"/>
+ <div className="jhistory" role="group" aria-label="Edit history">
+ {(["Undo","Redo"] as const).map(action=><button type="button" key={action} aria-label={action}
+  title={action==="Undo"?"Undo (⌘Z / Ctrl+Z)":"Redo (⇧⌘Z / Ctrl+Shift+Z)"}
+  aria-keyshortcuts={action==="Undo"?"Meta+Z Control+Z":"Meta+Shift+Z Control+Shift+Z Control+Y"}
+  disabled={action==="Undo"?!available.undo:!available.redo}
+  onMouseDown={e=>e.preventDefault()} onClick={()=>restore(action==="Redo")}>
+  <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+   <path d="M10 2 1 10l9 8v-5l-3-2h7a6 6 0 0 1 6 6v4h3v-4a9 9 0 0 0-9-9H7l3-2Z"/>
+  </svg>
+ </button>)}
+ </div></div>
+ <input data-field-variant="unstyled" className="jtitle" aria-label="Journal title" ref={title} defaultValue={initial?.title} onChange={e=>typing(e,"title")} placeholder="Give today a title"/>
  <div className={"jbody"+(design.serif?" serif":"")} ref={root} contentEditable suppressContentEditableWarning role="textbox" aria-label="Journal entry" aria-multiline
- onInput={()=>{dirty();capture();mention()}} onMouseUp={capture} onTouchEnd={()=>setTimeout(capture,40)} onKeyUp={e=>{if(e.key.startsWith("Arrow")||e.key==="Shift")capture()}}
+ onInput={e=>{typing(e,"body");capture();mention()}} onMouseUp={capture} onTouchEnd={()=>setTimeout(capture,40)} onKeyUp={e=>{if(e.key.startsWith("Arrow")||e.key==="Shift")capture()}}
  onKeyDown={e=>{
  if(e.key==="Escape"){setMenu("");return}
  if((e.metaKey||e.ctrlKey)&&"biu".includes(e.key))e.preventDefault();
@@ -484,7 +599,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  <footer><button aria-label="Mention someone" onClick={()=>{insert(document.createTextNode("@"));const n=caret.current!.startContainer.childNodes[caret.current!.startOffset-1];const r=new Range();r.setStart(n,1);r.collapse(true);select(r);mention()}}>@</button>
  <div className="jfaces">{ids.map(id=>{
  const p=people.find(p=>p.id===id);if(!p)return null;
- return <button key={id} title={nameOf(p)+(legacy.includes(id)?" · Remove tag":"")} onClick={()=>{if(legacy.includes(id)){setLegacy(legacy.filter(x=>x!==id));dirty();setIds(ids.filter(x=>x!==id))}}}>{p.profilePhotoUrl?<img src={p.profilePhotoUrl} alt={nameOf(p)}/>:p.first_name[0]}</button>
+ return <button key={id} title={nameOf(p)+(legacy.includes(id)?" · Remove tag":"")} onClick={()=>{if(legacy.includes(id)){const next=legacy.filter(x=>x!==id);setLegacy(next);dirty("",design,next)}}}>{p.profilePhotoUrl?<img src={p.profilePhotoUrl} alt={nameOf(p)}/>:p.first_name[0]}</button>
  })}</div>
  <small role="status">{error||status}</small><button className="button-primary jsave" onClick={save}>Save</button></footer>
  </section>
@@ -493,9 +608,9 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  <h2>Emojis</h2>{palette(emojis,"emoji")}
  <h2>Images</h2><div className="jphotos"><label className="landscape" title="Add a photo"><input aria-label="Add a photo" type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f)upload(f);e.target.value=""}}/>＋</label>
  {images.map(i=>{const run={kind:"photo",text:i.storage_path,size:"240"};return <button key={i.storage_path} draggable onDragStart={e=>{drag.current={run};e.dataTransfer.setData("text/plain","Photo")}} onDragEnd={endDrag} onClick={()=>place(run)}><img draggable={false} src={i.signedUrl||undefined} alt={i.file_name||"Photo"}/></button>})}</div>
- <h2>Page Styles</h2><div className="jstyles">{["Lined","Graph","Blank"].map(style=><button key={style} aria-pressed={design.style===style} onClick={()=>{setDesign({...design,style});dirty()}}><span className={style}/>{style}</button>)}</div>
- <div className="jtints">{["#ffffff","#ffedef","#fff6d6","#ecf9e4","#e0f7f3","#eaf5ff"].map(tint=><button key={tint} aria-label={"Paper "+tint} aria-pressed={design.tint===tint} style={{background:tint}} onClick={()=>{setDesign({...design,tint});dirty()}}/>)}</div>
- <button onClick={()=>{setDesign({...design,serif:!design.serif});dirty()}}>Aa　{design.serif?"Newsreader":"DM Sans"} ⇄</button>
+ <h2>Page Styles</h2><div className="jstyles">{["Lined","Graph","Blank"].map(style=><button key={style} aria-pressed={design.style===style} onClick={()=>{applyDesign({...design,style})}}><span className={style}/>{style}</button>)}</div>
+ <div className="jtints">{["#ffffff","#ffedef","#fff6d6","#ecf9e4","#e0f7f3","#eaf5ff"].map(tint=><button key={tint} aria-label={"Paper "+tint} aria-pressed={design.tint===tint} style={{background:tint}} onClick={()=>{applyDesign({...design,tint})}}/>)}</div>
+ <button onClick={()=>{applyDesign({...design,serif:!design.serif})}}>Aa　{design.serif?"Newsreader":"DM Sans"} ⇄</button>
  </aside>
  {item&&<SizeControl item={item} dirty={dirty} dismiss={()=>setItem(undefined)}/>}
  {menu&&menu!=="tag"&&<div className="jpopup" style={coords} onMouseDown={e=>{if((e.target as Element).tagName!=="INPUT")e.preventDefault()}}>
@@ -504,7 +619,7 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  <button onClick={()=>{setChosen(tags(mark));setInput("");setMenu("tag")}}><b><JournalIcon name="Tag"/></b>Tag</button>
  <button onClick={()=>{setInput(mark.link||"");setMenu("link")}}><b><JournalIcon name="Link"/></b>Link</button>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(caret.current!.toString());setMenu("")}catch{setError("Use your keyboard to copy.")}}}><b><JournalIcon name="Copy"/></b>Copy</button>
- <button onClick={()=>{if(mark.color){change({color:undefined,line:undefined})}else{caret.current!.deleteContents();dirty()}setMenu("")}}><b><JournalIcon name="Delete"/></b>Delete</button></>}
+ <button onClick={()=>{if(mark.color){change({color:undefined,line:undefined})}else{rememberCursor(false);caret.current!.deleteContents();dirty()}setMenu("")}}><b><JournalIcon name="Delete"/></b>Delete</button></>}
  {menu==="style"&&<div className="jstyle"><div>{colors.map(c=><button key={c} aria-label={c} style={{background:c}} aria-pressed={mark.color===c} onClick={()=>style(c)}/>)}</div>
  <button aria-label="Highlight" onClick={()=>style(mark.color!,"")}><b style={{background:mark.color+"55"}}>A</b></button>
  <button aria-label="Highlight and underline" onClick={()=>style(mark.color!,"yes")}><b style={{textDecoration:"underline 4px "+mark.color}}>A</b></button>
