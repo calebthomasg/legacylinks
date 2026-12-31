@@ -1,6 +1,7 @@
 import {createClient} from "@/utils/supabase/server";
 import {thumbnailBuckets, thumbnailSizes, type ThumbnailBucket, type ThumbnailSize} from "@/utils/images/thumbnail";
 import sharp from "sharp";
+import {isThumbnailImagePath} from "@/utils/images/imageFormats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   if (!thumbnailBuckets.includes(bucket as ThumbnailBucket) ||
       !Object.prototype.hasOwnProperty.call(thumbnailSizes, size) ||
       !path || path.length > 1024 || path.split("/").some(p => !p || p === "." || p === "..") ||
-      /[\\\x00-\x1f]/.test(path) || !/\.(jpe?g|png|webp|gif|avif|heic|heif|bmp|tiff?)$/i.test(path)) return failure(400);
+      /[\\\x00-\x1f]/.test(path) || !isThumbnailImagePath(path)) return failure(400);
   const sb = await createClient();
   const {data:{user}} = await sb.auth.getUser();
   if (!user || user.id !== viewer) return failure(401);

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import {displaySyncedBirthday,type SyncMetadata} from "@/lib/family/profileSync";
 import {lifeEventTitle,upsertLifeEvent} from "@/utils/people/lifeEvents.mjs";
+import {canonicalUploadExtension} from "@/utils/images/imageFormats";
 import { ensureProfileThumbnail, removeProfilePhotoFiles, uploadProfilePhotoFiles } from "@/utils/images/client";
 import Link from "next/link";
 import {
@@ -109,7 +110,8 @@ const LIFE_EVENT_TYPES = [
 ];
 
 function getSafeImagePath(userId: string, personId: string, file: File) {
-  const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+  const extension = canonicalUploadExtension(file.name,file.type);
+  if (!extension) return null;
 
   return `${userId}/${personId}/${crypto.randomUUID()}.${extension}`;
 }
@@ -239,6 +241,7 @@ export function ProfileHeader({
   const [isSavingCover, setIsSavingCover] = useState(false);
   const [isSavingProfilePhoto, setIsSavingProfilePhoto] = useState(false);
   const [showPhotoHistory, setShowPhotoHistory] = useState(false);
+  const [failedProfilePhotoUrl,setFailedProfilePhotoUrl]=useState<string|null>(null);
   const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
   const [isRepositioning, setIsRepositioning] = useState(false);
   const [coverPosition, setCoverPosition] = useState({
@@ -265,6 +268,7 @@ export function ProfileHeader({
     setMessage("");
 
     const storagePath = getSafeImagePath(userId, person.id, file);
+    if (!storagePath) {setMessage("Please choose a supported image file.");setIsSavingCover(false);return;}
     const { error: uploadError } = await supabase.storage
       .from("person-cover-photos")
       .upload(storagePath, file, {
@@ -426,6 +430,7 @@ export function ProfileHeader({
     setMessage("");
 
     const storagePath = getSafeImagePath(userId, person.id, file);
+    if (!storagePath) {setMessage("Please choose a supported image file.");setIsSavingProfilePhoto(false);return;}
     const { error: uploadError } = await uploadProfilePhotoFiles(supabase, storagePath, file);
 
     if (uploadError) {
@@ -648,10 +653,11 @@ export function ProfileHeader({
         <div className="absolute -top-16 left-6 lg:left-8">
           <div className="group relative h-32 w-32">
             <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-sky/15 text-4xl font-black text-night-sky ring-4 ring-white">
-              {profilePhotoUrl ? (
+              {profilePhotoUrl && failedProfilePhotoUrl!==profilePhotoUrl ? (
                 <Image
                   src={profilePhotoUrl}
-                  alt={personName}
+                  alt=""
+                  onError={()=>setFailedProfilePhotoUrl(profilePhotoUrl)}
                   width={128}
                   height={128}
                   className="h-full w-full object-cover"
