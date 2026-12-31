@@ -11,3 +11,5 @@ test('unlinked people are preserved; no fuzzy identity merge',()=>{assert.equal(
 test('manual memorials and anniversaries are retained',()=>{const p=person('local',null,null,{is_living:false,death_date:'2020-01-03'});const result=upcomingDates([p],[{id:'event',person_id:'local',event_type:'marriage',title:'Marriage',event_date:'1990-01-04'}],today);assert.deepEqual(result.map(x=>x.kind),['remembrance','anniversary']);});
 test('invalid month/day is ignored',()=>{assert.equal(upcomingDates([],[],today,[shared('member',2,30)]).length,0);});
 test('confirmed living member does not appear as a memorial due to stale local data',()=>{const p=person('local','member',null,{is_living:false,death_date:'2020-01-02'});assert.deepEqual(upcomingDates([p],[],today,[shared('member')]).map(x=>x.kind),['birthday']);});
+
+test('deceased loved ones retain birthdays alongside remembrance dates',()=>{const p=person('local',null,'1960-01-02',{is_living:false,death_date:'2020-01-03'});const result=upcomingDates([p],[],today);assert.deepEqual(result.map(x=>x.kind),['birthday','remembrance']);assert.equal(result[0].date,'2027-01-02');});
