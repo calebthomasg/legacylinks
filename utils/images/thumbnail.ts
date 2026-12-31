@@ -6,7 +6,7 @@ export const thumbnailSizes = {
   memory: [480, 320],
 } as const;
 export type ThumbnailSize = keyof typeof thumbnailSizes;
-export const thumbnailBuckets = ["person-photos", "person-cover-photos", "journal-images", "home-feed-private"] as const;
+export const thumbnailBuckets = ["person-photos", "person-cover-photos", "journal-images", "home-feed-private", "legacy-gallery-photos"] as const;
 export type ThumbnailBucket = typeof thumbnailBuckets[number];
 export function thumbnailUrl(viewer: string, bucket: ThumbnailBucket, path: string | null | undefined, size: ThumbnailSize = "tile") {
   if (!path) return null;
