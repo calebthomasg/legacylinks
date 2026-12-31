@@ -115,7 +115,7 @@ function Book({entries,people,userId,today}:Props&{today:string}){
  const [panel,setPanel]=useState("Write");
  const flush=useRef<()=>Promise<boolean>>(async()=>true);
  useEffect(()=>{if(userId==="demo"&&!sessionStorage.getItem("journal-sandbox")) sessionStorage.setItem("journal-sandbox",JSON.stringify(Object.fromEntries(all.map(e=>[e.id,e]))))},[all,userId]);
- const list=useRef<HTMLElement>(null);
+ const list=useRef<HTMLDivElement>(null);
  useEffect(()=>{
   if(tab!=="Week"||panel==="Tools")return;
   const box=list.current;
@@ -166,7 +166,7 @@ function Book({entries,people,userId,today}:Props&{today:string}){
  }
  return <div className="journal" data-panel={panel}>
  <div className="jmobile">{["Browse","Write","Tools"].map(p=><button key={p} aria-pressed={panel===p} onClick={()=>setPanel(p)}>{p}</button>)}</div>
- <aside ref={list} className="jleft">
+ <aside className="jleft">
  <div className="jhead"><div><strong>{month.toLocaleString("en-US",{month:"long"})} {month.getFullYear()}</strong><button className="button-primary" onClick={()=>{setTab("Week");open(today)}}>Today</button></div>
  <div className="jcal"><div><button aria-label="Previous month" onClick={()=>setMonth(new Date(first.getFullYear(),first.getMonth()-1,1))}>‹</button>{month.toLocaleString("en-US",{month:"short",year:"numeric"})}<button aria-label="Next month" onClick={()=>setMonth(new Date(first.getFullYear(),first.getMonth()+1,1))}>›</button></div>
  {Array.from("SMTWTFS",(v,i)=><small key={i}>{v}</small>)}
@@ -175,7 +175,7 @@ function Book({entries,people,userId,today}:Props&{today:string}){
  <div className="jtabs">{["Week","Tags","People"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);setFilter("")}}>{t}</button>)}</div>
  {tab==="Week"?<>
  <div className="jline"><button onClick={()=>open(key(shift(date(day),-7)))}>‹ Prev</button>Week at a glance<button onClick={()=>open(key(shift(date(day),7)))}>Next ›</button></div>
- {Array.from({length:7},(_,i)=>{const d=key(shift(week,i)),es=all.filter(e=>when(e)===d);return es.length?es.map(e=>row(d,e)):row(d)})}</>:filter?<><button className="jresult" onClick={()=>setFilter("")}>‹ {labels.get(filter)||"All tags"}</button>{Array.from(index.get(filter)||[],([e,s])=>row(when(e),e,s))}</>:<>
+ <div className="jweek" ref={list}>{Array.from({length:7},(_,i)=>{const d=key(shift(week,i)),es=all.filter(e=>when(e)===d);return es.length?es.map(e=>row(d,e)):row(d)})}</div></>:filter?<><button className="jresult" onClick={()=>setFilter("")}>‹ {labels.get(filter)||"All tags"}</button>{Array.from(index.get(filter)||[],([e,s])=>row(when(e),e,s))}</>:<>
  {!index.size&&<p>Select a passage to tag it, or type @ to mention someone.</p>}
  {Array.from(labels).filter(([k])=>tab==="Tags"||!k.startsWith("#")).map(([k,v])=><button key={k} className="jresult" onClick={()=>setFilter(k)}>{k.startsWith("#")?"#":"@"}{v}<span>{index.get(k)?.size} ›</span></button>)}</>}
  </aside>

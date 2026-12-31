@@ -116,3 +116,9 @@
 .jpaper{padding:32px 5%}
 }
 .jdemo{font-size:12px;font-weight:550;line-height:22px;height:32px;color:#596481}
+
+@media(min-height:560px){
+ .jleft{display:flex;flex-direction:column}
+ .jleft>*{flex-shrink:0}
+ .jleft .jweek{flex:1 1 auto;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+}
