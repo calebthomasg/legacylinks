@@ -115,6 +115,16 @@ function Book({entries,people,userId,today}:Props&{today:string}){
  const [panel,setPanel]=useState("Write");
  const flush=useRef<()=>Promise<boolean>>(async()=>true);
  useEffect(()=>{if(userId==="demo"&&!sessionStorage.getItem("journal-sandbox")) sessionStorage.setItem("journal-sandbox",JSON.stringify(Object.fromEntries(all.map(e=>[e.id,e]))))},[all,userId]);
+ const list=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  if(tab!=="Week"||panel==="Tools")return;
+  const box=list.current;
+  const selected=box?.querySelector<HTMLElement>('[aria-current="date"]');
+  if(box&&selected&&box.clientHeight){
+   const diff=selected.getBoundingClientRect().bottom-box.getBoundingClientRect().bottom;
+   box.scrollTop=Math.max(0,box.scrollTop+diff);
+  }
+ },[day,id,tab,panel]);
  const active=all.find(e=>id?e.id===id:when(e)===day);
  const labels=new Map<string,string>();
  const index=new Map<string,Map<Entry,string>>();
@@ -156,7 +166,7 @@ function Book({entries,people,userId,today}:Props&{today:string}){
  }
  return <div className="journal" data-panel={panel}>
  <div className="jmobile">{["Browse","Write","Tools"].map(p=><button key={p} aria-pressed={panel===p} onClick={()=>setPanel(p)}>{p}</button>)}</div>
- <aside className="jleft">
+ <aside ref={list} className="jleft">
  <div className="jhead"><div><strong>{month.toLocaleString("en-US",{month:"long"})} {month.getFullYear()}</strong><button className="button-primary" onClick={()=>{setTab("Week");open(today)}}>Today</button></div>
  <div className="jcal"><div><button aria-label="Previous month" onClick={()=>setMonth(new Date(first.getFullYear(),first.getMonth()-1,1))}>‹</button>{month.toLocaleString("en-US",{month:"short",year:"numeric"})}<button aria-label="Next month" onClick={()=>setMonth(new Date(first.getFullYear(),first.getMonth()+1,1))}>›</button></div>
  {Array.from("SMTWTFS",(v,i)=><small key={i}>{v}</small>)}

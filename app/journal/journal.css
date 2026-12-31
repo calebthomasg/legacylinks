@@ -47,8 +47,9 @@
 .jbody [data-kind=photo]{display:block;width:min(var(--size),100%);margin-inline:auto;line-height:0;padding-block:8px}
 .Lined .jbody [data-kind=photo],.Graph .jbody [data-kind=photo]{padding-bottom:var(--photo-pad,8px)}
 .jbody [data-kind=photo] img{display:block;width:100%;height:auto}
-.Lined .jbody :is([data-kind=emoji],[data-kind=stamp]),.Graph .jbody :is([data-kind=emoji],[data-kind=stamp]){height:calc(round(up,var(--size),32px) - 2px);display:inline-flex;align-items:center;vertical-align:-8px;overflow:hidden}
-.jbody [data-kind=stamp] img{height:var(--size);width:var(--size);object-fit:contain}
+.Lined .jbody :is([data-kind=emoji],[data-kind=stamp]),.Graph .jbody :is([data-kind=emoji],[data-kind=stamp]){--row:round(up,calc(var(--size) + 2px),32px);height:calc(var(--row) - 2px);line-height:calc(var(--row) - 2px);display:inline-block;vertical-align:-9px;overflow:hidden}
+.jbody [data-kind=stamp]{overflow:hidden}
+.jbody [data-kind=stamp] img{height:var(--size);width:var(--size);object-fit:contain;transform:scale(1.5);margin-block:calc((var(--row,var(--size)) - var(--size) - 2px)/2)}
 .jbody [data-kind]:hover{outline:2px dashed var(--sky)}
 .jbody [data-tags]{color:#006961;background:#14b8a61c;border-radius:4px}
 .jbody [data-tags]{border-bottom:1px dotted teal}
@@ -63,10 +64,10 @@
 .jtools{padding:clamp(15px,1.6vw,34px);border-left:1px solid var(--edge)}
 .jtools h2{font:700 clamp(18px,1.34vw,26px)/1.25 var(--font-dm-sans),sans-serif;margin:26px 0 12px}
 .jgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:8px 4px;font-size:clamp(21px,1.55vw,28px)}
-.jgrid img{width:min(100%,38px);aspect-ratio:1;margin:auto;pointer-events:none}
+.jgrid img{width:min(100%,38px);aspect-ratio:1;margin:auto;pointer-events:none;transform:scale(1.5)}
 .jgrid button:not(.jmore):hover{transform:scale(1.09)}
 .jtools .jmore{color:#245174;font-weight:600;padding-block:4px;cursor:pointer}
-.jgrid button{cursor:grab}
+.jgrid button{cursor:grab;overflow:hidden}
 .jgrid .jmore{grid-column:1/-1;text-align:right;font-size:13px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.journal .jsheet>div{animation:none}}
 .jtints,.jstyles{display:flex;gap:4%;align-items:center}
