@@ -54,7 +54,7 @@ export function upcomingDates(people:HomePerson[],events:LifeDate[],today:string
   if(authoritative){
    if(!birthdays.has(key)){const value=sharedDate(authoritative);if(value){add("birth-"+key,p.id,authoritative.display_name+"’s birthday","birthday",value);birthdays.add(key);}}
   }else if(p.birth_date&&!birthdays.has(key)){
-   add("birth-"+key,p.id,personName(p)+"’s birthday","birthday",p.birth_date);birthdays.add(key);
+   add("birth-"+key,p.id,(p.is_living===false||p.death_date)?"Remembering "+personName(p)+" on their birthday":personName(p)+"’s birthday","birthday",p.birth_date);birthdays.add(key);
   }
   // A connected member's confirmed living profile supersedes a stale local death date in the calendar only.
   if(p.death_date&&!authoritative)add("death-"+p.id,p.id,"Remembering "+personName(p),"remembrance",p.death_date);

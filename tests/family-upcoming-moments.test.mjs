@@ -15,3 +15,5 @@ test('confirmed living member does not appear as a memorial due to stale local d
 test('deceased loved ones retain birthdays alongside remembrance dates',()=>{const p=person('local',null,'1960-01-02',{is_living:false,death_date:'2020-01-03'});const result=upcomingDates([p],[],today);assert.deepEqual(result.map(x=>x.kind),['birthday','remembrance']);assert.equal(result[0].date,'2027-01-02');});
 
 test('unlinked confirmed birthday carries account id for the slideshow',()=>{assert.equal(upcomingDates([],[],today,[shared('member')])[0].accountId,'member');});
+
+test('legacy birthday and remembrance have distinct respectful labels',()=>{const p=person('local',null,'1960-01-02',{is_living:false,death_date:'2020-01-03'});const result=upcomingDates([p],[],today);assert.equal(result[0].label,'Remembering Local Person on their birthday');assert.equal(result[1].label,'Remembering Local Person');});

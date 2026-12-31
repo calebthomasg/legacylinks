@@ -468,6 +468,8 @@ export default async function PersonProfilePage({
     profile?.first_name ||
     "LegacyLink";
   const personName = getPersonName(typedPerson);
+  const todayMonthDay=new Date().toISOString().slice(5,10);
+  const memorialBirthday=isPersonDeceased(typedPerson)&&typedPerson.birth_date?.slice(5,10)===todayMonthDay&&typedPerson.death_date?.slice(5,10)!==todayMonthDay;
 
   return (
     <AppShell
@@ -501,7 +503,7 @@ export default async function PersonProfilePage({
           }
         />
 
-        {isPersonDeceased(typedPerson)&&<Link href={`/moments/${personId}?occasion=remembrance`} className="my-5 flex items-center justify-between gap-3 rounded-xl bg-sunshine p-5 text-night-sky"><span><span className="block font-semibold text-xl">Remembering {personName}</span><span className="text-sm">Watch a slideshow of family photographs</span></span><span aria-hidden="true">▶</span></Link>}
+        {isPersonDeceased(typedPerson)&&<Link href={`/moments/${personId}?occasion=${memorialBirthday?"birthday":"remembrance"}`} className="my-5 flex items-center justify-between gap-3 rounded-xl bg-sunshine p-5 text-night-sky"><span><span className="block font-semibold text-xl">Remembering {personName}{memorialBirthday?" on their birthday":""}</span><span className="text-sm">Watch a slideshow of family photographs</span></span><span aria-hidden="true">▶</span></Link>}
         {typedPerson.sharedProfile&&<p className="mt-3 text-sm text-night-sky/70">Connected family profile · Shared account details are shown alongside your own family history.</p>}
         <nav aria-label="Profile sections" className="my-5 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-bold text-forest">
           { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><Link key={id} href={id==="photos"?`/people/${personId}/photos`:`#${id}`} className="hover:underline">{label}</Link>) }
