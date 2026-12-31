@@ -122,3 +122,8 @@
  .jleft>*{flex-shrink:0}
  .jleft .jweek{flex:1 1 auto;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
 }
+
+.jpopup b:has(svg){display:grid;place-items:center}
+.jpopup b svg{width:24px;height:24px}
+.jpopup>button:hover{background:#edf8ff;color:var(--ink)}
+.jpopup>button:focus-visible{outline:2px solid var(--brand-sky-depth);outline-offset:-4px}

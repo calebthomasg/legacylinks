@@ -4,6 +4,7 @@ import {useEffect,useRef,useState} from "react";
 import {createClient} from "@/utils/supabase/client";
 import {getJournalImageStoragePath,optimizeJournalImage,MAX_JOURNAL_ENTRY_IMAGES} from "@/utils/images/client";
 import { HOME_STICKERS, homeStickerSrc } from "@/lib/home/stickers";
+import { JournalIcon } from "./JournalIcon";
 import "./journal.css";
 
 type Run={text:string;color?:string;line?:string;tags?:string;link?:string;person?:string;kind?:string;size?:string};
@@ -499,11 +500,11 @@ function Editor({day,active,people,userId,topics,guests,flush,saved,setPanel}:Ed
  {item&&<SizeControl item={item} dirty={dirty} dismiss={()=>setItem(undefined)}/>}
  {menu&&menu!=="tag"&&<div className="jpopup" style={coords} onMouseDown={e=>{if((e.target as Element).tagName!=="INPUT")e.preventDefault()}}>
  {menu==="actions"&&<>
- <button onClick={()=>mark.color?setMenu("style"):change({color:colors[2]})}><b style={{background:mark.color?mark.color+"55":""}}>{mark.color?"A":"✎"}</b>{mark.color?"Style":"Mark"}</button>
- <button onClick={()=>{setChosen(tags(mark));setInput("");setMenu("tag")}}><b>♢</b>Tag</button>
- <button onClick={()=>{setInput(mark.link||"");setMenu("link")}}><b>↗</b>Link</button>
- <button onClick={async()=>{try{await navigator.clipboard.writeText(caret.current!.toString());setMenu("")}catch{setError("Use your keyboard to copy.")}}}><b>⧉</b>Copy</button>
- <button onClick={()=>{if(mark.color){change({color:undefined,line:undefined})}else{caret.current!.deleteContents();dirty()}setMenu("")}}><b>×</b>Delete</button></>}
+ <button onClick={()=>mark.color?setMenu("style"):change({color:colors[2]})}><b style={{background:mark.color?mark.color+"55":""}}>{mark.color?"A":<JournalIcon name="Mark"/>}</b>{mark.color?"Style":"Mark"}</button>
+ <button onClick={()=>{setChosen(tags(mark));setInput("");setMenu("tag")}}><b><JournalIcon name="Tag"/></b>Tag</button>
+ <button onClick={()=>{setInput(mark.link||"");setMenu("link")}}><b><JournalIcon name="Link"/></b>Link</button>
+ <button onClick={async()=>{try{await navigator.clipboard.writeText(caret.current!.toString());setMenu("")}catch{setError("Use your keyboard to copy.")}}}><b><JournalIcon name="Copy"/></b>Copy</button>
+ <button onClick={()=>{if(mark.color){change({color:undefined,line:undefined})}else{caret.current!.deleteContents();dirty()}setMenu("")}}><b><JournalIcon name="Delete"/></b>Delete</button></>}
  {menu==="style"&&<div className="jstyle"><div>{colors.map(c=><button key={c} aria-label={c} style={{background:c}} aria-pressed={mark.color===c} onClick={()=>style(c)}/>)}</div>
  <button aria-label="Highlight" onClick={()=>style(mark.color!,"")}><b style={{background:mark.color+"55"}}>A</b></button>
  <button aria-label="Highlight and underline" onClick={()=>style(mark.color!,"yes")}><b style={{textDecoration:"underline 4px "+mark.color}}>A</b></button>
