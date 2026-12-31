@@ -20,7 +20,7 @@ async function loadImage(url:string,signal:AbortSignal,maxWidth=EXPORT_WIDTH,max
   ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas;
  }finally{URL.revokeObjectURL(objectUrl);}
 }
-export async function renderMoment(urls:string[],trackUrl:string|null,signal:AbortSignal,onProgress:(percent:number)=>void):Promise<RenderedMoment>{
+export async function renderMoment(urls:string[],trackUrl:string|null,signal:AbortSignal,onProgress:(percent:number)=>void,credit:string|null=null):Promise<RenderedMoment>{
  if(typeof MediaRecorder==="undefined"||!HTMLCanvasElement.prototype.captureStream)throw new Error("This browser cannot render video. Try a current Chrome, Edge, or Safari.");
  const mime=exportMime(t=>MediaRecorder.isTypeSupported(t),!!trackUrl);
  if(!mime)throw new Error("This browser does not support a compatible video export.");
@@ -57,7 +57,9 @@ export async function renderMoment(urls:string[],trackUrl:string|null,signal:Abo
    if(f.outro&&logo){
     layerCtx!.fillStyle="#fff";layerCtx!.fillRect(0,0,EXPORT_WIDTH,EXPORT_HEIGHT);
     const r=containRegion(logo.width,logo.height,EXPORT_WIDTH*.46,EXPORT_HEIGHT*.32,f.logoScale);
-    layerCtx!.drawImage(logo,(EXPORT_WIDTH-r.width)/2,(EXPORT_HEIGHT-r.height)/2,r.width,r.height);ctx!.globalAlpha=f.opacity;ctx!.drawImage(layer,0,0);ctx!.globalAlpha=1;
+    layerCtx!.drawImage(logo,(EXPORT_WIDTH-r.width)/2,(EXPORT_HEIGHT-r.height)/2,r.width,r.height);
+    if(credit){layerCtx!.fillStyle="#10213f";layerCtx!.font="22px sans-serif";layerCtx!.textAlign="center";layerCtx!.textBaseline="middle";layerCtx!.fillText("Music: "+credit,EXPORT_WIDTH/2,EXPORT_HEIGHT*.89,EXPORT_WIDTH*.9);}
+    ctx!.globalAlpha=f.opacity;ctx!.drawImage(layer,0,0);ctx!.globalAlpha=1;
    }
   }
   draw(0);const poster=await canvasBlob(canvas);

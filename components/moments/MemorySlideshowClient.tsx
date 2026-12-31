@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import MemorySharePanel from "./MemorySharePanel";
 import {createClient} from "@/utils/supabase/client";
-import {MOMENT_TRACKS,momentTrack,parseMemoryMoment,photoRef,type SharedMemoryMoment,type MomentTrackId} from "@/lib/moments/catalog";
+import {MOMENT_TRACKS,momentTrack,momentTrackCredit,parseMemoryMoment,photoRef,type SharedMemoryMoment,type MomentTrackId} from "@/lib/moments/catalog";
 import {DEFAULT_PHOTOS,MAX_PHOTOS,makeTimeline,momentFrameAt} from "@/lib/moments/timeline";
 export type MomentPhoto={id:string;url:string;source:string};
 const clock=(n:number)=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
@@ -12,7 +12,7 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
  const [version,setVersion]=useState(shared?.version??0),[trackId,setTrackId]=useState<MomentTrackId>(momentTrack(shared?.trackId).id),[savedTrack,setSavedTrack]=useState<MomentTrackId>(momentTrack(shared?.trackId).id);
  const [sharing,setSharing]=useState(false);
  const [saving,setSaving]=useState(false),[saveMessage,setSaveMessage]=useState(""),[conflict,setConflict]=useState(false);
- const track=momentTrack(trackId),dirty=version===0||trackId!==savedTrack||JSON.stringify(ids)!==JSON.stringify(savedIds);
+ const track=momentTrack(trackId),credit=momentTrackCredit(trackId),dirty=version===0||trackId!==savedTrack||JSON.stringify(ids)!==JSON.stringify(savedIds);
  const [updatedAt,setUpdatedAt]=useState(shared?.updatedAt);
  const auditionRef=useRef<HTMLAudioElement>(null);
  const chosen=useMemo(()=>ids.flatMap(id=>photos.find(p=>p.id===id)??[]),[ids,photos]);
@@ -58,7 +58,7 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
    <div className="moment-stage relative isolate aspect-video w-full overflow-hidden bg-night-sky">
     {previous&&visual.opacity<1&&<div key={previous.photo.id} className="moment-layer" aria-hidden="true"><img src={previous.photo.url} alt="" className="moment-photo" style={{transform:"scale(1)"}}/></div>}
     {slide&&<div key={slide.photo.id} className="moment-layer" style={{opacity:reducedMotion?1:visual.opacity}}><img src={slide.photo.url} alt={"Photo of "+name} className="moment-photo" style={{transform:`scale(${reducedMotion?1:visual.scale})`}}/></div>}
-    {outro&&<div className="moment-layer moment-outro" style={{opacity:reducedMotion?1:visual.opacity}}><img src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" className="w-52 max-w-[70%] sm:w-72" style={{transform:`scale(${reducedMotion?1:visual.logoScale})`}}/></div>}
+    {outro&&<div className="moment-layer moment-outro" style={{opacity:reducedMotion?1:visual.opacity}}><img src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" className="w-52 max-w-[70%] sm:w-72" style={{transform:`scale(${reducedMotion?1:visual.logoScale})`}}/>{credit&&<p className="absolute bottom-[10%] left-4 right-4 text-center text-[10px] text-night-sky/70 sm:text-xs">Music: {credit}</p>}</div>}
     {!chosen.length&&<div className="absolute inset-0 grid place-items-center"><p className="max-w-xs px-4 text-center">No available photos yet. Add and tag photos to create a memory slideshow.</p></div>}
     {!playing&&chosen.length>0&&!outro&&<button type="button" aria-label="Play slideshow" onClick={start} className="absolute left-1/2 top-1/2 z-10 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-2xl text-night-sky shadow">▶</button>}
    </div>
@@ -70,18 +70,18 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
    </div>
   </div>
   <div className="flex flex-wrap items-center justify-between gap-3">
-   <div><p className="text-sm text-night-sky/70">{chosen.length} photos · {clock(timeline.total)} · {track.title}</p><p className="mt-1 text-xs text-night-sky/65">{version>0?(dirty?"Unsaved changes":`Family version ${version}`):"Not yet saved for family"}{updatedAt&&!dirty?" · Updated "+new Date(updatedAt).toLocaleDateString():""}</p></div>
+   <div><p className="text-sm text-night-sky/70">{chosen.length} photos · {clock(timeline.total)} · {track.title}</p>{credit&&<p className="mt-1 text-xs text-night-sky/65">Music: {credit}</p>}<p className="mt-1 text-xs text-night-sky/65">{version>0?(dirty?"Unsaved changes":`Family version ${version}`):"Not yet saved for family"}{updatedAt&&!dirty?" · Updated "+new Date(updatedAt).toLocaleDateString():""}</p></div>
    <div className="flex flex-wrap gap-2"><button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>{setEditing(!editing);setSharing(false);setPlaying(false);auditionRef.current?.pause();}} disabled={saving}>{editing?"Done editing":"Edit slideshow"}</button>
    {shared&&<button className={control} disabled={saving||!dirty||!chosen.length||conflict} onClick={()=>void saveForFamily()}>{saving?"Saving…":"Save for family"}</button>}
    {version>0&&<button className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold" onClick={()=>void copyFamilyLink()}>Copy family link</button>}
    {shared&&<button className={control} disabled={dirty||!chosen.length||saving||conflict||editing} onClick={()=>{setPlaying(false);auditionRef.current?.pause();setSharing(!sharing);}}>{sharing?"Close sharing":"Share memory"}</button>}</div>
   </div>
   {saveMessage&&<div role="status" className="rounded-lg bg-white p-3 text-sm text-night-sky">{saveMessage}{conflict&&<button className="ml-2 font-semibold underline" onClick={()=>window.location.reload()}>Reload latest (discard draft)</button>}</div>}
-  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} deceased={deceased}/>}
+  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} trackCredit={credit} deceased={deceased}/>}
   {editing&&<div className="space-y-4 rounded-xl bg-white p-4 sm:p-6">
    <h2 className="text-xl font-semibold">Soundtrack</h2>
-   <div className="grid gap-2 sm:grid-cols-2">{MOMENT_TRACKS.map(t=><button type="button" key={t.id} aria-pressed={trackId===t.id} disabled={saving} onClick={()=>chooseTrack(t.id)} className={`rounded-lg border p-3 text-left transition ${trackId===t.id?"border-night-sky bg-sunshine/30":"border-night-sky/10 hover:bg-sand"}`}><span className="block font-semibold">{t.title}</span><span className="block text-sm text-night-sky/70">{t.mood}</span><span className="block text-xs text-night-sky/65">{t.description}{t.seconds?" · "+clock(t.seconds):""}</span></button>)}</div>
-   {track.src&&<audio ref={auditionRef} controls preload="none" src={track.src} className="w-full" onPlay={()=>setPlaying(false)}/>}
+   <div className="grid gap-2 sm:grid-cols-2">{MOMENT_TRACKS.map(t=><button type="button" key={t.id} aria-pressed={trackId===t.id} disabled={saving} onClick={()=>chooseTrack(t.id)} className={`rounded-lg border p-3 text-left transition ${trackId===t.id?"border-night-sky bg-sunshine/30":"border-night-sky/10 hover:bg-sand"}`}><span className="block font-semibold">{t.title}</span><span className="block text-sm text-night-sky/70">{t.mood}</span><span className="block text-xs text-night-sky/65">{t.artist?"By "+t.artist+" · ":""}{t.description}{t.seconds?" · "+clock(t.seconds):""}</span></button>)}</div>
+   {track.src&&<div className="space-y-1"><audio ref={auditionRef} controls preload="none" src={track.src} className="w-full" onPlay={()=>setPlaying(false)}/>{credit&&<p className="text-xs text-night-sky/65">Original track: {credit}</p>}</div>}
    <h2 className="pt-3 text-xl font-semibold">Arrange photos</h2>
    <p className="text-sm text-night-sky/70">Move, remove or add photos. The timing pattern stays fixed.</p>
    {chosen.map((p,i)=><div key={p.id} className="flex items-center gap-3 border-b border-night-sky/10 pb-3"><img loading="lazy" src={p.url} alt="" className="h-16 w-20 rounded-md object-cover"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{i+1}. {p.source}</p><p className="text-xs">{timeline.slides[i]?.seconds}s</p></div><button className="p-2" aria-label={"Move photo "+(i+1)+" up"} disabled={saving||i===0} onClick={()=>move(i,-1)}>↑</button><button className="p-2" aria-label={"Move photo "+(i+1)+" down"} disabled={saving||i===chosen.length-1} onClick={()=>move(i,1)}>↓</button><button className="p-2 text-coral" aria-label={"Remove photo "+(i+1)} disabled={saving} onClick={()=>change(ids.filter(id=>id!==p.id))}>×</button></div>)}
