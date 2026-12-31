@@ -6,7 +6,7 @@ import {MOMENT_TRACKS,momentTrack,momentTrackCredit,parseMemoryMoment,photoRef,t
 import {DEFAULT_PHOTOS,MAX_PHOTOS,makeTimeline,momentFrameAt} from "@/lib/moments/timeline";
 export type MomentPhoto={id:string;url:string;source:string};
 const clock=(n:number)=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
-export default function MemorySlideshowClient({name,photos,defaultIds,shared,occasion,deceased}:{name:string;photos:MomentPhoto[];defaultIds:string[];shared:SharedMemoryMoment|null;occasion?:string;deceased:boolean}){
+export default function MemorySlideshowClient({name,photos,defaultIds,shared,deceased}:{name:string;photos:MomentPhoto[];defaultIds:string[];shared:SharedMemoryMoment|null;occasion?:string;deceased:boolean}){
  const initialIds=()=>shared?.version?shared.photos.map(p=>p.bucket+":"+p.path).filter(id=>photos.some(p=>p.id===id)):defaultIds.slice(0,DEFAULT_PHOTOS);
  const [ids,setIds]=useState(initialIds),[savedIds,setSavedIds]=useState(initialIds);
  const [version,setVersion]=useState(shared?.version??0),[trackId,setTrackId]=useState<MomentTrackId>(momentTrack(shared?.trackId).id),[savedTrack,setSavedTrack]=useState<MomentTrackId>(momentTrack(shared?.trackId).id);
@@ -44,13 +44,6 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
    setVersion(result.version);setSavedIds([...ids]);setSavedTrack(trackId);setUpdatedAt(result.updatedAt);setSaveMessage("Saved for family. The next viewer will see this version.");setEditing(false);
   }catch{setSaveMessage("Could not connect to save your slideshow. Your edits are still here.");}finally{setSaving(false);}
  }
- async function copyFamilyLink(){
-  if(!shared||version<1)return;
-  const url=new URL("/moments/"+shared.subjectId,window.location.origin);
-  if(shared.scope==="account")url.searchParams.set("account","1");
-  if(occasion)url.searchParams.set("occasion",occasion);if(deceased)url.searchParams.set("memorial","1");
-  try{await navigator.clipboard.writeText(url.toString());setSaveMessage("Family link copied. Only confirmed family can view it.");setSharing(false);}catch{setSaveMessage("Copy this family link: "+url.toString());setSharing(false);}
- }
  const control="rounded-full bg-sky px-5 py-2.5 font-semibold text-night-sky hover:brightness-95 disabled:opacity-40";
  return <section className="space-y-5">
   <audio ref={audioRef} src={track.src??undefined} preload="none" loop/>
@@ -77,7 +70,7 @@ export default function MemorySlideshowClient({name,photos,defaultIds,shared,occ
    {shared&&<button className={control} disabled={dirty||!chosen.length||saving||conflict||editing} onClick={()=>{setPlaying(false);auditionRef.current?.pause();setSharing(!sharing);}}>Share</button>}</div>
   </div>
   {saveMessage&&<div role="status" className="rounded-lg bg-white p-3 text-sm text-night-sky">{saveMessage}{conflict&&<button className="ml-2 font-semibold underline" onClick={()=>window.location.reload()}>Reload latest (discard draft)</button>}</div>}
-  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} deceased={deceased} onClose={()=>setSharing(false)} copyFamilyLink={copyFamilyLink}/>}
+  {sharing&&!dirty&&shared&&version>0&&!editing&&<MemorySharePanel key={shared.scope+":"+shared.subjectId+":"+version} subjectId={shared.subjectId} scope={shared.scope} version={version} name={name} photoUrls={chosen.map(p=>p.url)} trackUrl={track.src} deceased={deceased} onClose={()=>setSharing(false)}/>}
   {editing&&<div className="space-y-4 rounded-xl bg-white p-4 sm:p-6">
    <h2 className="text-xl font-semibold">Soundtrack</h2>
    <div className="grid gap-2 sm:grid-cols-2">{MOMENT_TRACKS.map(t=><button type="button" key={t.id} aria-pressed={trackId===t.id} disabled={saving} onClick={()=>chooseTrack(t.id)} className={`rounded-lg border p-3 text-left transition ${trackId===t.id?"border-night-sky bg-sunshine/30":"border-night-sky/10 hover:bg-sand"}`}><span className="block font-semibold">{t.title}</span><span className="block text-sm text-night-sky/70">{t.mood}</span><span className="block text-xs text-night-sky/65">{t.artist?"By "+t.artist+" · ":""}{t.description}{t.seconds?" · "+clock(t.seconds):""}</span></button>)}</div>

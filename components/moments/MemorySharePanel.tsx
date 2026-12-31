@@ -5,11 +5,11 @@ import {createClient} from "@/utils/supabase/client";
 import {renderMoment,type RenderedMoment} from "@/lib/moments/exportVideo";
 import {SHARE_BUCKET,SHARE_EXPIRES_SECONDS,sharePath,type OwnMomentShare} from "@/lib/moments/shareTypes";
 
-type Props={subjectId:string;scope:"person"|"account";version:number;name:string;photoUrls:string[];trackUrl:string|null;deceased:boolean;onClose:()=>void;copyFamilyLink:()=>Promise<void>};
+type Props={subjectId:string;scope:"person"|"account";version:number;name:string;photoUrls:string[];trackUrl:string|null;deceased:boolean;onClose:()=>void};
 const primary="rounded-full bg-sky px-5 py-2.5 text-sm font-semibold text-night-sky disabled:opacity-40";
 const secondary="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold disabled:opacity-40";
 function linkFor(id:string){return window.location.origin+"/shared/moments/"+id;}
-export default function MemorySharePanel({subjectId,scope,version,name,photoUrls,trackUrl,deceased,onClose,copyFamilyLink}:Props){
+export default function MemorySharePanel({subjectId,scope,version,name,photoUrls,trackUrl,deceased,onClose}:Props){
  const router=useRouter(),controller=useRef<AbortController|null>(null);
  const cached=useRef<RenderedMoment|null>(null),dialog=useRef<HTMLDialogElement>(null);const [progress,setProgress]=useState<number|null>(null);
  const [caption,setCaption]=useState(deceased?"Remembering "+name:"Moments with "+name),[status,setStatus]=useState(""),[error,setError]=useState("");
@@ -105,7 +105,6 @@ export default function MemorySharePanel({subjectId,scope,version,name,photoUrls
  {current?<div className="flex flex-wrap gap-2"><button className={primary} onClick={()=>void shareLink(current)}>Share link</button><button className={secondary} onClick={()=>facebook(current)}>Facebook</button><button className={secondary} onClick={()=>void copy(current)}>Copy link</button></div>:<button disabled={!publicReady} className={primary} onClick={()=>void run("link")}>Create public link</button>}
  </div>
  <div className="space-y-3 border-t border-night-sky/10 pt-4">
- <button className="text-sm font-semibold underline" onClick={()=>void copyFamilyLink()}>Copy family-only link</button>
  {posted?<button className={secondary} onClick={()=>router.push("/dashboard")}>View activity feed</button>:<details><summary className="cursor-pointer text-sm font-semibold">Post to family activity feed</summary><textarea aria-label="Caption" className="my-3 w-full rounded-lg border p-3" maxLength={2000} value={caption} onChange={e=>setCaption(e.target.value)}/><button className={primary} onClick={()=>void run("feed")}>Post to connected family</button></details>}
  {active.length>0&&<details><summary className="cursor-pointer text-sm">Manage public links</summary>{active.map(link=><div key={link.id} className="mt-3 flex items-center justify-between gap-2 text-sm"><a className="underline" href={linkFor(link.id)} target="_blank" rel="noreferrer">Version {link.version} · expires {new Date(link.expiresAt).toLocaleDateString()}</a><button className="underline" onClick={()=>void revoke(link.id)}>Revoke</button></div>)}</details>}
  </div></>}
