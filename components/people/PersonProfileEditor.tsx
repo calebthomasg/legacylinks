@@ -653,10 +653,10 @@ export function ProfileHeader({
                   type="button"
                   onClick={() => person.profile_photo_path?void adjustCurrentProfilePhoto():profileInputRef.current?.click()}
                   disabled={isSavingProfilePhoto}
-                  className="absolute inset-0 z-20 flex items-center justify-center rounded-full bg-night-sky/55 text-4xl font-black text-white opacity-0 transition group-hover:opacity-100"
+                  className="absolute inset-0 z-20 flex items-center justify-center rounded-full bg-night-sky/55 text-4xl font-black text-white opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
                   aria-label={person.profile_photo_path?"Adjust profile photo crop":"Upload profile photo"}
                 >
-                  {person.profile_photo_path?<span className="text-sm font-semibold">Adjust crop</span>:"+"}
+                  {person.profile_photo_path?<svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg>:"+"}
                 </button>
               </>
             )}
