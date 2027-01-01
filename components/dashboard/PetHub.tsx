@@ -13,7 +13,7 @@ function Ownership({player,record}:{player:Player;record?:Origin}){
 
  return <section className="my-4 border-y border-night-sky/15 py-4 text-sm">
    <h4 className="mb-2 font-bold">Ownership history</h4>
-   <p>Saved to your LegacyLink account for <strong>{player.name}</strong>.</p>
+   <p>Saved to your LegacyLink account · <strong>{player.name}</strong></p>
    <p className="my-2">Adopted · <time dateTime={record.adopted}>{shortDate(record.adopted)}</time></p>
    <p className="mb-3 font-bold">Pet ID · {record.number}</p>
    {player.pet&&player.cat!==null&&<details>
@@ -86,7 +86,7 @@ export default function PetHub({compact=false,owner}:{compact?:boolean;owner?:st
      <Link prefetch={false} href={destination} className="mt-5 inline-block rounded-full bg-sunshine px-5 py-2 text-sm font-bold !text-night-sky">{action} →</Link>
    </section>}
    {!compact&&<div className="mt-7">
-     <h2 className="home-section-title mb-3 text-2xl">Trailblazers & companions</h2>
+     <h2 className="home-section-title mb-3 text-2xl">Pets on your account</h2>
      {!players.length&&<p>Activate the simulator with your LegacyLink account to get started.</p>}
      <div className="grid gap-4 sm:grid-cols-2">{players.map(p=>{
        const assigned=p.id===current?.id;

@@ -17,14 +17,14 @@ function status(c:ChildRules){
   return [c.petopia&&"Petopia",c.trailhead&&"Trailhead"].filter(Boolean).join(" + ") || "Both apps off";
 }
 export default function ParentalControls({players,assigned,controls,busy,save}:Props){
-  const [editor,edit]=useState<{id:string|null;name:string;rules?:ChildRules}|null>(null);
+  const [editor,edit]=useState<{id:string;name:string;rules?:ChildRules}|null>(null);
   const [quiet,setQuiet]=useState(false);
   const [error,setError]=useState("");
   const [zone,timeZone]=useState("UTC");
   const [confirm,setConfirm]=useState("");
-  function open(player?:Player){
-    const rules=player?controls[player.id]:undefined;
-    edit({id:player?.id??null,name:player?.name??"",rules});
+  function open(player:Player){
+    const rules=controls[player.id];
+    edit({id:player.id,name:player.name,rules});
     setQuiet(!!rules?.start);
     timeZone(rules?.zone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC");
     setConfirm("");setError("");
@@ -36,13 +36,13 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
       const nickname=String(form.get("nickname")??"").trim();
       const start=quiet?String(form.get("start")):null;
       const end=quiet?String(form.get("end")):null;
-      if(!nickname){setError("Enter a test nickname.");return;}
+      if(!nickname){setError("Select an existing save.");return;}
       if(quiet&&start===end){setError("Choose different start and end times. Use Pause play to block the whole day.");return;}
       Object.assign(settings,{nickname,start,end,zone,paused:form.has("paused"),petopia:form.has("petopia"),trailhead:form.has("trailhead")});
     }
     setError("");
     if(await save(op,editor.id,settings))edit(null);
-    else setError("Couldn’t save. Check the nickname, current assignment and latest settings before retrying.");
+    else setError("Couldn’t save. Check the current assignment and latest settings before retrying.");
   }
   const rules=editor?.rules;
   const managed=players.filter(p=>controls[p.id]);
@@ -51,9 +51,8 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-extrabold uppercase tracking-widest text-forest">Family · Simulator</p>
       <h2 className="text-2xl">Parental controls</h2></div>
-      <button className="button-primary" disabled={busy} onClick={()=>open()}>+ Child profile</button>
     </div>
-    <p className="max-w-2xl text-sm">Use a fictional nickname for this preview. You manage play from your account. A child profile has no email, password or independent access to LegacyLink.</p>
+    <p className="max-w-2xl text-sm">Manage play for existing saves from your LegacyLink account.</p>
     {managed.map(p=>{
       const c=controls[p.id];
       return <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sand p-4" key={p.id}>
@@ -64,17 +63,17 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
       </div>;
     })}
     {!!regular.length&&<div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm font-semibold">Keep an existing Trailblazer’s progress</span>
+      <span className="text-sm font-semibold">Choose whose play to manage</span>
       {regular.map(p=><button key={p.id} disabled={busy} className={button} onClick={()=>open(p)}>Set controls for {p.name}</button>)}
     </div>}
-    {editor&&<div key={editor.id??"create"} className="space-y-4 rounded-2xl bg-sand p-5">
-      <h3 className="text-xl">{rules?.archived?"Restore "+editor.name+"?":editor.id?"Manage "+editor.name:"Add a child profile"}</h3>
+    {editor&&<div key={editor.id} className="space-y-4 rounded-2xl bg-sand p-5">
+      <h3 className="text-xl">{rules?.archived?"Restore "+editor.name+"?":"Manage "+editor.name}</h3>
       {rules?.archived||confirm?<div className="space-y-3">
         <p>{rules?.archived?"This profile will be available for assignment with its saved settings and progress.":confirm==="archive"?"Hide this profile from assignment. Its pet, discoveries and controls will stay saved.":"This Trailblazer will regain unrestricted simulator access. Their pet and discoveries stay with them."}</p>
         <button className={button} disabled={busy} onClick={()=>submit(rules?.archived?"restore":confirm)}>{rules?.archived?"Restore":confirm==="archive"?"Confirm archive":"Remove controls"}</button>
         <button className="ml-4 font-bold" disabled={busy} onClick={()=>rules?.archived?edit(null):setConfirm("")}>Cancel</button>
-      </div>:<form className="space-y-4" onSubmit={e=>{e.preventDefault();void submit(editor.id?"save":"create",new FormData(e.currentTarget));}}>
-        <label className="block text-sm font-bold">Test nickname<input required name="nickname" autoComplete="off" maxLength={24} pattern="[A-Za-z0-9 ._\-]+" title="Use letters, numbers, spaces, periods, underscores or hyphens" className={input} defaultValue={editor.name} placeholder="Example · River"/></label>
+      </div>:<form className="space-y-4" onSubmit={e=>{e.preventDefault();void submit("save",new FormData(e.currentTarget));}}>
+        <input type="hidden" name="nickname" value={editor.name}/>
         <fieldset className="divide-y divide-night-sky/10 rounded-xl bg-white px-4">
           {([["paused","Pause play",rules?.paused??false],["petopia","Allow Petopia",rules?.petopia??true],["trailhead","Allow Trailhead discoveries",rules?.trailhead??false]] as const).map(([key,label,on])=>
             <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-3 font-bold">{label}<input type="checkbox" name={key} className="size-5 accent-forest" defaultChecked={on}/></label>)}
@@ -91,7 +90,7 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
           <p className="text-sm">Both apps pause during this window, including overnight.</p>
         </div>}
         <p className="text-sm">Managed play needs a connection to check limits. Location tracking is off. Use Assign above to switch the device to a saved profile.</p>
-        <div className="flex flex-wrap items-center gap-3"><button className="button-primary" disabled={busy}>{editor.id?"Save controls":"Create child profile"}</button>
+        <div className="flex flex-wrap items-center gap-3"><button className="button-primary" disabled={busy}>Save controls</button>
           <button type="button" className={button} disabled={busy} onClick={()=>edit(null)}>Cancel</button>
         </div>
         {rules&&<div className="flex flex-wrap gap-4 border-t border-night-sky/15 pt-3 text-sm">

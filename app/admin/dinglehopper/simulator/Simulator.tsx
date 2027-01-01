@@ -466,7 +466,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
             <button onClick={()=>runDevice("fresh")}>Fresh start</button></div>
           </>}
         </section>}
-        <Link className="mt-3 block font-bold text-forest underline" href="/profile/devices">Manage devices &amp; Trailblazers →</Link>
+        <Link className="mt-3 block font-bold text-forest underline" href="/profile/devices">Manage devices →</Link>
         {managed&&<><h2>Managed play · {activation.link?.player}</h2>
         <p>{reason||[allowPet?"Petopia on":"Petopia off",allowWalk?"Trailhead on":"Trailhead off"].join(" · ")}</p>
         <p>Parent preview only. Stay signed in as the adult and supervise this session.</p></>}

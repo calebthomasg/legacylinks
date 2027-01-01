@@ -12,7 +12,7 @@ export default async function PetopiaPage(){
  if(!user)return <Teaser/>;
  const [admin,profileHref,profile]=await Promise.all([sb.rpc("is_legacy_link_admin"),getProfileNavHref(user.id),sb.from("profiles").select("first_name").eq("id",user.id).maybeSingle()]);
  const access=await sb.rpc("petopia_access");
- if(access.data!==true)return <Teaser/>;
+ if(access.data!==true&&!(admin.data===true&&access.error?.code==="PGRST202"))return <Teaser/>;
  if(admin.data!==true){
    const {data}=await sb.rpc("petopia_desktop");
    return <AppShell active="petopia" isAdmin={false} profileHref={profileHref} userEmail={user.email} userName={profile.data?.first_name??"LegacyLink"}>
@@ -34,7 +34,7 @@ export default async function PetopiaPage(){
        </div>
      </div>
      <PetHub owner={user.id}/>
-     <Invitations/>
+     {access.data===true&&<Invitations/>}
    </section>
  </AppShell>;
 }

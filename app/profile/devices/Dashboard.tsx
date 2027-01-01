@@ -58,7 +58,7 @@ export default function Dashboard({initial}:{initial:Family}){
         return false;
       }
       setFamily(updated);setMode("");
-      setMessage(({create:"Child profile created. Use Assign to select it.",save:"Controls saved. The online simulator will update shortly.",archive:"Profile archived. Progress kept.",restore:"Profile restored.",unmanage:"Controls removed. Progress kept."} as Record<string,string>)[op]);
+      setMessage(({save:"Controls saved. The online simulator will update shortly.",archive:"Profile archived. Progress kept.",restore:"Profile restored.",unmanage:"Controls removed. Progress kept."} as Record<string,string>)[op]);
       return true;
     }catch{setMessage("Connection interrupted. Refresh to check the profile.");return false;}
     finally{setBusy(false);}
@@ -74,7 +74,7 @@ export default function Dashboard({initial}:{initial:Family}){
       setFamily(previous=>({...previous,dashboard:next}));setMode("");
       const refreshed=await createClient().rpc("sim_parent");
       if(!refreshed.error)setFamily(refreshed.data);
-      setMessage(({add:"Trailblazer added. Choose them under Assign.",assign:"Assignment saved. The simulator will refresh shortly.",rename:"Device renamed.",lost:"Cloud sync paused for this simulator.",recover:"Simulator recovered. Sync can resume.",replace:"Replacement linked. The previous serial is in device history.",list:"Device information refreshed."} as Record<string,string>)[op]);
+      setMessage(({assign:"Assignment saved. The simulator will refresh shortly.",rename:"Device renamed.",lost:"Cloud sync paused for this simulator.",recover:"Simulator recovered. Sync can resume.",replace:"Replacement linked. The previous serial is in device history.",list:"Device information refreshed."} as Record<string,string>)[op]);
     }catch{setMessage("Connection interrupted. Refresh to check the latest state.");}
     finally{setBusy(false);}
   }
@@ -109,19 +109,19 @@ export default function Dashboard({initial}:{initial:Family}){
           <p className="mt-1">Test the assigned profile in another tab. Play saves progress. This tab uses your adult account, so supervise the test.</p>
         </div>}
         <dl className="grid gap-4 border-y border-night-sky/10 py-5 text-sm sm:grid-cols-2">
-          {Object.entries({"Last sync":date(current.synced),"Activated":date(current.activated),"Device discoveries":String(current.finds),"Software":"Browser simulator · 0.1.42 model","Distance":"Location tracking off"}).map(([key,value])=><div key={key}><dt className="font-medium text-night-sky/65">{key}</dt><dd className="font-bold">{value}</dd></div>)}
+          {Object.entries({"Last sync":date(current.synced),"Activated":date(current.activated),"Device discoveries":String(current.finds),"Software":"Browser simulator","Distance":"Location tracking off"}).map(([key,value])=><div key={key}><dt className="font-medium text-night-sky/65">{key}</dt><dd className="font-bold">{value}</dd></div>)}
         </dl>
         <div className="flex flex-wrap gap-2">
-          {!lost&&<>{[["rename","Rename"],["assign","Assign"],["add","+ Trailblazer"]].map(([op,label])=><button key={op} className={secondary} disabled={busy} onClick={()=>toggle(op)}>{label}</button>)}</>}
+          {!lost&&<>{[["rename","Rename"],...(data.players.length>1?[["assign","Assign"]]:[])].map(([op,label])=><button key={op} className={secondary} disabled={busy} onClick={()=>toggle(op)}>{label}</button>)}</>}
           <button className={secondary} disabled={busy} onClick={()=>toggle(lost?"recover":"lost")}>{lost?"Recover device":"Report lost"}</button>
           <button className={secondary} disabled={busy} onClick={()=>toggle("replace")}>Replace simulator</button>
         </div>
         {mode&&<form key={mode+current.id} className="space-y-4 rounded-xl bg-sand p-5 text-sm font-semibold" onSubmit={e=>{e.preventDefault();void change(mode,String(new FormData(e.currentTarget).get("value")??"").trim());}}>
           {mode==="assign"?<>
-            <label>Assigned Trailblazer<select className={field} name="value" defaultValue={current.trail}>{data.players.filter(p=>!controls[p.id]?.archived).map(p=><option key={p.id} value={p.id}>{p.name} · {p.pet??"No pet"}</option>)}</select></label>
-            <p>Each Trailblazer keeps their own pet and discoveries. Sync offline changes before switching.</p>
-          </>:mode==="add"||mode==="rename"?<label>{mode==="add"?"Test nickname · Use a fictional name":"Device name"}
-            <input required name="value" className={field} maxLength={mode==="add"?24:32} defaultValue={mode==="rename"?current.label:""} pattern="[A-Za-z0-9 ._\-]+" title="Use letters, numbers, spaces, periods, underscores or hyphens"/></label>:
+            <label>Who uses this simulator?<select className={field} name="value" defaultValue={current.trail}>{data.players.filter(p=>!controls[p.id]?.archived).map(p=><option key={p.id} value={p.id}>{p.name} · {p.pet??"No pet"}</option>)}</select></label>
+            <p>Each person keeps their own pet and discoveries. Sync offline changes before switching.</p>
+          </>:mode==="rename"?<label>Device name
+            <input required name="value" className={field} maxLength={32} defaultValue={current.label} pattern="[A-Za-z0-9 ._\-]+" title="Use letters, numbers, spaces, periods, underscores or hyphens"/></label>:
           <p>{mode==="replace"?"Retire "+current.serial+" and issue a new virtual serial? "+player.name+" keeps their cloud pet and discoveries. The old link expires. Sync this device first.":mode==="lost"?"Pause cloud sync for this virtual unit? Locally saved data stays in the browser.":"Resume syncing this virtual unit?"}</p>}
           <div className="flex gap-3"><button disabled={busy} className="button-primary">{mode==="replace"?"Confirm replacement":mode==="lost"?"Report lost":mode==="recover"?"Resume sync":"Save"}</button>
           <button type="button" disabled={busy} onClick={()=>setMode("")}>Cancel</button></div>
@@ -129,14 +129,14 @@ export default function Dashboard({initial}:{initial:Family}){
         <details className="text-sm"><summary className="cursor-pointer font-bold">Device ID</summary><p className="mt-2 break-all">{current.id}</p></details>
       </div>
     </article>:<section className="rounded-3xl bg-white p-7"><h2 className="text-xl">No linked simulator</h2>
-      <p className="my-3">Scan the QR code on the simulator and enter the eight-digit PIN. Use the same admin account to sync progress.</p>
+      <p className="my-3">Scan the QR code on the simulator and enter the eight-digit PIN. Sign in with the LegacyLink account that owns the simulator.</p>
       {data.admin&&<Link href={simulator} className="button-primary">Open simulator</Link>}</section>}
     {data.admin&&<ParentalControls players={data.players} assigned={current?.trail} controls={controls} busy={busy} save={parent}/>}
-    {!!data.players.length&&<section><h2 className="mb-2 text-2xl">Trailblazers</h2>
-      <p className="mb-4 text-sm">These nicknames belong to your account. They have no separate login. The simulator stores no travel routes.</p>
+    {!!data.players.length&&<section><h2 className="mb-2 text-2xl">Saved progress</h2>
+      <p className="mb-4 text-sm">Your LegacyLink account keeps your pets and discoveries when you reconnect or replace a simulator.</p>
       <div className="grid gap-3 sm:grid-cols-2">{data.players.map(p=><details key={p.id} className="rounded-2xl bg-white p-5">
         <summary className="cursor-pointer font-semibold">{p.name} · {p.pet??"No pet"} {p.id===current?.trail?" · Assigned":""}</summary>
-        <div className="mt-4 space-y-2 break-all text-sm"><Pet player={p}/><p>Trailblazer ID · {p.id}</p>{p.petId&&records[p.petId]&&<p>Pet ID · {records[p.petId].number}</p>}<p>Discoveries · {p.found?1:0}</p></div>
+        <div className="mt-4 space-y-2 break-all text-sm"><Pet player={p}/>{p.petId&&records[p.petId]&&<p>Pet ID · {records[p.petId].number}</p>}<p>Discoveries · {p.found?1:0}</p></div>
       </details>)}</div></section>}
     {!!retired.length&&<section><h2 className="mb-3 text-xl">Device history</h2>{retired.map(d=><p className="rounded-xl bg-white p-4" key={d.id}>{d.label} · {d.serial} · Replaced {date(d.replaced)}</p>)}</section>}
   </div>;

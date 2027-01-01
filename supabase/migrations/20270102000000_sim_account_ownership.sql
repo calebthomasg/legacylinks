@@ -1,0 +1,207 @@
+-- Simulator only. Preserve all existing save, passport, cache and assignment keys.
+-- Existing managed assignments remain selectable by UUID. Do not infer guardianship.
+CREATE OR REPLACE FUNCTION private.sim_record_link()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare tid uuid;
+begin
+  if old.state='active' and new.state<>'active' and exists(select from private.sim_devices where device_id=old.device_id and state='lost')
+    then raise exception 'Recover before unlinking'; end if;
+  if new.state<>'active' or new.claimant is distinct from new.operator_id then return new; end if;
+  if old.state='active' and new.player is not distinct from old.player and new.device_id=old.device_id then return new; end if;
+  if exists(select from private.sim_devices where device_id=new.device_id and state<>'active') then
+    raise exception 'Recover this simulator before reassigning it';
+  end if;
+  -- Reopen and replace by device assignment. Player labels never choose a save.
+  select d.trail_id into tid from private.sim_devices d
+    where d.device_id=old.device_id and d.owner_id=new.operator_id;
+  if not found then
+    tid:=new.operator_id;
+    if not exists(select from private.sim_trailblazers where id=tid and owner_id=tid) then
+      if exists(select from private.sim_trailblazers where owner_id=tid) then
+        raise exception 'Existing assignment needs review';
+      end if;
+      -- Reuse the account UUID as the key required by legacy game tables.
+      insert into private.sim_trailblazers(id,owner_id,nickname) values(tid,tid,'My account');
+    end if;
+  end if;
+  insert into private.sim_devices(device_id,owner_id,trail_id,activated_at)
+    values(new.device_id,new.operator_id,tid,now()) on conflict(device_id) do nothing;
+  if not exists(select from private.sim_devices where device_id=new.device_id and owner_id=new.operator_id and trail_id=tid and state='active')
+    then raise exception 'Device assignment mismatch'; end if;
+  return new;
+end $function$;
+CREATE OR REPLACE FUNCTION public.sim_dashboard(op text DEFAULT 'list'::text, device uuid DEFAULT NULL::uuid, trail uuid DEFAULT NULL::uuid, val text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare uid uuid:=auth.uid(); s private.dh_simulator; d private.sim_devices; nick text; can_manage boolean;
+begin
+ if uid is null then raise insufficient_privilege; end if;
+ can_manage:=public.is_legacy_link_admin(uid) is true;
+ if op<>'list' then
+   if not can_manage then raise insufficient_privilege; end if;
+   select * into s from private.dh_simulator where operator_id=uid and claimant=uid and state='active' and device_id=device for update;
+   if not found then raise exception 'Refresh this device'; end if;
+   select * into strict d from private.sim_devices where device_id=device and owner_id=uid and state<>'replaced' for update;
+   if d.state='lost' and op not in ('recover','replace') then raise exception 'Device is lost'; end if;
+   if op='rename' and trim(val) ~ '^[A-Za-z0-9 ._-]{1,32}$' then
+     update private.sim_devices set label=trim(val) where device_id=device;
+   elsif op='assign' then
+     select nickname into strict nick from private.sim_trailblazers where owner_id=uid and id=trail;
+     update private.sim_devices set trail_id=trail,last_sync=case when trail_id=trail then last_sync end
+        where owner_id=uid and device_id=device;
+     update private.dh_simulator set player=nick where operator_id=uid;
+   elsif op='lost' or (op='recover' and d.state='lost') then
+     update private.sim_devices set state=case when op='lost' then 'lost' else 'active' end where device_id=device;
+   elsif op='replace' then
+     update private.sim_devices set state='replaced',replaced_at=now() where device_id=device;
+     update private.dh_simulator set device_id=gen_random_uuid(),session_id=gen_random_uuid()
+       where operator_id=uid returning * into s;
+     update private.sim_devices set label=d.label where device_id=s.device_id;
+   else raise invalid_parameter_value; end if;
+ end if;
+ return jsonb_build_object('admin',can_manage,'devices',coalesce((
+   select jsonb_agg(jsonb_build_object('id',dev.device_id,'serial','SIM-'||upper(left(dev.device_id::text,8)),
+      'label',dev.label,'state',dev.state,'trail',dev.trail_id,'activated',dev.activated_at,'synced',dev.last_sync,
+      'replaced',dev.replaced_at,'finds',(select count(*) from private.sim_stamps st where st.source_device=dev.device_id))
+      order by dev.replaced_at desc nulls first)
+   from private.sim_devices dev where dev.owner_id=uid and (dev.state='replaced' or exists(
+     select from private.dh_simulator u where u.device_id=dev.device_id and u.claimant=uid and u.operator_id=uid and u.state='active'))
+ ),'[]'::jsonb),'players',coalesce((
+   select jsonb_agg(jsonb_build_object('id',t.id,'name',t.nickname,'pet',p.name,'petId',p.pet_id,'cat',p.cat,'fed',p.fed,
+     'found',exists(select from private.sim_stamps x where x.trail_id=t.id)) order by t.created_at,t.nickname)
+   from private.sim_trailblazers t left join private.sim_pets p on p.trail_id=t.id where t.owner_id=uid
+ ),'[]'::jsonb));
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.dh_simulator_pair(op text, ticket uuid DEFAULT NULL::uuid, code text DEFAULT NULL::text, nickname text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  uid uuid := auth.uid();
+  unit private.dh_simulator;
+  phone boolean := op in ('claim','check','assign');
+  invalid constant jsonb := '{"state":"invalid"}';
+  digits text;
+begin
+  if uid is null or op is null then return invalid; end if;
+  if phone then
+    select * into unit from private.dh_simulator where session_id=ticket for update;
+    if not found or unit.operator_id is distinct from uid then return invalid; end if;
+  else
+    if public.is_legacy_link_admin(uid) is not true then raise insufficient_privilege; end if;
+    if op='status' then
+      insert into private.dh_simulator(operator_id) values(uid) on conflict do nothing;
+    end if;
+    select * into unit from private.dh_simulator where operator_id=uid for update;
+    if not found or (op<>'status' and ticket is distinct from unit.session_id) then return invalid; end if;
+  end if;
+
+  if (unit.state in ('pair','pending') and unit.expires<=clock_timestamp())
+      or (unit.state in ('pending','active') and unit.claimant is null) then
+    update private.dh_simulator set state='welcome',session_id=gen_random_uuid(),pin=null,
+      expires=null,claimant=null,player=null,match_code=null where operator_id=unit.operator_id returning * into unit;
+    if phone or op<>'status' then return invalid; end if;
+  end if;
+
+  if op='start' and unit.state in ('welcome','pair') then
+    -- Generate eight digits from database randomness, preserving leading zeros.
+    select string_agg((get_byte(extensions.gen_random_bytes(1),0)%10)::text,'')
+      into digits from generate_series(1,8);
+    update private.dh_simulator set state='pair',session_id=gen_random_uuid(),pin=digits,
+      expires=clock_timestamp()+interval '10 minutes',attempts=0 where operator_id=uid returning * into unit;
+  elsif op='claim' and unit.state='pair' then
+    if code is distinct from unit.pin then
+      update private.dh_simulator set attempts=attempts+1,
+        expires=case when attempts>=4 then clock_timestamp() else expires end
+        where operator_id=unit.operator_id;
+      return invalid;
+    end if;
+    -- A phone claim can only resume the account's existing assignment.
+    select t.nickname into nickname from private.sim_devices d
+      join private.sim_trailblazers t on t.owner_id=d.owner_id and t.id=d.trail_id
+      where d.device_id=unit.device_id and d.owner_id=uid and d.state='active';
+    if not found then
+      if exists(select from private.sim_trailblazers where owner_id=uid and id<>uid)
+         and not exists(select from private.sim_trailblazers where owner_id=uid and id=uid)
+      then return invalid; end if;
+      select coalesce((select t.nickname from private.sim_trailblazers t where t.id=uid and t.owner_id=uid),'My account') into nickname;
+    end if;
+    update private.dh_simulator set state='pending',pin=null,claimant=uid,player=trim(nickname),
+      match_code=upper(left(gen_random_uuid()::text,6)) where operator_id=unit.operator_id returning * into unit;
+  elsif op='approve' and unit.claimant=uid and unit.state='pending' and code=unit.match_code then
+    update private.dh_simulator set state='active',expires=null,match_code=null where operator_id=uid returning * into unit;
+  elsif op='assign' then return invalid;
+  elsif op in ('unlink','reset') or (op='cancel' and unit.state in ('pair','pending')) then
+    update private.dh_simulator set state='welcome',session_id=gen_random_uuid(),pin=null,expires=null,
+      attempts=0,claimant=null,player=null,match_code=null where operator_id=uid returning * into unit;
+  elsif op not in ('status','check') then return invalid;
+  end if;
+  if phone and unit.claimant is distinct from uid then return invalid; end if;
+  return jsonb_build_object('state',unit.state,'ticket',unit.session_id,'serial','SIM-'||upper(left(unit.device_id::text,8)),
+    'pin',case when not phone then unit.pin end,'expires',unit.expires,'player',unit.player,'match',unit.match_code);
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.sim_parent(op text DEFAULT 'list'::text, trail uuid DEFAULT NULL::uuid, settings jsonb DEFAULT NULL::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+ uid uuid:=auth.uid(); target uuid:=trail; current_rev int; nick text:=trim(settings->>'nickname');
+ z text:=coalesce(settings->>'zone','UTC'); qs time; qe time; result jsonb;
+begin
+ if uid is null then raise insufficient_privilege; end if;
+ if op is distinct from 'list' then
+   if public.is_legacy_link_admin(uid) is not true then raise insufficient_privilege; end if;
+   perform 1 from private.dh_simulator where operator_id=uid for update;
+   if not found then raise insufficient_privilege; end if;
+   if op='create' then raise invalid_parameter_value;
+   else
+     perform 1 from private.sim_trailblazers where owner_id=uid and id=target for update;
+     if not found then raise insufficient_privilege; end if;
+   end if;
+   select revision into current_rev from private.sim_child_controls where trail_id=target for update;
+   if coalesce(current_rev,0) is distinct from (settings->>'revision')::int then raise exception 'Stale controls' using errcode='40001'; end if;
+   if op in ('create','save') then
+     if nick is null or nick !~ '^[A-Za-z0-9 ._-]{1,24}$' then raise invalid_parameter_value; end if;
+     if jsonb_typeof(settings->'paused') is distinct from 'boolean'
+       or jsonb_typeof(settings->'petopia') is distinct from 'boolean'
+       or jsonb_typeof(settings->'trailhead') is distinct from 'boolean'
+       or not exists(select from pg_timezone_names where name=z) then raise invalid_parameter_value; end if;
+     qs:=(settings->>'start')::time; qe:=(settings->>'end')::time;
+     if qs>=time '24:00' or qe>=time '24:00' then raise invalid_parameter_value; end if;
+     insert into private.sim_child_controls as c(trail_id,paused,petopia,trailhead,quiet_start,quiet_end,zone)
+       values(target,(settings->>'paused')::boolean,(settings->>'petopia')::boolean,
+         (settings->>'trailhead')::boolean,qs,qe,z)
+       on conflict(trail_id) do update set paused=excluded.paused,petopia=excluded.petopia,
+       trailhead=excluded.trailhead,quiet_start=qs,quiet_end=qe,zone=z,revision=c.revision+1;
+     if exists(select from private.sim_child_controls where trail_id=target and archived) then raise invalid_parameter_value; end if;
+     update private.sim_trailblazers set nickname=nick where id=target and nickname<>nick;
+     update private.dh_simulator u set player=nick from private.sim_devices d
+       where u.device_id=d.device_id and u.operator_id=uid and u.claimant=uid and u.state='active'
+         and d.trail_id=target and u.player<>nick;
+   elsif op in ('archive','restore') and current_rev is not null then
+     if op='archive' and exists(select from private.sim_devices d join private.dh_simulator u using(device_id)
+        where d.trail_id=target and u.state='active' and u.claimant=uid) then raise exception 'Assigned profile' using errcode='23503'; end if;
+     update private.sim_child_controls set archived=(op='archive'),revision=revision+1 where trail_id=target;
+   elsif op='unmanage' and current_rev is not null then
+     delete from private.sim_child_controls where trail_id=target and not archived;
+     if not found then raise invalid_parameter_value; end if;
+   else raise invalid_parameter_value; end if;
+ end if;
+ select coalesce(jsonb_object_agg(t.id,private.sim_limits(t.id)),'{}'::jsonb) into result
+    from private.sim_trailblazers t join private.sim_child_controls c on c.trail_id=t.id where t.owner_id=uid;
+ return jsonb_build_object('controls',result,'dashboard',public.sim_dashboard());
+end $function$
+;

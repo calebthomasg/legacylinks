@@ -91,7 +91,7 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
       {setup&&<button onClick={()=>setSetup(false)}>Exit setup</button>}
     </div>
     {confirmAction&&link&&confirmAction.ticket===link.ticket&&<section role="group" aria-label="Confirm device change">
-      <p>{confirmAction.op==="reset"?"Reset activation":"Unlink this simulator"}? You’ll need to pair again. Your account keeps its pets and discoveries. Reconnect to the same Trailblazer to resume.</p>
+      <p>{confirmAction.op==="reset"?"Reset activation":"Unlink this simulator"}? You’ll need to pair again. Your account keeps its pets and discoveries. Sign in with the same LegacyLink account to resume.</p>
       <div className={css.grid}>
         <button onClick={()=>requestAction(null)}>Cancel</button>
         <button disabled={!online||busy} onClick={()=>{requestAction(null);void run(confirmAction.op);}}>Confirm {confirmAction.op}</button>
