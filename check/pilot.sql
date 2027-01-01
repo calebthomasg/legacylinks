@@ -52,10 +52,10 @@ begin
      match_code=upper(left(gen_random_uuid()::text,6)) where serial=r.serial returning * into r;
  end if;
  if r.link_hash=extensions.digest(t,'sha256') and r.expires>clock_timestamp() then
-   return jsonb_build_object('state','pending','assigned',(select label from private.sim_children() c where c.person=r.member),'match',r.match_code);
+   return jsonb_build_object('state','pending','choices',(select coalesce(jsonb_agg(jsonb_build_object('id',c.person,'name',c.label)),'[]'::jsonb) from private.sim_children() c),'assigned',(select label from private.sim_children() c where c.person=r.member),'match',r.match_code);
  end if;
  return jsonb_build_object('state','ready','choices',(select coalesce(jsonb_agg(jsonb_build_object('id',c.person,'name',c.label) order by c.label),'[]'::jsonb) from private.sim_children() c));
-end $;
+end $$;
 revoke all on function public.dh_pilot_phone(text,text,text,uuid,boolean,text) from public,anon;
 grant execute on function public.dh_pilot_phone(text,text,text,uuid,boolean,text) to authenticated;
 create function public.dh_pilot_unit(device_key text,ticket text,pin text,proof text,progress text)
@@ -114,5 +114,5 @@ begin
  if public.dh_pilot_phone('mine')->>'assigned' is distinct from 'River' or public.dh_pilot_unit(k,'','','','')->>'progress' is distinct from v then raise exception 'restore';end if;
  insert into private.dh_pilot(serial,eligible) values('LL-DH-000002',a);
  begin perform public.dh_pilot_phone('claim',t,p,kid,true,'LL-DH-000002');raise exception 'reuse';exception when unique_violation then null;end;
-end $;
+end $$;
 select 'pilot account and progress passed';
