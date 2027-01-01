@@ -33,6 +33,7 @@ export default function Inventory({initial}:{initial:RegisteredUnit[]|null}){
    <p className="mt-7 text-xs font-bold uppercase tracking-widest text-forest">Simulator only</p>
    <h1 className="home-section-title my-2">Dinglehopper inventory</h1>
    <p>Register a virtual unit, prepare it for handoff, then test activation on the round display. Physical units and existing pets stay unchanged.</p>
+   <Link className="home-link mt-4 inline-block" href="/admin/dinglehopper/welcome">Try the new welcome experience →</Link>
    <form className="home-card my-7 flex flex-wrap items-end gap-4" onSubmit={e=>{e.preventDefault();void run("register")}}>
      <label className="min-w-0 flex-auto text-sm font-bold">Inventory label
        <input className="mt-2 block w-full rounded-lg border p-3" placeholder="Example · Bench 01" required maxLength={40} pattern="[A-Za-z0-9 ._\-]+" value={label} onChange={e=>setLabel(e.target.value)}/>
