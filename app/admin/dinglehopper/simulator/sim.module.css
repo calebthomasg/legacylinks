@@ -31,9 +31,9 @@
 .shell .action {display:block;background:#f5f2e8;color:#0b2b52;border-radius:9cqw;padding:1.8cqw 5cqw;font-size:4.5cqw;font-weight:800}
 .cat,.room,.close,.snack {aspect-ratio:1;clip-path:inset(.2%);filter:drop-shadow(0 0 .4cqw #185682)}
 .cat {width:45%;left:28%;top:20%;animation:none}
-.slide {animation:slideCat 225ms ease-in-out both}
+.slide {animation:slideCat 225ms cubic-bezier(.333333,.048828,.666667,.929688) both}
 @keyframes slideCat {from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
-.fade {position:absolute;inset:0;pointer-events:none;background:#0f1d3a;animation:fadeOut 160ms ease-in-out forwards}
+.fade {position:absolute;inset:0;pointer-events:none;background:#0f1d3a;animation:fadeOut 160ms cubic-bezier(.333333,.048828,.666667,.929688) forwards}
 @keyframes fadeOut {to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.fade{display:none}}
 .name,.gift,.food {font-size:4.05cqw;line-height:1.13;text-align:left;font-weight:650}
@@ -47,7 +47,7 @@
 @keyframes float {to{transform:translateY(-22cqw);opacity:0}}
 .shelf {background:#793c00;top:43.5%;left:20.8%;width:22.5%;height:2.1%;border-radius:1cqw}
 .bag {display:block;width:75%;height:73%}
-.snack {width:14.58333%;height:13.75%;left:41.45833%;top:44.58333%;transform:scale(2.2734375);animation:bagZoom 260ms ease-in-out}
+.snack {width:14.58333%;height:13.75%;left:41.45833%;top:44.58333%;transform:scale(2.2734375);animation:bagZoom 260ms cubic-bezier(.333333,.048828,.666667,.929688)}
 @keyframes bagZoom {from{transform:scale(1)}}
 .compass {width:25cqw;aspect-ratio:1;border:1.3cqw dotted #fff;border-radius:50%;display:grid;place-items:center;background:#153b46}
 .compass span {font-size:12cqw;color:#ffd44c;transition:transform .12s}
@@ -90,9 +90,9 @@
 }
 @media(prefers-reduced-motion:reduce){.shell *{animation:none!important;transition:none!important}.love{display:none}}
 
-.titleFade {position:absolute;inset:0;background:#0f1d3a;animation:petTitle 1540ms ease-in-out both}
+.titleFade {position:absolute;inset:0;background:#0f1d3a;animation:petTitle 1540ms cubic-bezier(.333333,.048828,.666667,.929688) both}
 @keyframes petTitle {0%,100%{opacity:1}22%,80.5%{opacity:0}}
-.spark {position:absolute;width:5%;height:5%;pointer-events:none;clip-path:polygon(42% 0,58% 0,65% 35%,100% 42%,100% 58%,65% 65%,58% 100%,42% 100%,35% 65%,0 58%,0 42%,35% 35%);animation:rise 650ms ease-in-out forwards}
+.spark {position:absolute;width:5%;height:5%;pointer-events:none;display:grid;place-items:center;grid-template:100% / 100%;animation:rise 650ms cubic-bezier(.333333,.048828,.666667,.929688) forwards}
 @keyframes rise {to{transform:translateY(-12.5cqw);visibility:hidden}}
 .name,.gift,.food {font-size:3.333333cqw;line-height:1.2;font-weight:600}
 .name {left:26.25%;top:10.83333%;width:48.33333%}

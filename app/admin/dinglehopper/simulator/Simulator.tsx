@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
-import RoomCat from "./RoomCat";
+import DressedCat,{Dialogue,Label} from "./DressedCat";
+import {labels} from "./catalog.json";
 import Link from "next/link";
 import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
 import { usePairing } from "./Pairing";
@@ -62,7 +63,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   // Decode ahead of taps. Keep decoded assets referenced while the device is mounted.
   useEffect(()=>{
     let active=true;
-    const paths=["rooms.png","pet-layers.png","nav.png",...Array.from({length:6},(_,i)=>"boards-"+i+".webp")];
+    const paths=["rooms.png","type.webp","menus.webp","closet.webp","pet-layers.png","nav.png",...Array.from({length:6},(_,i)=>"boards-"+i+".webp")];
     const images=paths.map(path=>{
       const image=new Image();
       image.src="/dinglehopper/"+path;
@@ -103,6 +104,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   },[notice]);
   const [snap,snapshot]=useState<Save|null>(null);
   const start=useRef<{x:number;y:number;id:number}|null>(null);
+  const [rehearsal,setRehearsal]=useState([0,0,0,0]);
+  const [sandbox,setSandbox]=useState([0,0,0,0]);
   const last=useRef(0);
   const [loaded,setLoaded]=useState("");
   const activation=usePairing(!demo&&!paused,connected,()=>{
@@ -222,6 +225,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     if(next==="Petopia"){setReplay(false);setPet(save.pet);}
   }
   function intro(temporary:boolean,skip=false){
+    setRehearsal([0,0,0,0]);
     setReplay(temporary);setPet(null);pick(0);frame(skip?0:-1);go(skip?"Shop":"Intro");
   }
   function adopt(){
@@ -279,9 +283,12 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         <div className={css.clock}>{date}　{battery}%<strong>{clock}</strong>What will you discover today?</div>
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
       case "Passport":return passport&&save.pet?<PetPassport key={passport.number} name={save.pet.name} cat={save.pet.cat} record={passport} close={()=>go("Room")}/>:panel("Passport",<small>Reconnect to load your passport.</small>,"Petopia");
-      case "Petopia":return panel("Petopia",<>
-        {save.pet?action("Continue",()=>{setPet(save.pet);go("Room");}):canStart?action("Start Game",()=>intro(false)):<small>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</small>}
-        {!managed&&<><small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>}</>);
+      case "Petopia":{
+        const index=(managed?2:0)+(save.pet?0:1);
+        return <><div className={css.picture} style={{backgroundImage:"url(/dinglehopper/menus.webp)",backgroundSize:"100% 400%",backgroundPosition:"0 "+index/3*100+"%"}}/>
+        {save.pet?hit("Continue",117,162,246,48,()=>{setPet(save.pet);go("Room");}):canStart?hit("Start Game",117,162,246,48,()=>intro(false)):<p style={{...{top:"33.75%",height:"10%",left:"22%",width:"56%"},background:"#f7f3ef",fontSize:"3.3cqw",color:"#0f1d3a"}}>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</p>}
+        {!managed&&hit("Replay Intro",117,270,246,48,()=>intro(true))}{back()}</>;
+      }
       case "Intro":return step<0?<><div className={css.picture} style={boardStyle(23)}/><div className={css.titleFade}/></>:<>{picture(step)}{step===0&&<div className={css.fade} style={{animationDuration:"300ms"}}/>}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
       case "Shop":case "Confirm":{
         const browse=(dir:number)=>{if(slide)return;if(screen==="Shop")slideTo({from:cat,dir});pick((cat+dir+5)%5);go("Shop");};
@@ -293,23 +300,25 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         {screen==="Shop"?hit("Choose cat",172,335,136,118,()=>{if(!slide)go("Confirm");}):<>{hit("Cancel",119,348,100,98,()=>go("Shop"))}{hit("Confirm",261,348,100,98,adopt)}</>}</>;
       }
       case "Gift":return <>{picture(step<2?12+step:step===2?14+coat:18+coat)}
-        {step===0&&Array.from({length:6},(_,i)=><span key={i} className={css.spark} style={{left:(i%2?356+i*6:94-i*9)/4.8+"%",top:(198+19*i)/4.8+"%",animationDelay:i*75+"ms",background:(i%2?356+i*6:94-i*9)%3?"#ffdc47":"white"}}/>)}
-        {step===1&&<p className={css.name}>That’s {pet?.name}. And yes, {pet?.name} knows exactly how cute they are!</p>}
-        {step===3?<><p className={css.gift}>This one’s for {pet?.name}. Tap the bag on the shelf at home for them to enjoy!</p>{hit("Pack ’Em Up",85,308,310,104,()=>go("Door"))}</>:<>
+        {step===0&&Array.from({length:6},(_,i)=><span key={i} className={css.spark} style={{left:(i%2?356+i*6:94-i*9)/4.8+"%",top:(198+19*i)/4.8+"%",animationDelay:i*75+"ms",color:(i%2?356+i*6:94-i*9)%3?"#ffdc47":"white"}}>{[0,1,2,3,4].map(k=><i key={k} style={{gridArea:"1/1",background:"currentColor",width:(4+4*k)/24*100+"%",height:(24-4*k)/24*100+"%",borderRadius:".416667cqw"}}/>)}</span>)}
+        {step===1&&<Dialogue name={pet?.name} kind={0}/>}
+        {step===3?<><Dialogue name={pet?.name} kind={1}/>{hit("Pack ’Em Up",85,308,310,104,()=>go("Door"))}</>:<>
         {step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>frame(step+1))}</>}</>;
       case "Door":return <>{roomPicture(2)}{hit("Next",390,185,90,110,()=>go("Room"),navIcon(true))}<div className={css.fade} style={{animationDuration:"280ms"}}/></>;
       case "Room":case "Pet":{
         const close=screen==="Pet";
         return <>{roomPicture(close?1:0)}
-          <RoomCat key={close?"zoom":"room"} cat={pet?.cat??0} close={close} charged={!!pet?.fed} meal={notice==="Fed"} leaving={leaving} bag={!pet?.fed}/>
-          {close&&<div className={css.fade} style={{background:"rgba(0,0,0,.63)"}}/>}
+          <DressedCat key={JSON.stringify([close,storageKey,replay,pet?.id,clean])}
+            storage={!clean&&pet?.id?storageKey+":wardrobe:"+pet.id:""} practice={replay?rehearsal:demo?sandbox:undefined} remember={replay?setRehearsal:setSandbox}
+            fail={fail} done={()=>go("Room")} cat={pet?.cat??0} close={close} charged={!!pet?.fed} meal={notice==="Fed"} leaving={leaving} bag={!pet?.fed}>
+          {close&&<div className={css.fade} style={{background:"rgba(15,29,58,.62745)"}}/>}
           {notice==="Fed"&&!finishedMeal?null:close?hit("Return to room",0,0,480,480,()=>leave(true)):<>
             {(!clean||replay)&&!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"))}
-            {!replay&&passport&&hit("Pet passport",307,285,110,88,()=>go("Passport"),<span style={{font:"bold 3.6cqw sans-serif",padding:"2.1cqw",background:"#fff9eb",borderRadius:"4cqw",color:"#0a264f",boxShadow:"0 2px 6px #0003"}}>Passport</span>)}
+            {!replay&&passport&&hit("Pet passport",307,285,110,88,()=>go("Passport"),<span style={{width:"100%",height:"46%",background:"#fff9eb",borderRadius:"4cqw",boxShadow:"0 2px 6px #0003"}}><span style={{position:"absolute",width:"436.364%",height:"545.455%",left:0,top:"38%"}}><Label row={labels.length-1} x={0} y={0} w={110} color="#0a264f"/></span></span>)}
             {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
-            </>}</>;
+            </>}</DressedCat></>;
       }
-      case "Food":return <>{picture(22)}<p className={css.food}>Do you want to feed<br/>{pet?.name}?</p><div className={css.snack} style={{backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"1714.285714% 1454.545455%",backgroundPosition:(coat*240/1130*100)+"% "+(720/894*100)+"%"}}/>{pair(()=>go("Room"),feed)}</>;
+      case "Food":return <>{picture(22)}<Dialogue name={pet?.name} kind={2}/><div className={css.snack} style={{backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"1714.285714% 1454.545455%",backgroundPosition:(coat*240/1130*100)+"% "+(720/894*100)+"%"}}/>{pair(()=>go("Room"),feed)}</>;
       case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
       case "Walk":return panel("The Lost Scout",<>
         <div className={css.compass}><span style={{transform:"rotate("+(45-heading)+"deg)"}}>▲</span></div>
@@ -397,7 +406,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         <div className={css.grid}>{shortcuts}
           {!managed&&<><button onClick={()=>intro(true)}>Replay Intro</button>
           <button onClick={()=>intro(true,true)}>Try adoption</button>
-          <button onClick={()=>{setReplay(true);setPet({cat:3,name:"Maple",fed:false});go("Room");}}>Try feeding</button>
+          <button onClick={()=>{setRehearsal([0,0,0,0]);setReplay(true);setPet({cat:3,name:"Maple",fed:false});go("Room");}}>Try feeding</button>
           <button onClick={()=>go("Settings")}>Settings</button></>}
         </div>
         {allowPet&&<p>{replay?"Practice session · No pet changes saved":save.pet?save.pet.name+(save.pet.fed?" · Charged":" · Snack available"):"Practice shortcuts leave saved pets alone."}</p>}

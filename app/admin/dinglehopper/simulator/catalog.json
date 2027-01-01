@@ -1,0 +1,441 @@
+{
+  "catalog": [
+    {
+      "name": "Park ranger",
+      "x": 2,
+      "y": -28,
+      "w": 178,
+      "h": 62
+    },
+    {
+      "name": "Ball cap",
+      "x": 17,
+      "y": -39,
+      "w": 129,
+      "h": 72
+    },
+    {
+      "name": "Crown",
+      "x": 27,
+      "y": -43,
+      "w": 128,
+      "h": 73
+    },
+    {
+      "name": "Pom beanie",
+      "x": 28,
+      "y": -52,
+      "w": 126,
+      "h": 86
+    },
+    {
+      "name": "Sun hat",
+      "x": 0,
+      "y": -31,
+      "w": 182,
+      "h": 65
+    },
+    {
+      "name": "Wildflowers",
+      "x": -3,
+      "y": -19,
+      "w": 190,
+      "h": 54
+    },
+    {
+      "name": "Headlamp",
+      "x": 16,
+      "y": -31,
+      "w": 150,
+      "h": 65
+    },
+    {
+      "name": "Stargazer",
+      "x": 0,
+      "y": -61,
+      "w": 182,
+      "h": 95
+    },
+    {
+      "name": "Ribbon",
+      "x": 94,
+      "y": -23,
+      "w": 76,
+      "h": 62
+    },
+    {
+      "name": "Pirate",
+      "x": -1,
+      "y": -55,
+      "w": 184,
+      "h": 90
+    },
+    {
+      "name": "Bookworm",
+      "x": 32,
+      "y": 33,
+      "w": 112,
+      "h": 44
+    },
+    {
+      "name": "Heart shades",
+      "x": 35,
+      "y": 29,
+      "w": 106,
+      "h": 49
+    },
+    {
+      "name": "Star shades",
+      "x": 36,
+      "y": 27,
+      "w": 104,
+      "h": 53
+    },
+    {
+      "name": "Snorkel",
+      "x": 32,
+      "y": 26,
+      "w": 130,
+      "h": 54
+    },
+    {
+      "name": "Aviators",
+      "x": 40,
+      "y": 35,
+      "w": 96,
+      "h": 42
+    },
+    {
+      "name": "Cat eye",
+      "x": 30,
+      "y": 34,
+      "w": 116,
+      "h": 42
+    },
+    {
+      "name": "Lime frames",
+      "x": 32,
+      "y": 36,
+      "w": 112,
+      "h": 39
+    },
+    {
+      "name": "Monocle",
+      "x": 88,
+      "y": 31,
+      "w": 60,
+      "h": 82
+    },
+    {
+      "name": "Snow goggles",
+      "x": 28,
+      "y": 28,
+      "w": 120,
+      "h": 53
+    },
+    {
+      "name": "Pixel shades",
+      "x": 26,
+      "y": 43,
+      "w": 124,
+      "h": 29
+    },
+    {
+      "name": "Paw bandana",
+      "x": 24,
+      "y": 101,
+      "w": 161,
+      "h": 89
+    },
+    {
+      "name": "Bow tie",
+      "x": 52,
+      "y": 115,
+      "w": 78,
+      "h": 44
+    },
+    {
+      "name": "Snow scarf",
+      "x": 24,
+      "y": 117,
+      "w": 135,
+      "h": 96
+    },
+    {
+      "name": "Bell collar",
+      "x": 21,
+      "y": 115,
+      "w": 141,
+      "h": 60
+    },
+    {
+      "name": "Trail compass",
+      "x": 23,
+      "y": 114,
+      "w": 137,
+      "h": 80
+    },
+    {
+      "name": "Trail scout",
+      "x": 23,
+      "y": 112,
+      "w": 136,
+      "h": 81
+    },
+    {
+      "name": "Sailor",
+      "x": 25,
+      "y": 119,
+      "w": 132,
+      "h": 101
+    },
+    {
+      "name": "Raincoat",
+      "x": 18,
+      "y": 108,
+      "w": 146,
+      "h": 118
+    },
+    {
+      "name": "Field vest",
+      "x": 18,
+      "y": 108,
+      "w": 146,
+      "h": 118
+    },
+    {
+      "name": "Flower lei",
+      "x": 10,
+      "y": 106,
+      "w": 164,
+      "h": 63
+    },
+    {
+      "name": "Yarn ball",
+      "x": -47,
+      "y": 169,
+      "w": 97,
+      "h": 64
+    },
+    {
+      "name": "Windup mouse",
+      "x": -26,
+      "y": 158,
+      "w": 102,
+      "h": 75
+    },
+    {
+      "name": "Feather wand",
+      "x": -40,
+      "y": 133,
+      "w": 103,
+      "h": 100
+    },
+    {
+      "name": "Catnip fish",
+      "x": -25,
+      "y": 175,
+      "w": 105,
+      "h": 57
+    },
+    {
+      "name": "Jingle ball",
+      "x": -15,
+      "y": 169,
+      "w": 66,
+      "h": 64
+    },
+    {
+      "name": "Bendy snake",
+      "x": -48,
+      "y": 165,
+      "w": 131,
+      "h": 68
+    },
+    {
+      "name": "Butterfly",
+      "x": -20,
+      "y": 138,
+      "w": 74,
+      "h": 95
+    },
+    {
+      "name": "Hideaway",
+      "x": -26,
+      "y": 155,
+      "w": 108,
+      "h": 78
+    },
+    {
+      "name": "Scratch post",
+      "x": -25,
+      "y": 128,
+      "w": 89,
+      "h": 105
+    },
+    {
+      "name": "Carrot plush",
+      "x": -44,
+      "y": 160,
+      "w": 121,
+      "h": 69
+    },
+    {
+      "name": "tab",
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 40
+    },
+    {
+      "name": "tab",
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 40
+    },
+    {
+      "name": "tab",
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 40
+    },
+    {
+      "name": "tab",
+      "x": 0,
+      "y": 0,
+      "w": 44,
+      "h": 40
+    },
+    {
+      "name": "action",
+      "x": 0,
+      "y": 0,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "action",
+      "x": 0,
+      "y": 0,
+      "w": 80,
+      "h": 80
+    }
+  ],
+  "names": [
+    "Biscuit",
+    "Pepper",
+    "Juniper",
+    "Maple",
+    "Pebble",
+    "Clover",
+    "Pippin",
+    "Mochi",
+    "Fig",
+    "Bean",
+    "Pickle",
+    "Waffles",
+    "Dumpling",
+    "Olive",
+    "Sprout",
+    "Poppy"
+  ],
+  "labels": [
+    "Park ranger",
+    "Ball cap",
+    "Crown",
+    "Pom beanie",
+    "Sun hat",
+    "Wildflowers",
+    "Headlamp",
+    "Stargazer",
+    "Ribbon",
+    "Pirate",
+    "Bookworm",
+    "Heart shades",
+    "Star shades",
+    "Snorkel",
+    "Aviators",
+    "Cat eye",
+    "Lime frames",
+    "Monocle",
+    "Snow goggles",
+    "Pixel shades",
+    "Paw bandana",
+    "Bow tie",
+    "Snow scarf",
+    "Bell collar",
+    "Trail compass",
+    "Trail scout",
+    "Sailor",
+    "Raincoat",
+    "Field vest",
+    "Flower lei",
+    "Yarn ball",
+    "Windup mouse",
+    "Feather wand",
+    "Catnip fish",
+    "Jingle ball",
+    "Bendy snake",
+    "Butterfly",
+    "Hideaway",
+    "Scratch post",
+    "Carrot plush",
+    "No hat",
+    "No glasses",
+    "No outfit",
+    "No toy",
+    "Save failed",
+    "Try again",
+    "That's Biscuit. And yes, Biscuit knows exactly how cute they are!",
+    "This one's for Biscuit. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nBiscuit?",
+    "That's Pepper. And yes, Pepper knows exactly how cute they are!",
+    "This one's for Pepper. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nPepper?",
+    "That's Juniper. And yes, Juniper knows exactly how cute they are!",
+    "This one's for Juniper. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nJuniper?",
+    "That's Maple. And yes, Maple knows exactly how cute they are!",
+    "This one's for Maple. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nMaple?",
+    "That's Pebble. And yes, Pebble knows exactly how cute they are!",
+    "This one's for Pebble. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nPebble?",
+    "That's Clover. And yes, Clover knows exactly how cute they are!",
+    "This one's for Clover. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nClover?",
+    "That's Pippin. And yes, Pippin knows exactly how cute they are!",
+    "This one's for Pippin. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nPippin?",
+    "That's Mochi. And yes, Mochi knows exactly how cute they are!",
+    "This one's for Mochi. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nMochi?",
+    "That's Fig. And yes, Fig knows exactly how cute they are!",
+    "This one's for Fig. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nFig?",
+    "That's Bean. And yes, Bean knows exactly how cute they are!",
+    "This one's for Bean. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nBean?",
+    "That's Pickle. And yes, Pickle knows exactly how cute they are!",
+    "This one's for Pickle. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nPickle?",
+    "That's Waffles. And yes, Waffles knows exactly how cute they are!",
+    "This one's for Waffles. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nWaffles?",
+    "That's Dumpling. And yes, Dumpling knows exactly how cute they are!",
+    "This one's for Dumpling. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nDumpling?",
+    "That's Olive. And yes, Olive knows exactly how cute they are!",
+    "This one's for Olive. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nOlive?",
+    "That's Sprout. And yes, Sprout knows exactly how cute they are!",
+    "This one's for Sprout. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nSprout?",
+    "That's Poppy. And yes, Poppy knows exactly how cute they are!",
+    "This one's for Poppy. Tap the bag on the shelf at home for them to enjoy!",
+    "Do you want to feed\nPoppy?",
+    "Passport"
+  ]
+}

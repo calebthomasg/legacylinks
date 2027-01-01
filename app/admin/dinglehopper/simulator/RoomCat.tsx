@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useRef} from "react";
+import {catalog} from "./catalog.json";
+import {useLayoutEffect,useEffect,useRef} from "react";
 
 // Port of PetopiaRoom.h. 240px layers, pivot (120,233), 480px panel, 40ms tick.
 const eyes=[[56,35,63,38],[57,35,61,38],[63,35,50,38],[63,67,49,6],[62,63,51,9]];
@@ -15,16 +16,19 @@ function event(first:number,range:number,duration:number,gap:number,jitter:numbe
    return -1;
  };
 }
-export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number;charged:boolean;close:boolean;meal:boolean;leaving:boolean;bag:boolean}){
+export default function RoomCat({look,dressing,cat,charged,close,meal,leaving,bag}:{look:number[];dressing:boolean;cat:number;charged:boolean;close:boolean;meal:boolean;leaving:boolean;bag:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null);
+ const outfit=useRef({look,dressing});
+ const redraw=useRef<null|(()=>void)>(null);
+ useLayoutEffect(()=>{outfit.current={look,dressing};redraw.current?.()},[look,dressing]);
  const exit=useRef(0);
  useEffect(()=>{exit.current=leaving?performance.now():0},[leaving]);
  useEffect(()=>{
    const ctx=canvas.current?.getContext("2d");
    if(!ctx)return;
-   const img=new Image();
+   const img=new Image(),gear=new Image();
    let timer=0,dead=false;
-   img.onload=()=>{
+   const begin=()=>{
     if(dead)return;
     const frame=document.createElement("canvas");
     frame.width=frame.height=240;
@@ -53,7 +57,8 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
       const lift=eating?div(2*chew/100):div((3*pulse(s,240)+2*pulse(s-280,240))/100);
       const tail=eating?0:div((14*pulse(w,950)-10*pulse(w-950,900)+4*pulse(w-1850,550))/100);
       const h=eating?233-div(14*chew/100):close&&t<640?233-div(24*pulse(t-230,210)/100)+div(6*pulse(t-440,200)/100):233+div(3*pulse(t%3600,3600)/100);
-      const key=[h,shut,lift,tail].join();
+      const {look,dressing}=outfit.current;
+      const key=[look[1],h,shut,lift,tail].join();
       if(key!==prev){
         prev=key;
         const out=rgba.data;
@@ -77,7 +82,7 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
         c.putImageData(rgba,0,0);
         const open=eh-div((eh-2)*shut/100);
         c.imageSmoothingEnabled=false;
-        c.drawImage(img,col+ex,480+ey,ew,eh,ex,233-div((233-ey)*h/233)+div((eh-open)*2/3),ew,open);
+        if(![2,3,5,9,10].includes(look[1]))c.drawImage(img,col+ex,480+ey,ew,eh,ex,233-div((233-ey)*h/233)+div((eh-open)*2/3),ew,open);
         if(cat===0){
           edge.clearRect(0,0,240,240);edge.drawImage(frame,0,0);edge.globalCompositeOperation="source-in";
           edge.fillStyle="#216eb0";edge.fillRect(0,0,240,240);edge.globalCompositeOperation="source-over";
@@ -90,7 +95,7 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
       const pen=ctx!;
       pen.clearRect(0,0,480,480);
       const leavingMs=Math.max(0,Math.min(220,performance.now()-exit.current));
-      const scale=(reduce?(close?265:135):exit.current?265-div(130*(leavingMs/220)**2):close?265-div(130*(Math.max(0,260-t)/260)**2):135)/256;
+      const scale=Math.min(dressing?256:265,reduce?(close?265:135):exit.current?265-div(130*(leavingMs/220)**2):close?265-div(130*(Math.max(0,260-t)/260)**2):135)/256;
       const left=cx-120*scale,top=bottom-233*scale,size=240*scale;
       if(charged&&!eating){
         pen.globalAlpha=(85+pulse(t%2100,2100))/255;
@@ -100,6 +105,15 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
       }
       if(cat===0)for(const [x,y] of [[3,0],[-3,0],[0,3],[0,-3]])pen.drawImage(outline,left+x,top+y,size,size);
       pen.drawImage(frame,left,top,size,size);
+      look.forEach((id,i)=>{
+        if(!id)return;
+        const index=10*i+id-1,a=catalog[index];
+        const dx=i===1&&id===8&&ey>=52?-10:0;
+        let dy=i===3?0:div((233-h)*(233-a.y-div(a.h/2))/233);
+        if(i===1&&ey>=52&&[1,6,7,8].includes(id))dy+=5;
+        pen.drawImage(gear,index%5*200,div(index/5)*128,a.w,a.h,
+          cx+Math.round((a.x+dx-120)*scale),bottom+Math.round((a.y+dy-233)*scale),a.w*scale,a.h*scale);
+      });
       if(!close){
         pen.fillStyle="#793c00";pen.beginPath();pen.roundRect(100,209,108,10,5);pen.fill();
       }
@@ -121,11 +135,14 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
         }
       }
     }
+    redraw.current=()=>draw(reduce?3600:Math.floor(performance.now()-start));
     if(reduce)draw(3600);
     else {draw(0);timer=window.setInterval(()=>draw(Math.floor(performance.now()-start)),40);}
    };
    img.src="/dinglehopper/pet-layers.png";
-   return ()=>{dead=true;window.clearInterval(timer)};
+   gear.src="/dinglehopper/closet.webp";
+   void Promise.all([img.decode(),gear.decode()]).then(begin);
+   return ()=>{redraw.current=null;dead=true;window.clearInterval(timer)};
  },[cat,charged,close,meal,bag]);
  return <canvas ref={canvas} width={480} height={480} aria-hidden className="pointer-events-none absolute inset-0 size-full"/>;
 }
