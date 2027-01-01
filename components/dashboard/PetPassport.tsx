@@ -29,6 +29,7 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
  const id=useId().replace(/[^a-zA-Z0-9]/g,"");
  const [page,set]=useState(0);
  const start=useRef<{x:number;y:number}|null>(null);
+ const handled=useRef(false);
  const move=(n:number)=>set(i=>(i+n+3)%3);
  const tile=cat;
  const found=!!record.discovery;
@@ -118,9 +119,17 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
    <span className="sr-only" aria-live="polite">{title}, {page+1} of 3</span>
    {[-1,1].map(n=><button type="button" key={n} aria-label={n===1?"Next passport page":"Previous passport page"}
      style={{position:"absolute",inset:n===1?"0 0 0 50%":"0 50% 0 0",width:"50%",height:"100%",background:"transparent",border:0}}
-     onPointerDown={e=>{start.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}}
+     onPointerDown={e=>{handled.current=false;start.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}}
      onPointerCancel={()=>{start.current=null}}
-     onClick={e=>{const dx=e.detail&&start.current!==null?start.current.x-e.clientX:0;const dy=start.current?e.clientY-start.current.y:0;start.current=null;if(close&&e.detail&&dy>32&&dy>Math.abs(dx)){close();return;}move(Math.abs(dx)>20?Math.sign(dx):n)}}/> )}
+     onPointerUp={e=>{
+       const origin=start.current;
+       start.current=null;
+       if(!origin)return;
+       const dx=origin.x-e.clientX,dy=e.clientY-origin.y;
+       if(close&&dy>32&&dy>Math.abs(dx)){handled.current=true;close();}
+       else if(Math.abs(dx)>20&&Math.abs(dx)>Math.abs(dy)){handled.current=true;move(Math.sign(dx));}
+     }}
+     onClick={e=>{if(!handled.current||!e.detail)move(n);handled.current=false}}/> )}
    {close&&<button type="button" aria-label="Back to room" title="Back to room · Swipe down" onClick={close} style={{position:"absolute",left:"34%",bottom:0,width:"32%",height:"12%",background:"transparent",border:0}}/>}
  </div>;
 }

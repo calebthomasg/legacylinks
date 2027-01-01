@@ -1,4 +1,4 @@
-// Usage: node scripts/build-simulator-cats.cjs path/to/petopia-2.pack
+// Usage: node scripts/build-simulator-cats.cjs path/to/petopia-2.pack path/to/IntroBoards.h
 // Keep the whole firmware canvas, including margins. No bounding-box resize.
 const fs=require("node:fs"), sharp=require("sharp");
 const pack=fs.readFileSync(process.argv[2]);
@@ -46,7 +46,16 @@ const rooms=["home","zoom","door"].map((name,i)=>{
  }
  return {input,raw:{width:480,height:480,channels:3},left:i*480,top:0};
 });
-sharp({create:{width:1440,height:480,channels:3,background:"#000"}}).composite(rooms).png({compressionLevel:9}).toFile("public/dinglehopper/rooms.png");
+async function verifyRooms(){
+ const path="public/dinglehopper/rooms.png";
+ await sharp({create:{width:1440,height:480,channels:3,background:"#000"}}).composite(rooms).png({compressionLevel:9}).toFile(path);
+ const decoded=await sharp(path).removeAlpha().raw().toBuffer();
+ for(const {left,input} of rooms)for(let y=0;y<480;y++){
+   const row=3*(y*1440+left);
+   if(!decoded.subarray(row,row+1440).equals(input.subarray(1440*y,1440*(y+1))))throw Error("Room mismatch at "+y);
+ }
+}
+verifyRooms();
 
 // Second argument is the firmware's IntroBoards.h. Decode in firmware frame order.
 const header=fs.readFileSync(process.argv[3],"utf8");

@@ -57,12 +57,28 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     return ()=>window.clearTimeout(id);
   },[slide]);
   const [cat,pick]=useState(0);
+  const [artState,setArtState]=useState<"loading"|"ready"|"failed">("loading");
+  const [loadAttempt,tryAgain]=useState(0);
+  // Decode ahead of taps. Keep decoded assets referenced while the device is mounted.
+  useEffect(()=>{
+    let active=true;
+    const paths=["rooms.png","pet-layers.png","nav.png",...Array.from({length:6},(_,i)=>"boards-"+i+".webp")];
+    const images=paths.map(path=>{
+      const image=new Image();
+      image.src="/dinglehopper/"+path;
+      return image;
+    });
+    Promise.all(images.map(image=>image.decode())).then(()=>{
+      if(active)setArtState("ready");
+    }).catch(()=>{if(active)setArtState("failed")});
+    return ()=>{active=false;images.length=0};
+  },[loadAttempt]);
   const [step,frame]=useState(0);
   useEffect(()=>{
-    if(screen!=="Intro"||step!==-1)return;
+    if(artState!=="ready"||screen!=="Intro"||step!==-1)return;
     const id=window.setTimeout(()=>frame(0),1540);
     return ()=>window.clearTimeout(id);
-  },[screen,step]);
+  },[artState,screen,step]);
   const [fix,gps]=useState(true);
   const [connected,wifi]=useState(true);
   const [matching,tag]=useState(true);
@@ -79,6 +95,12 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     return ()=>window.clearTimeout(timeout);
   },[leaving,screen]);
   const [notice,say]=useState("");
+  const [finishedMeal,finishMeal]=useState(false);
+  useEffect(()=>{
+    if(notice!=="Fed")return;
+    const timer=window.setTimeout(()=>finishMeal(true),2650);
+    return ()=>window.clearTimeout(timer);
+  },[notice]);
   const [snap,snapshot]=useState<Save|null>(null);
   const start=useRef<{x:number;y:number;id:number}|null>(null);
   const last=useRef(0);
@@ -213,7 +235,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     if(!allowPet||!pet || pet.fed || (clean&&!replay)||lost)return;
     const next={...pet,fed:true};
     if(!replay && !persist({...save,pet:next})) return;
-    setPet(next);go("Room");say("Fed");
+    setPet(next);go("Room");finishMeal(false);say("Fed");
   }
   function checkIn(){
     if(!allowWalk||lost)return;
@@ -247,6 +269,9 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     if(!allowPet&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
     if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
+    if(artState!=="ready"&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen)){
+      return panel("Petopia",artState==="loading"?<small>Loading artwork…</small>:<><small>Artwork unavailable</small>{action("Retry",()=>{setArtState("loading");tryAgain(n=>n+1)})}</>);
+    }
     switch(screen){
       case "Off":return hit("Power on",50,50,380,380,power);
       case "Lock":return <>{picture(23)}<button className={css.swipe} aria-label="Swipe up" onClick={e=>{if(e.detail===0)go("Home");}}>⌃<br/>Swipe up</button></>;
@@ -278,7 +303,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         return <>{roomPicture(close?1:0)}
           <RoomCat key={close?"zoom":"room"} cat={pet?.cat??0} close={close} charged={!!pet?.fed} meal={notice==="Fed"} leaving={leaving} bag={!pet?.fed}/>
           {close&&<div className={css.fade} style={{background:"rgba(0,0,0,.63)"}}/>}
-          {close?hit("Return to room",0,0,480,480,()=>leave(true)):<>
+          {notice==="Fed"&&!finishedMeal?null:close?hit("Return to room",0,0,480,480,()=>leave(true)):<>
             {(!clean||replay)&&!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"))}
             {!replay&&passport&&hit("Pet passport",307,285,110,88,()=>go("Passport"),<span style={{font:"bold 3.6cqw sans-serif",padding:"2.1cqw",background:"#fff9eb",borderRadius:"4cqw",color:"#0a264f",boxShadow:"0 2px 6px #0003"}}>Passport</span>)}
             {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
@@ -343,7 +368,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
             onClickCapture={e=>{
               if(activation.face)return;
               if(!["Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return;
-              if(e.detail && performance.now()-last.current<290)e.stopPropagation();
+              if(e.detail && performance.now()-last.current<160)e.stopPropagation();
               else last.current=performance.now();
             }}>
             {now&&(lost?<section className={css.panel}><h2>Device paused</h2><small>Recover this simulator in Devices.</small></section>:childMismatch?<section className={css.panel}><h2>{activation.link?"Profile unavailable":"Checking profile…"}</h2><small>{activation.link?"Ask a parent to check the assignment.":""}</small></section>:(!child&&activation.face)||(ready&&display()))}
