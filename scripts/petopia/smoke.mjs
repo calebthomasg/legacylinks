@@ -27,7 +27,7 @@ export function smoke(module,pack){
    snapshot();tap(215,357);advance(400);snapshot();tap(390,140);tap(350,55);snapshot();
    tap(305,420);snapshot();assert.equal(gear[0],1);
    tap(145,173);snapshot();tap(310,388);advance(3200);snapshot();assert.equal(pet[13],0);
-   const expected=(saved?"6e2292b0 d8c9ebc5 a02fc9cd fcf0ff05 101a09a2 58718d1a c23d7382":"b99619f8 05fa2b63 fecce778 51b78719 a1049daa caceed3e bbd567ef 6495cca2 21ed07e2 be4fce7d").split(" ");
+   const expected=(saved?"6e2292b0 92e4795b cd86b1dd 05ca154a 1c719b73 58718d1a 219d4e80":"b99619f8 05fa2b63 fecce778 51b78719 b8f93bf8 e39d91dc 35882696 3583221e 21ed07e2 1eeac79d").split(" ");
    assert.deepEqual(frames,expected);
    const restored=makePanel(module,pack,{record:pet.slice(),look:gear.slice(),seed:43,direct:true});
    restored.advance(100);
@@ -56,6 +56,16 @@ export function smoke(module,pack){
      swipe(70,225);assert.equal(api.passportPage(),1);
      swipe(240,350);assert.equal(api.passportPage(),0);
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);
+     tap(360,269);tap(240,137);api.failSaves(1);tap(380,205);
+     assert.deepEqual([...panel.home],[0,0]);api.failSaves(0);tap(100,205);
+     for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+       const prior=panel.home.slice();
+       tap(360,269);tap(116+i*62,137);tap(297,70);tap(116+j*62,137);
+       assert.deepEqual(panel.home,prior);tap(380,205);
+       assert.deepEqual([...panel.home],[i,j]);assert.equal(api.status(),0);
+     }
+     assert.deepEqual(pet,before);assert.deepEqual(gear,look);
+     console.log("Petopia Home passed 25 combinations and failed-save recovery");
    }
    console.log("Petopia frames",frames.join(" "),frames.filter((h,i)=>h===expected[i]).length+"/"+frames.length);
  }

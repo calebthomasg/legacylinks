@@ -5,6 +5,7 @@ import {createHash} from "node:crypto";
 import {gunzipSync} from "node:zlib";
 import {checkGps} from "./gps-test.mjs";
 import {smoke} from "./smoke.mjs";
+import {homeArt} from "./home-art.mjs";
 import {passportArt} from "./passport-art.mjs";
 import {prepare} from "./prepare.mjs";
 if(process.env.VERCEL_ENV==="production"||(
@@ -49,6 +50,7 @@ console.log("Petopia source",pin.sha);
 const [tool]=await Promise.all([sdk(),unpack("https://codeload.github.com/lvgl/lvgl/tar.gz/06e229cc7679c01119ca5d905a1f9dad96f475f0","lvgl","sha256:e20178d21fffe080fa6a46bee76598fe2ed1658716aa4d96b7c6c04376028321"),...files.concat(["lv_conf.h","artwork/petopia-2.pack.gz"]).map(source)]);
 prepare(tmp);
 await passportArt(tmp);
+await homeArt(tmp);
 const panel=process.cwd()+"/scripts/petopia/panel.cpp";
 const target=process.cwd()+"/"+out+"/panel.wasm";
 const flags=["-Oz","-I.","-Ilvgl","-DLV_CONF_INCLUDE_SIMPLE","-ffunction-sections","-fdata-sections"];
@@ -58,7 +60,7 @@ run("clang++",flags.concat(["-std=c++17","-fno-exceptions","-fno-rtti","-mexec-m
 checkGps(new WebAssembly.Module(fs.readFileSync(gpsTarget)));
 const sources=fs.readdirSync(tmp+"/lvgl/src",{recursive:true}).filter(f=>f.endsWith(".c")).map(f=>"lvgl/src/"+f);
 run("clang",flags.concat(["-c","nav_text.c",...sources]));
-const exports=["passportBuffer","passportPage","passportMove","passportUpdate","packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","failSaves","status","tick"];
+const exports=["homeBuffer","passportBuffer","passportPage","passportMove","passportUpdate","packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","failSaves","status","tick"];
 run("clang++",flags.concat(["-std=c++17","-fno-exceptions","-fno-rtti","-mexec-model=reactor","-Wl,--strip-all","-Wl,-z,stack-size=524288","-Wl,--initial-memory=33554432","-Wl,--max-memory=33554432",...exports.map(n=>"-Wl,--export="+n),panel,...fs.readdirSync(tmp).filter(f=>f.endsWith(".o")),"-o",target]));
 const module=new WebAssembly.Module(fs.readFileSync(target));
 smoke(module,fs.readFileSync(tmp+"/petopia.pack"));

@@ -1,14 +1,15 @@
 "use client";
 import {useEffect,useEffectEvent,useRef,useState,type PointerEvent} from "react";
-import {names,validSlots,type Pet} from "./model";
+import {rooms,beds,names,validSlots,type Pet} from "./model";
 import {milesText,shortDate,type Passport} from "@/components/dashboard/PetPassport";
 import base from "./firmware/baseline.json";
 import css from "./sim.module.css";
 
-export type DeviceSave={record:Uint8Array|null;look:Uint8Array;found:boolean};
+export type DeviceSave={record:Uint8Array|null;look:Uint8Array;home:Uint8Array;found:boolean};
 export function copyPet(pet:Pet|null,found:boolean,storage:string):DeviceSave{
  const look=new Uint8Array(4);
- if(!pet)return {record:null,look,found:false};
+ const home=new Uint8Array(pet?.home?[rooms.indexOf(pet.home.room),beds.indexOf(pet.home.bed)]:[0,0]);
+ if(!pet)return {record:null,look,home,found:false};
  // Map existing LegacyLink presets to the firmware's coat, pattern, nose and eye indices.
  const traits=[[0,4,3,5],[1,4,1,0],[2,4,0,4],[3,4,5,3],[1,0,2,9]];
  const record=new Uint8Array(38);
@@ -19,11 +20,12 @@ export function copyPet(pet:Pet|null,found:boolean,storage:string):DeviceSave{
    const saved=pet.look??(storage&&pet.id&&JSON.parse(localStorage.getItem(storage+":wardrobe:"+pet.id)??"null"));
    if(validSlots(saved,[14,11,11,12]))look.set(saved);
  }catch{}
- return {record,look,found};
+ return {record,look,home,found};
 }
 
 export function mergeDevice(previous:Pet|null,state:DeviceSave):Pet{
- const {record,look}=state;
+ const {record,look,home}=state;
+ if(!home||home.length!==2||!rooms[home[0]]||!beds[home[1]])throw Error("Invalid home");
  if(!record||record.length!==38||record[0]!==1||record[13]>1||!validSlots(Array.from(look),[14,11,11,12]))throw Error("Invalid device save");
  const name=new TextDecoder().decode(record.slice(14)).split("\0")[0];
  const traits=Array.from(record.slice(9,13));
@@ -33,7 +35,7 @@ export function mergeDevice(previous:Pet|null,state:DeviceSave):Pet{
    if(previous.name!==name||expected.slice(9,13).join()!==traits.join())throw Error("Different pet");
  }
  const pet=previous??{name,cat:traits[0],traits,fed:false};
- return {...pet,fed:pet.fed||!record[13],look:Array.from(look),revision:previous?.revision??0};
+ return {...pet,home:{room:rooms[home[0]],bed:beds[home[1]]},homeRevision:previous?.homeRevision??0,fed:pet.fed||!record[13],look:Array.from(look),revision:previous?.revision??0};
 }
 
 type Session={save:DeviceSave;direct:boolean;fail:boolean};
@@ -63,7 +65,7 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
      if(data.exit===1){exit();return}
      if(data.exit){failure();return}
      if(data.record){
-       live.current={record:data.record[0]?data.record:null,look:data.look,found:session.save.found};
+       live.current={record:data.record[0]?data.record:null,look:data.look,home:data.home,found:session.save.found};
        save(live.current);
        return;
      }

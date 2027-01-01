@@ -33,6 +33,7 @@ static void navBackground(){}
 static void navTitle(int,const char*){}
 static bool assetRepairRequested=false,petopiaAssetsBusy=false;
 static struct {void end(){}} SD_MMC;
+#include "PetHome.h"
 static struct {
   petopia::StarterRecord record{};
   std::array<uint8_t,4> look{};
@@ -46,6 +47,10 @@ static struct {
     memcpy(p,n==record.size()?record.data():look.data(),n);return n;
   }
   size_t putBytes(const char*k,const void*p,size_t n){
+    if(!strcmp(k,"home")){
+      if(fail||n!=sizeof(petopia::home::Choice))return 0;
+      memcpy(&petopia::home::saved,p,n);return n;
+    }
     if(fail||n!=(!strcmp(k,"starterPet")?record.size():look.size()))return 0;
     memcpy(n==record.size()?record.data():look.data(),p,n);return n;
   }
@@ -84,6 +89,7 @@ static void showAssets(){exited=2;}
 namespace petopia::passport {static void roomButton();}
 #include "PetopiaFirstVisit.h"
 #include "PetPassport.h"
+#include "PetHomeUI.h"
 
 static lv_color_t frame[480*480],stripe[480*40];
 static bool dirty;
@@ -99,6 +105,7 @@ static void input(lv_indev_drv_t*,lv_indev_data_t *d){
   d->state=touch.down?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
 }
 extern "C" {
+uint8_t *homeBuffer(){return reinterpret_cast<uint8_t*>(&petopia::home::saved);}
 char *passportBuffer(){return reinterpret_cast<char*>(&petopia::passport::info);}
 void passportUpdate(int days,int open,uint32_t meters){petopia::passport::update(days,open,meters);}
 int passportPage(){return petopia::passport::page;}
@@ -109,6 +116,7 @@ uint8_t *lookBuffer(){return prefs.look.data();}
 int boot(uint32_t length,uint32_t seed,int found,int fail,int direct){
   petopia::Reader file{length};
   if(!petopia::readPackDirectory(file,length,petopia::directory))return 0;
+  if(petopia::home::saved.wall>=5||petopia::home::saved.bed>=5)return 0;
   rng=seed?seed:1;prefs.found=found;prefs.fail=fail;
   lv_init();
   static lv_disp_draw_buf_t buffer;

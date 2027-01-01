@@ -1,5 +1,5 @@
 // No filesystem, device, credentials or network imports. Only the panel, taps and in-memory saves cross this boundary.
-export function makePanel(module,pack,{record,look,found,fail,direct,seed}){
+export function makePanel(module,pack,{record,look,home,found,fail,direct,seed}){
  const wasi={
    fd_close:()=>8,fd_seek:()=>8,fd_write:()=>8,
    proc_exit:()=>{throw Error("Firmware stopped")}
@@ -13,6 +13,11 @@ export function makePanel(module,pack,{record,look,found,fail,direct,seed}){
  if(record){
    if(record.length!==38||record[0]!==1||record[9]>3||record[10]>4||record[11]>5||record[12]>9||record[13]>1||record[37])throw Error("Invalid starter");
    pet.set(record);
+ }
+ const decor=bytes(api.homeBuffer(),2);
+ if(home){
+   if(!(home instanceof Uint8Array)||home.length!==2||home.some(n=>n>=5))throw Error("Invalid home");
+   decor.set(home);
  }
  if(look)gear.set(look);
  if(!api.boot(pack.length,seed,+!!found,+!!fail,+!!direct))throw Error("Pack unavailable");
@@ -33,5 +38,5 @@ export function makePanel(module,pack,{record,look,found,fail,direct,seed}){
    }
    api.passportUpdate(info?.days||0,+open,info?.meters||0);
  }
- return {api,pet,gear,advance,passport,get pixels(){return pixels}};
+ return {api,pet,gear,home:decor,advance,passport,get pixels(){return pixels}};
 }

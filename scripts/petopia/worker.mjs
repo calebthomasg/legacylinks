@@ -16,7 +16,7 @@ async function start(options){
  const pack=new Uint8Array(await new Response(stream).arrayBuffer());
  const panel=makePanel(await WebAssembly.compile(wasm),pack,{...options,seed:crypto.getRandomValues(new Uint32Array(1))[0]});
  let page=0;
- let last=performance.now(),prior=panel.pet.join()+":"+panel.gear.join(),paused=false;
+ let last=performance.now(),prior=panel.pet.join()+":"+panel.gear.join()+":"+panel.home.join(),paused=false;
  const output=new Uint8ClampedArray(480*480*4);
  function render(){
    if(paused)return;
@@ -31,10 +31,10 @@ async function start(options){
      page=panel.api.passportPage();
      postMessage({page});
    }
-   const key=panel.pet.join()+":"+panel.gear.join();
+   const key=panel.pet.join()+":"+panel.gear.join()+":"+panel.home.join();
    if(prior!==key){
      prior=key;
-     postMessage({record:panel.pet.slice(),look:panel.gear.slice()});
+     postMessage({record:panel.pet.slice(),look:panel.gear.slice(),home:panel.home.slice()});
    }
    if(!pixels)return;
    for(let i=0;i<pixels.length;i++){

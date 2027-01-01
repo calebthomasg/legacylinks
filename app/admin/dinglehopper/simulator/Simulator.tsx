@@ -207,14 +207,15 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
             setSave(current=>({...current,pet:remote}));
             // Acknowledging our own save must not restart animations. Refresh only
             // when a different browser actually changed what the device displays.
-            if(save.pet&&(save.pet.fed!==remote.fed||save.pet.look?.join()!==remote.look?.join()||
+            if(save.pet&&((save.pet.home?.room??"sand")!==remote.home?.room||(save.pet.home?.bed??"green")!==remote.home?.bed||
+                save.pet.fed!==remote.fed||save.pet.look?.join()!==remote.look?.join()||
                 save.pet.traits?.join()!==remote.traits?.join())){
               setEngine(old=>old?.cloud&&old.profile===storageKey?
                 {...old,run:old.run+1,startPassport:false,save:copyPet(remote,allowWalk&&(save.found||result.found),"")}:old);
             }
             if(!replay)setPet(remote);
           }
-          setSync(result.stale?"Outfit changed elsewhere or unavailable. Loaded the cloud outfit.":remote.name+(clean?" · Restored from cloud":" · Synced to LegacyLink"));
+          setSync(result.homeStale?"Home changed elsewhere. Loaded the newer room and bed.":result.stale?"Outfit changed elsewhere or unavailable. Loaded the cloud outfit.":remote.name+(clean?" · Restored from cloud":" · Synced to LegacyLink"));
         }else if(result.status==="conflict"){
           setSync("Different pets found. Both saves kept. Open the cloud test to see your account pet.");
         }else if(result.status==="unlinked"){
