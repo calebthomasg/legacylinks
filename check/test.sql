@@ -1,0 +1,52 @@
+do $$
+declare l jsonb; a uuid:=auth.uid(); t uuid; old_ticket uuid; res jsonb; other_id uuid;
+begin
+ if (select count(*) from original)<>1 then raise exception 'missing original'; end if;
+ l:=public.sim_pair_v2('status'); t:=(l->>'trail')::uuid; old_ticket:=(l->>'ticket')::uuid;
+ perform public.sim_pair_v2('unlink',old_ticket);
+ l:=public.sim_pair_v2('status');
+ l:=public.sim_pair_v2('start',(l->>'ticket')::uuid);
+ select id into other_id from auth.users where id<>a limit 1;
+ perform set_config('request.jwt.claim.sub',other_id::text,true);
+ if public.sim_pair_v2('claim',(l->>'ticket')::uuid,l->>'pin','Scout')->>'state' is distinct from 'invalid' then raise exception 'foreign claim';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ l:=public.sim_pair_v2('claim',(l->>'ticket')::uuid,l->>'pin','Changed');
+ if l->>'player' is distinct from 'Scout' then raise exception 'name substituted'; end if;
+ l:=public.sim_pair_v2('approve',(l->>'ticket')::uuid,l->>'match');
+ if (l->>'trail')::uuid is distinct from t then raise exception 'switched'; end if;
+ if public.sim_save_v4(a,old_ticket,t,false,null)->>'status' is distinct from 'unlinked' then raise exception 'stale ticket'; end if;
+ perform public.sim_dashboard('replace',(select device_id from private.dh_simulator where operator_id=a));
+ l:=public.sim_pair_v2('status');
+ res:=public.sim_save_v4(a,(l->>'ticket')::uuid,t,false,null);
+ if res#>>'{pet,name}' is distinct from 'Fig' or (select count(*) from private.sim_trailblazers where owner_id=a)<>1 or exists(table original except table progress) or exists(table progress except table original) then raise exception 'progress changed';end if;
+ begin perform public.sim_dashboard('add',(select device_id from private.dh_simulator where operator_id=a),null,'New');raise exception 'nickname creation';exception when invalid_parameter_value then null;end;
+end $$;
+select 'preserved original progress' as reconnect;
+do $test$
+declare tester uuid; a uuid; result jsonb; link jsonb; address text;
+begin
+ select user_id into strict a from public.admin_users where role='super_admin' limit 1;
+ select id,email into strict tester,address from auth.users u where email_confirmed_at is not null and deleted_at is null and email is not null and not public.is_legacy_link_admin(id) and not exists(select from private.dh_simulator where operator_id=u.id) and not exists(select from private.petopia_invitations where account=u.id) limit 1;
+ perform set_config('request.jwt.claim.sub',tester::text,true);
+ if public.petopia_access() then raise exception 'uninvited'; end if;
+ begin perform public.petopia_desktop(true);raise exception 'unguarded';exception when insufficient_privilege then null;end;
+ begin perform public.petopia_invite(address,true);raise exception 'self grant';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ if not public.petopia_access() or public.petopia_invite(address,true)<>'allowed' then raise exception 'grant';end if;
+ perform set_config('request.jwt.claim.sub',tester::text,true);
+ if not public.petopia_access() or public.petopia_desktop()->>'state'<>'new' then raise exception 'access';end if;
+ link:=public.petopia_desktop(true);
+ if (link->>'trail')::uuid is distinct from tester then raise exception 'separate account'; end if; if link->>'state'<>'active' or link is distinct from public.petopia_desktop(true) or public.is_legacy_link_admin(tester) then raise exception 'link';end if;
+ result:=public.sim_save_v4(tester,(link->>'ticket')::uuid,(link->>'trail')::uuid,false,null);
+ if result->>'status' is distinct from 'empty' then raise exception 'read';end if;
+ result:=public.sim_save_v4(tester,(link->>'ticket')::uuid,(link->>'trail')::uuid,false,'{"name":"Fig","cat":0,"fed":false,"traits":[0,4,3,5],"look":[1,1,1,1],"home":{"room":"slate","bed":"purple"},"homeRevision":0}'::jsonb);
+ if result->>'status' is distinct from 'saved' or result#>>'{pet,home,room}' is distinct from 'slate' or public.sim_passports_v2()='{}'::jsonb then raise exception 'adoption %',result;end if;
+ begin perform public.sim_save_v4(tester,(link->>'ticket')::uuid,(link->>'trail')::uuid,true,null);raise exception 'find';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.petopia_invite(address,false);
+ perform set_config('request.jwt.claim.sub',tester::text,true);
+ if public.petopia_access() then raise exception 'revocation';end if;
+ begin perform public.sim_save_v4(tester,(link->>'ticket')::uuid,(link->>'trail')::uuid,false,null);raise exception 'revoked save';exception when insufficient_privilege then null;end;
+end $test$;
+select 'passed' as invitation_checks;
+rollback;
