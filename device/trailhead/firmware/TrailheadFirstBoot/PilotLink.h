@@ -10,6 +10,7 @@ static lv_obj_t *note=nullptr;
 static std::atomic<bool> running(false),finished(false);
 static char body[512],reply[768];
 static String sent;
+static bool restoring=false;
 static void screen();
 static String hex(const uint8_t *bytes,size_t n){
   String out;out.reserve(n*2);
@@ -45,7 +46,10 @@ static void screen(){
   if(linked){
     label("LegacyLink",106);label("LL-DH-000001",155);
     note=label(lastSave.length()?"Cloud save confirmed":"Device linked",208);
-    button("Home",300,[](lv_event_t*){showDashboard();});return;
+    if(!prefs.isKey(petopia::starterKey))button("Check backup",245,[](lv_event_t*){
+      if(!running&&!finished){restoring=true;due=0;lv_label_set_text(note,"Checking over Wi-Fi...");}
+    });
+    button("Home",315,[](lv_event_t*){showDashboard();});return;
   }
   if(!ticket.length()){
     label("Hello, Trailblazer!",93);label("LL-DH-000001",133);
@@ -105,13 +109,42 @@ static String snapshot(){
   extra[4]=prefs.getUChar("ownFinds1",0);
   return hex(rec.data(),rec.size())+hex(extra,5);
 }
+static bool restoreBackup(const char* saved){
+  if(!saved||strlen(saved)!=86||prefs.isKey(petopia::starterKey))return false;
+  uint8_t data[43];
+  for(size_t i=0;i<43;i++){
+    const char* digits="0123456789abcdef";
+    auto a=strchr(digits,saved[2*i]),b=strchr(digits,saved[2*i+1]);
+    if(!a||!b)return false;
+    data[i]=uint8_t((a-digits)*16+(b-digits));
+  }
+  petopia::StarterRecord record{};petopia::StarterPet pet{};
+  memcpy(record.data(),data,record.size());
+  if(!petopia::decodeStarterPet(record,pet))return false;
+  char key[16];memcpy(key,"of01",4);
+  const char* digits="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+  for(int i=4;i<15;i++,pet.id>>=6)key[i]=digits[pet.id&63];key[15]=0;
+  return prefs.putBytes(key,data+38,4)==4 &&
+    prefs.putUChar("ownFinds1",data[42]|prefs.getUChar("ownFinds1",0))==1 &&
+    prefs.putBytes(petopia::starterKey,data,38)==38;
+}
 static void service(uint32_t now){
   if(!eligible)return;
   if(finished.exchange(false)){
     running=false;due=now+4000;
     auto root=cJSON_Parse(reply);
     auto state=jsonText(root,"state");auto code=jsonText(root,"match");
-    if(state&&!strcmp(state,"active")){
+    if(restoring){
+      restoring=false;
+      if(page==PILOT&&note){
+        const char* backup=jsonText(root,"progress");
+        bool ok=restoreBackup(backup);
+        lv_label_set_text(note,ok?"Backup restored":!state?"Connection failed":backup?"Restore unavailable":"No backup yet");
+      }
+    }else if(state&&!strcmp(state,"conflict")){
+      if(page==PILOT&&note)lv_label_set_text(note,"Pet conflict. Backup paused.");
+      due=now+60000;
+    }else if(state&&!strcmp(state,"active")){
       if(!linked){
         if(prefs.putBool("pilotActive",true)==1){linked=true;reset();if(page==PILOT)screen();}
       }else if(sent.length()&&cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"saved"))){
@@ -128,6 +161,7 @@ static void service(uint32_t now){
   if(running)return;
   if(!linked&&ticket.length()&&now-started>600000){reset();if(page==PILOT)screen();}
   ready=WiFi.status()==WL_CONNECTED&&time(nullptr)>=firstValidClockTime;
+  if(!ready&&restoring){restoring=false;if(page==PILOT&&note)lv_label_set_text(note,"Connect to Wi-Fi first");}
   if(!ready||cloudBusy||otaEnabled||uploadAllowed||connecting||scanning||trailheadField::downloading||petopia::artworkInstallBusy())return;
   if(secret.length()!=64){
     if(prefs.isKey("pilotSecret")){ready=false;return;}
@@ -137,7 +171,8 @@ static void service(uint32_t now){
   if(due&&int32_t(now-due)<0)return;
   if(!linked&&(!ticket.length()||page!=PILOT||(match.length()&&!approving)))return;
   sent=linked?snapshot():String("");
-  if(linked&&(sent.length()==0||sent==lastSave)){due=now+5000;return;}
+  if(restoring&&(page!=PILOT||sent.length()))restoring=false;
+  if(linked&&!restoring&&(sent.length()==0||sent==lastSave)){due=now+5000;return;}
   snprintf(body,sizeof(body),"{\"device_key\":\"%s\",\"ticket\":\"%s\",\"pin\":\"%s\",\"proof\":\"%s\",\"progress\":\"%s\"}",secret.c_str(),ticket.c_str(),pin.c_str(),approving?match.c_str():"",sent.c_str());
   running=true;
   if(xTaskCreate(worker,"pilotLink",12288,nullptr,1,nullptr)!=pdPASS){running=false;due=now+5000;}

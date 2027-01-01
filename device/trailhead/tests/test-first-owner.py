@@ -5,7 +5,7 @@ files=[p.read_text() for p in base.glob('*.h')]+[(base/'TrailheadFirstBoot.ino')
 src='\n'.join(files)
 for key in ('starterPet','petCat','fieldFinds','fieldNfcIntro','fit1'):
     assert '"'+key+'"' not in src,key
-for key,n in [('ownStarter1',1),('ownCat1',3),('ownFinds1',3),('ownNfcIntro1',2),('of01',1)]:
+for key,n in [('ownStarter1',1),('ownCat1',3),('ownFinds1',6),('ownNfcIntro1',2),('of01',3)]:
     assert src.count('"'+key+'"')==n,key
 assert 'startIntro(true)' not in src and 'Replay Intro' not in src
 assert 'prefs.clear(' not in src
