@@ -33,6 +33,26 @@ export function smoke(module,pack){
    restored.advance(100);
    assert.deepEqual(restored.pet,pet);assert.deepEqual(restored.gear,gear);
    assert.equal(restored.api.status(),0);
+   if(saved){
+     const before=pet.slice(),look=gear.slice();
+     const info={number:"LL-PET-000001",adopted:"Dec 28, 2026",days:4,discovery:"Dec 29, 2026"};
+     panel.passport(info);advance(200);
+     tap(360,328);assert.equal(api.passportPage(),1);snapshot();
+     tap(438,240);assert.equal(api.passportPage(),2);snapshot();
+     tap(438,240);assert.equal(api.passportPage(),3);snapshot();
+     panel.passport({...info,discovery:null});advance(400);snapshot();
+     console.log("Petopia passport frames",frames.splice(expected.length).join(" "));
+     tap(270,451);assert.equal(api.passportPage(),0);
+     panel.passport(info,true);advance(100);assert.equal(api.passportPage(),1);
+     function swipe(x,y){
+       api.pointerEvent(1,240,225);advance(100);api.pointerEvent(1,x,y);advance(100);
+       api.pointerEvent(0,x,y);advance(400);
+     }
+     swipe(410,225);assert.equal(api.passportPage(),3);
+     swipe(70,225);assert.equal(api.passportPage(),1);
+     swipe(240,350);assert.equal(api.passportPage(),0);
+     assert.deepEqual(pet,before);assert.deepEqual(gear,look);
+   }
    console.log("Petopia frames",frames.join(" "),frames.filter((h,i)=>h===expected[i]).length+"/"+frames.length);
  }
 }

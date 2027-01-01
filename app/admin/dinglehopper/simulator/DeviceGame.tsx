@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useEffectEvent,useRef,useState,type PointerEvent} from "react";
 import {names,validSlots,type Pet} from "./model";
+import {shortDate,type Passport} from "@/components/dashboard/PetPassport";
 import base from "./firmware/baseline.json";
 import css from "./sim.module.css";
 
@@ -36,8 +37,10 @@ export function mergeDevice(previous:Pet|null,state:DeviceSave):Pet{
 }
 
 type Session={save:DeviceSave;direct:boolean;fail:boolean};
-type Props={session:Session;paused:boolean;fail:boolean;onSave:(s:DeviceSave)=>void;onExit:()=>void};
-export default function DeviceGame({session,paused,fail,onSave,onExit}:Props){
+type Props={session:Session;passport?:Passport|null;startPassport?:boolean;paused:boolean;fail:boolean;onSave:(s:DeviceSave)=>void;onExit:()=>void};
+export default function DeviceGame({session,passport,startPassport,paused,fail,onSave,onExit}:Props){
+ const [page,setPage]=useState(0);
+ const open=useRef(startPassport);
  const canvas=useRef<HTMLCanvasElement>(null);
  const live=useRef(session.save);
  const thread=useRef<Worker|null>(null);
@@ -56,6 +59,7 @@ export default function DeviceGame({session,paused,fail,onSave,onExit}:Props){
    }
    worker.onerror=failure;
    worker.onmessage=({data})=>{
+     if("page" in data){setPage(data.page);return}
      if(data.exit===1){exit();return}
      if(data.exit){failure();return}
      if(data.record){
@@ -77,6 +81,14 @@ export default function DeviceGame({session,paused,fail,onSave,onExit}:Props){
    return ()=>document.removeEventListener("visibilitychange",visibility);
  },[paused,session]);
  useEffect(()=>{thread.current?.postMessage({fail})},[fail,session,phase]);
+ const number=passport?.number,adopted=passport?.adopted,days=passport?.days,discovery=passport?.discovery;
+ useEffect(()=>{
+   if(phase)return;
+   const info=number&&adopted?{number,days,adopted:shortDate(adopted),discovery:discovery?shortDate(discovery):null}:null;
+   thread.current?.postMessage({passport:info,open:!!open.current});
+   open.current=false;
+ },[phase,number,adopted,days,discovery]);
+ const move=(delta:number)=>thread.current?.postMessage({move:delta});
  function send(event:PointerEvent<HTMLCanvasElement>,count:number){
    if(!event.isPrimary||phase)return;
    const el=event.currentTarget;
@@ -86,7 +98,16 @@ export default function DeviceGame({session,paused,fail,onSave,onExit}:Props){
    thread.current?.postMessage({count,x:Math.floor((event.clientX-b.left)*480/b.width),y:Math.floor((event.clientY-b.top)*480/b.height)});
  }
  return <>
-   <canvas aria-label="Petopia firmware touchscreen" width="480" height="480" ref={canvas} className="absolute inset-0 size-full touch-none"
+   {page>0&&passport&&<section className="sr-only" aria-label="Pet passport">
+     <span aria-live="polite">{["","Pet passport","Travel log","My badges"][page]}, {page} of 3. {page===1?new TextDecoder().decode(session.save.record?.slice(14)).split("\0")[0]+" · "+passport.number+" · Adopted "+shortDate(passport.adopted):page===2?discovery?"The Lost Scout · North Shore Trail · "+shortDate(discovery):"No finds yet":discovery?"Adopted and First find":"Adopted"}</span>
+     <button onClick={()=>move(-1)}>Previous passport page</button>
+     <button onClick={()=>move(1)}>Next passport page</button>
+     <button onClick={()=>move(0)}>Back to room</button>
+   </section>}
+   <canvas aria-label="Petopia firmware touchscreen" tabIndex={0} onKeyDown={e=>{
+     if(!page||!["ArrowLeft","ArrowRight","Escape"].includes(e.key))return;
+     e.preventDefault();move(e.key==="Escape"?0:e.key==="ArrowLeft"?-1:1);
+   }} width="480" height="480" ref={canvas} className="absolute inset-0 size-full touch-none"
      onPointerDown={e=>send(e,1)} onPointerMove={e=>send(e,1)}
      onPointerUp={e=>send(e,0)} onPointerCancel={e=>send(e,0)} onLostPointerCapture={e=>send(e,0)}/>
    {phase&&<section className={css.panel}><small>{phase}</small></section>}

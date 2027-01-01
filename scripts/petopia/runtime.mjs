@@ -23,5 +23,15 @@ export function makePanel(module,pack,{record,look,found,fail,direct,seed}){
    pixels=new Uint16Array(api.memory.buffer,p,480*480);
    return pixels;
  }
- return {api,pet,gear,advance,get pixels(){return pixels}};
+ function passport(info,open=false){
+   const out=bytes(api.passportBuffer(),96);
+   out.fill(0);
+   if(info){
+     [info.number,info.adopted,info.discovery||""].forEach((value,i)=>{
+       out.set(new TextEncoder().encode(value).slice(0,31),32*i);
+     });
+   }
+   api.passportUpdate(info?.days||0,+open);
+ }
+ return {api,pet,gear,advance,passport,get pixels(){return pixels}};
 }

@@ -81,7 +81,9 @@ static void restoreAssetPack(){}
 static void showAssets(){exited=2;}
 #include "layers.inc"
 }
+namespace petopia::passport {static void roomButton();}
 #include "PetopiaFirstVisit.h"
+#include "PetPassport.h"
 
 static lv_color_t frame[480*480],stripe[480*40];
 static bool dirty;
@@ -97,6 +99,10 @@ static void input(lv_indev_drv_t*,lv_indev_data_t *d){
   d->state=touch.down?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
 }
 extern "C" {
+char *passportBuffer(){return reinterpret_cast<char*>(&petopia::passport::info);}
+void passportUpdate(int days,int open){petopia::passport::update(days,open);}
+int passportPage(){return petopia::passport::page;}
+void passportMove(int delta){petopia::passport::navigate(delta);}
 uint8_t *packBuffer(){return petopia::pack;}
 uint8_t *recordBuffer(){return prefs.record.data();}
 uint8_t *lookBuffer(){return prefs.look.data();}
