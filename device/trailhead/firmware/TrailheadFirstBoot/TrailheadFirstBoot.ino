@@ -33,7 +33,7 @@ static SilentLog diagnosticLog;
 
 static constexpr uint32_t PIXELS=480*480, FRAME_BYTES=PIXELS*2;
 
-enum Page {OPEN,DASH,SETTINGS,NETWORKS,PASSWORD,UPDATES,LOCAL_UPDATES,SIGNAL,CONNECTION,PREVIEW,CLOCK_VIEW,CLOCK_TOOLS,PETOPIA_PLAY,PETOPIA_ASSETS,GPS_DIAGNOSTIC,COMPASS_DIAGNOSTIC,NFC_I2C_CHECK,FIELD_TRAILHEAD};
+enum Page {PILOT,OPEN,DASH,SETTINGS,NETWORKS,PASSWORD,UPDATES,LOCAL_UPDATES,SIGNAL,CONNECTION,PREVIEW,CLOCK_VIEW,CLOCK_TOOLS,PETOPIA_PLAY,PETOPIA_ASSETS,GPS_DIAGNOSTIC,COMPASS_DIAGNOSTIC,NFC_I2C_CHECK,FIELD_TRAILHEAD};
 static Preferences prefs;
 #include "HomeClock.h"
 #include "CloudUpdate.h"
@@ -213,6 +213,7 @@ static void clearPage(Page next){if(page==GPS_DIAGNOSTIC&&next!=GPS_DIAGNOSTIC)e
 static void showImage(lv_obj_t *parent){artwork.header.cf=LV_IMG_CF_TRUE_COLOR;artwork.header.w=480;artwork.header.h=480;artwork.data_size=FRAME_BYTES;artwork.data=artPixels;lv_img_cache_invalidate_src(&artwork);image=lv_img_create(parent);lv_img_set_src(image,&artwork);lv_obj_center(image);}
 #include "PetopiaTestAssets.h"
 namespace trailheadField { static void show(); static void showCompass(); }
+namespace pilot { static bool linked=false; static void screen(); }
 #include "DialUI.h"
 #include "NfcI2cCheck.h"
 
@@ -659,6 +660,7 @@ static void serviceScreenButton(uint32_t now){
   setScreenAwake(!screenPower.awake);
 }
 #include "TrailheadField.h"
+#include "PilotLink.h"
 
 static void endGpsRadioTest(){
  gpsRadioIsolation=false;gpsRadioError="";
@@ -743,6 +745,7 @@ void setup(){
  initLVGL();Set_Backlight(brightness);
  pinMode(SCREEN_BUTTON_PIN,INPUT_PULLUP);
  screenPower.begin(digitalRead(SCREEN_BUTTON_PIN)==LOW,millis());
+ pilot::init();
  showOpen();
 }
 void loop(){
@@ -771,8 +774,8 @@ void loop(){
  serviceCompassDiagnostic(millis());
  nfcI2cCheck::service(millis());
  trailheadField::service(millis());
- if(!trailheadField::downloading)serviceCloudUpdates(now);
- petopia::serviceAssetUpdates(now,page==GPS_DIAGNOSTIC||page==UPDATES||page==LOCAL_UPDATES||trailheadField::downloading||cloudBusy||otaEnabled||uploadAllowed||rebootPending||connecting||scanning||scheduledAction);
+ pilot::service(now); if(!pilot::running&&!trailheadField::downloading)serviceCloudUpdates(now);
+ petopia::serviceAssetUpdates(now,pilot::running||page==PILOT||page==GPS_DIAGNOSTIC||page==UPDATES||page==LOCAL_UPDATES||trailheadField::downloading||cloudBusy||otaEnabled||uploadAllowed||rebootPending||connecting||scanning||scheduledAction);
  if(page==UPDATES && cloudArtworkStatus)updateLabel(cloudArtworkStatus,petopia::artworkUpdateSummary());
  if(browsingNetworks && !cloudBusy && !otaEnabled && !scanning && !connecting && !scheduledAction && now-scanCompletedAt>=15000)scanRequested=true;
  serviceRequestedScan(browsingNetworks);

@@ -63,6 +63,7 @@ static void showDemoMenu(unsigned destination);
 static void homeTap(lv_event_t *e){
   unsigned i=(uintptr_t)lv_event_get_user_data(e);
   if(i==0)return;
+  if(i==3){pilot::screen();return;}
   if(i==4){settingsOffset=112;wifiFromHome=false;showSettings();return;}
   if(i==2){wifiFromHome=true;showConnectionStatus();return;}
   if(i==6){trailheadField::show();return;}
@@ -76,6 +77,7 @@ static void homeTap(lv_event_t *e){
   backArrow([](lv_event_t*){showDashboard();},navSand());
 }
 static void showDashboard(){
+  if(!pilot::linked){pilot::screen();return;}
   clearPage(DASH);navBackground();
   static const int centers[][2]={{240,438},{98,382},{40,240},{98,98},{240,40},{382,98},{440,240},{382,382}};
   for(unsigned i=0;i<8;i++){
@@ -146,6 +148,7 @@ static lv_obj_t *navAction(const char *text,int y,lv_event_cb_t cb,int width=230
   return o;
 }
 static void showSettings(){
+  if(!pilot::linked){pilot::screen();return;}
   const int offset=settingsOffset;
   clearPage(SETTINGS);navBackground();navTitle(4,"Settings");
   auto *list=navMenu(&settingsOffset);
@@ -269,6 +272,7 @@ static void openerInput(lv_event_t *event) {
 }
 
 static void showOpen() {
+  if(!pilot::linked){pilot::screen();return;}
   showDashboard();
   page = OPEN;
   openerDragging = openerSettling = false;

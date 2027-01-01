@@ -29,7 +29,7 @@ def inspect_unit():
         def call(*args):
             nonlocal tag
             p=subprocess.run([str(ESP),'--chip','esp32s3','--port',ports[0],'--baud','460800',*args],
-                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=150)
+                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=900 if 'read_flash' in args else 60)
             found=re.search(r'MAC: ([\da-fA-F:]{17})',p.stdout)
             need(p.returncode==0 and found,'Unable to read ESP32-S3. Check the cable and port.')
             identifier=hashlib.sha256(found[1].lower().replace(':','').encode()).hexdigest()[:10]
@@ -48,10 +48,17 @@ def inspect_unit():
         active=slot(read(0xe000,8192))
         print('Partition layout matches. Checking both application images. Keep USB connected.',flush=True)
         lines=['Unit '+tag,'ESP32-S3 16 MB, dual 4 MB OTA slots','Selected app slot '+str(active)]
-        for i in range(2):
+        folder=Path(__file__).resolve().parents[3]/'bench'
+        folder.mkdir(exist_ok=True)
+        status=folder/(tag+'.progress')
+        status.write_text('\n'.join(lines)+'\n')
+        for i in (active,1-active):
+            print('Checking slot',i,'(may take several minutes)',flush=True)
             data=read(0x10000+0x400000*i,0x400000)
             version=next((v for v,(length,digest) in KNOWN.items() if hashlib.sha256(data[:length]).hexdigest()==digest),'unverified')
             lines.append('Slot '+str(i)+': '+version)
+            status.write_text('\n'.join(lines)+'\n')
+            print(lines[-1],flush=True)
         return tag,'\n'.join(lines)
 if __name__=='__main__':
     os.umask(0o077)
@@ -60,6 +67,10 @@ if __name__=='__main__':
         folder=Path(__file__).resolve().parents[3]/'bench'
         folder.mkdir(exist_ok=True)
         (folder/(tag+'.txt')).write_text(result+'\n')
+        (folder/(tag+'.progress')).unlink(missing_ok=True)
         print(result)
     except (ValueError,OSError,subprocess.TimeoutExpired) as error:
+        folder=Path(__file__).resolve().parents[3]/'bench'
+        folder.mkdir(exist_ok=True)
+        (folder/'last-error.log').write_text(str(error))
         sys.exit('Stopped without writing flash. '+str(error))
