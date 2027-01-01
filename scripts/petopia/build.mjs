@@ -52,7 +52,7 @@ const flags=["-Oz","-I.","-Ilvgl","-DLV_CONF_INCLUDE_SIMPLE","-ffunction-section
 const run=(cmd,args)=>execFileSync(tool+"/bin/"+cmd,args,{cwd:tmp,stdio:"inherit"});
 const sources=fs.readdirSync(tmp+"/lvgl/src",{recursive:true}).filter(f=>f.endsWith(".c")).map(f=>"lvgl/src/"+f);
 run("clang",flags.concat(["-c","nav_text.c",...sources]));
-const exports=["packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","status","tick"];
+const exports=["packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","failSaves","status","tick"];
 run("clang++",flags.concat(["-std=c++17","-fno-exceptions","-fno-rtti","-mexec-model=reactor","-Wl,--strip-all","-Wl,-z,stack-size=524288","-Wl,--initial-memory=33554432","-Wl,--max-memory=33554432",...exports.map(n=>"-Wl,--export="+n),panel,...fs.readdirSync(tmp).filter(f=>f.endsWith(".o")),"-o",target]));
 const module=new WebAssembly.Module(fs.readFileSync(target));
 smoke(module,fs.readFileSync(tmp+"/petopia.pack"));

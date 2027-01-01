@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useEffectEvent,useRef,useState,type PointerEvent} from "react";
-import type {Pet} from "./model";
+import {names,validSlots,type Pet} from "./model";
 import base from "./firmware/baseline.json";
 import css from "./sim.module.css";
 
@@ -12,19 +12,34 @@ export function copyPet(pet:Pet|null,found:boolean,storage:string):DeviceSave{
  const traits=[[0,4,3,5],[1,4,1,0],[2,4,0,4],[3,4,5,3],[1,0,2,9]];
  const record=new Uint8Array(38);
  record[0]=1;record[1]=1; // Local session identity only. Never send account IDs to the worker.
- record.set(traits[pet.cat],9);record[13]=Number(!pet.fed);
+ record.set(pet.traits??traits[pet.cat],9);record[13]=Number(!pet.fed);
  record.set(new TextEncoder().encode(pet.name).slice(0,23),14);
  try{
-   const saved=pet.id&&JSON.parse(localStorage.getItem(storage+":wardrobe:"+pet.id)??"null");
-   if(Array.isArray(saved)&&saved.length===4&&saved.every(n=>Number.isInteger(n)&&n>=0&&n<256))look.set(saved);
+   const saved=pet.look??(storage&&pet.id&&JSON.parse(localStorage.getItem(storage+":wardrobe:"+pet.id)??"null"));
+   if(validSlots(saved,[14,11,11,12]))look.set(saved);
  }catch{}
  return {record,look,found};
 }
 
+export function mergeDevice(previous:Pet|null,state:DeviceSave):Pet{
+ const {record,look}=state;
+ if(!record||record.length!==38||record[0]!==1||record[13]>1||!validSlots(Array.from(look),[14,11,11,12]))throw Error("Invalid device save");
+ const name=new TextDecoder().decode(record.slice(14)).split("\0")[0];
+ const traits=Array.from(record.slice(9,13));
+ if(!names.includes(name)||!validSlots(traits,[3,4,5,9]))throw Error("Invalid starter");
+ if(previous){
+   const expected=copyPet(previous,false,"").record!;
+   if(previous.name!==name||expected.slice(9,13).join()!==traits.join())throw Error("Different pet");
+ }
+ const pet=previous??{name,cat:traits[0],traits,fed:false};
+ return {...pet,fed:pet.fed||!record[13],look:Array.from(look),revision:previous?.revision??0};
+}
+
 type Session={save:DeviceSave;direct:boolean;fail:boolean};
-type Props={session:Session;paused:boolean;onSave:(s:DeviceSave)=>void;onExit:()=>void};
-export default function DeviceGame({session,paused,onSave,onExit}:Props){
+type Props={session:Session;paused:boolean;fail:boolean;onSave:(s:DeviceSave)=>void;onExit:()=>void};
+export default function DeviceGame({session,paused,fail,onSave,onExit}:Props){
  const canvas=useRef<HTMLCanvasElement>(null);
+ const live=useRef(session.save);
  const thread=useRef<Worker|null>(null);
  const [phase,setPhase]=useState("Loading Petopia…");
  const save=useEffectEvent(onSave);
@@ -37,14 +52,15 @@ export default function DeviceGame({session,paused,onSave,onExit}:Props){
    let first=true;
    const timeout=window.setTimeout(failure,30000);
    function failure(){
-     clearTimeout(timeout);worker.terminate();thread.current=null;setPhase("Firmware unavailable. Exit the test and try again.");
+     clearTimeout(timeout);worker.terminate();thread.current=null;setPhase("Firmware unavailable. Reopen Petopia and try again.");
    }
    worker.onerror=failure;
    worker.onmessage=({data})=>{
      if(data.exit===1){exit();return}
      if(data.exit){failure();return}
      if(data.record){
-       save({record:data.record[0]?data.record:null,look:data.look,found:session.save.found});
+       live.current={record:data.record[0]?data.record:null,look:data.look,found:session.save.found};
+       save(live.current);
        return;
      }
      if(data.frame){
@@ -52,7 +68,7 @@ export default function DeviceGame({session,paused,onSave,onExit}:Props){
        if(first){clearTimeout(timeout);first=false;setPhase("")}
      }
    };
-   worker.postMessage({...session.save,direct:session.direct,fail:session.fail,sha:base.sha});
+   worker.postMessage({...live.current,direct:session.direct,fail:session.fail,sha:base.sha});
    return ()=>{clearTimeout(timeout);worker.terminate();thread.current=null};
  },[session]);
  useEffect(()=>{
@@ -60,6 +76,7 @@ export default function DeviceGame({session,paused,onSave,onExit}:Props){
    visibility();document.addEventListener("visibilitychange",visibility);
    return ()=>document.removeEventListener("visibilitychange",visibility);
  },[paused,session]);
+ useEffect(()=>{thread.current?.postMessage({fail})},[fail,session,phase]);
  function send(event:PointerEvent<HTMLCanvasElement>,count:number){
    if(!event.isPrimary||phase)return;
    const el=event.currentTarget;

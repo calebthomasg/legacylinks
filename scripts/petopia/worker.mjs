@@ -15,7 +15,7 @@ async function start(options){
  const stream=new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
  const pack=new Uint8Array(await new Response(stream).arrayBuffer());
  const panel=makePanel(await WebAssembly.compile(wasm),pack,{...options,seed:crypto.getRandomValues(new Uint32Array(1))[0]});
- let last=performance.now(),prior="",paused=false;
+ let last=performance.now(),prior=panel.pet.join()+":"+panel.gear.join(),paused=false;
  const output=new Uint8ClampedArray(480*480*4);
  function render(){
    if(paused)return;
@@ -41,6 +41,7 @@ async function start(options){
    postMessage({frame},[frame.buffer]);
  }
  self.onmessage=({data})=>{
+   if("fail" in data){panel.api.failSaves(+data.fail);return}
    if("pause" in data){
      paused=data.pause;last=performance.now();
      if(paused)panel.api.pointerEvent(0,0,0);

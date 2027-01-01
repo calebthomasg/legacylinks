@@ -28,6 +28,11 @@ export function smoke(module,pack){
    tap(305,420);snapshot();assert.equal(gear[0],1);
    tap(145,173);snapshot();tap(310,388);advance(3200);snapshot();assert.equal(pet[13],0);
    const expected=(saved?"6e2292b0 d8c9ebc5 a02fc9cd fcf0ff05 101a09a2 58718d1a c23d7382":"b99619f8 05fa2b63 fecce778 51b78719 a1049daa caceed3e bbd567ef 6495cca2 21ed07e2 be4fce7d").split(" ");
+   assert.deepEqual(frames,expected);
+   const restored=makePanel(module,pack,{record:pet.slice(),look:gear.slice(),seed:43,direct:true});
+   restored.advance(100);
+   assert.deepEqual(restored.pet,pet);assert.deepEqual(restored.gear,gear);
+   assert.equal(restored.api.status(),0);
    console.log("Petopia frames",frames.join(" "),frames.filter((h,i)=>h===expected[i]).length+"/"+frames.length);
  }
 }

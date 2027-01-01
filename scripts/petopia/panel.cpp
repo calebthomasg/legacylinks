@@ -115,11 +115,12 @@ int boot(uint32_t length,uint32_t seed,int found,int fail,int direct){
   lv_indev_drv_init(&pointer);pointer.type=LV_INDEV_TYPE_POINTER;pointer.read_cb=input;
   lv_indev_drv_register(&pointer);
   showPetopia();
-  if(direct&&prefs.record[0])petopia::continueGame();
+  if(direct)petopia::continueGame();
   lv_refr_now(nullptr);
   return 1;
 }
 void pointerEvent(int count,int x,int y){touch.sample(lv_tick_get(),true,count,x,y);}
+void failSaves(int active){prefs.fail=active;}
 int status(){return exited;}
 lv_color_t *tick(int ms){
   for(int left=ms;left>0;){

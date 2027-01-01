@@ -3,7 +3,7 @@
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
 import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
 import DressedCat,{Dialogue,Label} from "./DressedCat";
-import DeviceGame,{copyPet,type DeviceSave} from "./DeviceGame";
+import DeviceGame,{copyPet,mergeDevice,type DeviceSave} from "./DeviceGame";
 import base from "./firmware/baseline.json";
 import {FirmwareProvider,FirmwareStatus,useFirmware} from "./Firmware";
 import {labels} from "./catalog.json";
@@ -90,7 +90,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [battery,charge]=useState(86);
   const [brightness,light]=useState(100);
   const testSave=useRef<DeviceSave|null>(null);
-  const [engine,setEngine]=useState<{save:DeviceSave;fail:boolean;direct:boolean;run:number}|null>(null);
+  const [engine,setEngine]=useState<{cloud:boolean;profile:string;save:DeviceSave;fail:boolean;direct:boolean;run:number}|null>(null);
   const [testName,setTestName]=useState("");
   const [fail,setFail]=useState(false);
   const [leaving,leave]=useState(false);
@@ -142,7 +142,15 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
           if(raw!==null){restore(raw);localStorage.setItem(storageKey,raw);}
         }
         cached=restore(raw);
+        if(cached.pet?.id&&!cached.pet.look&&cached.pet.revision===undefined){
+          const look=copyPet(cached.pet,false,storageKey).look;
+          if(look.some(Boolean)){
+            cached.pet={...cached.pet,look:Array.from(look),revision:0};
+            localStorage.setItem(storageKey,JSON.stringify(cached));
+          }
+        }
       }catch{block(true);}
+      setEngine(null);testSave.current=null;
       setConfirmed(null);setSave(cached);setLoaded(storageKey);snapshot(null);setPet(null);setReplay(false);
       setSync("Checking cloud save…");setEmptyCloud(false);show(petStart&&trail?"Petopia":"Lock");walk(false);say("");warn("");
     },0);
@@ -200,9 +208,16 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
               localStorage.setItem(storageKey,JSON.stringify({...latest,pet:remote}));
             }
             setSave(current=>({...current,pet:remote}));
+            // Acknowledging our own save must not restart animations. Refresh only
+            // when a different browser actually changed what the device displays.
+            if(save.pet&&(save.pet.fed!==remote.fed||save.pet.look?.join()!==remote.look?.join()||
+                save.pet.traits?.join()!==remote.traits?.join())){
+              setEngine(old=>old?.cloud&&old.profile===storageKey?
+                {...old,run:old.run+1,save:copyPet(remote,allowWalk&&(save.found||result.found),"")}:old);
+            }
             if(!replay)setPet(remote);
           }
-          setSync(remote.name+(clean?" · Restored from cloud":" · Synced to LegacyLink"));
+          setSync(result.stale?"Outfit changed elsewhere or unavailable. Loaded the cloud outfit.":remote.name+(clean?" · Restored from cloud":" · Synced to LegacyLink"));
         }else if(result.status==="conflict"){
           setSync("Different pets found. Both saves kept. Open the cloud test to see your account pet.");
         }else if(result.status==="unlinked"){
@@ -223,12 +238,34 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const pendingPet=!!save.pet&&!save.pet.id;
   const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
+  function openCloud(){
+    if(!ready||lost||!allowPet||(!save.pet&&!canStart))return;
+    setReplay(false);
+    const state=copyPet(save.pet,allowWalk&&save.found,"");
+    setEngine(old=>({run:(old?.run??0)+1,cloud:true,profile:storageKey,save:state,fail:fail||blocked||clean,direct:true}));
+    go("Firmware");
+  }
+  function saveCloud(state:DeviceSave){
+    if(!engine?.cloud||engine.profile!==storageKey||!ready||lost||!allowPet||clean||!state.record)return;
+    try{
+      if(!demo){
+        const latest=restore(localStorage.getItem(storageKey));
+        if(!samePet(latest.pet,save.pet)||latest.found!==save.found)throw Error();
+      }
+      const next=mergeDevice(save.pet,state);
+      if(!persist({...save,pet:next})){go("Petopia");warn("Save failed. Reopen Petopia.");return;}
+      
+      setSync("Saving "+next.name+"…");
+    }catch{
+      go("Petopia");warn("Save changed. Restart to reload your pet.");
+    }
+  }
   function runDevice(mode:"copy"|"fresh"|"restart"){
     if(managed||child||!allowPet||!ready||lost)return;
     const state=mode==="restart"&&testSave.current?testSave.current:copyPet(mode==="copy"?save.pet:null,save.found,storageKey);
     testSave.current=state;
     setTestName(state.record?new TextDecoder().decode(state.record.slice(14)).split("\0")[0]:"New pet");
-    setEngine(old=>({run:(old?.run??0)+1,save:state,fail,direct:mode==="copy"}));
+    setReplay(false);setEngine(old=>({run:(old?.run??0)+1,cloud:false,profile:storageKey,save:state,fail,direct:mode==="copy"}));
     go("Firmware");
   }
   function go(next:Screen){
@@ -281,10 +318,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const power=()=>go(screen==="Off"?"Lock":"Off");
   function display(){
     if(reason && screen!=="Off")return <section className={css.panel}><h2>{reason}</h2><small>{needsCheck?"An adult can reconnect Wi-Fi.":rules?.quiet&&!rules.paused?"Play resumes at "+rules.end+" · "+rules.zone:"Ask your parent to resume play."}</small></section>;
-    if(screen==="Firmware"&&engine&&allowPet&&!managed&&!child)
-      return <DeviceGame key={engine.run} session={engine} paused={paused}
-       onSave={s=>{testSave.current=s;if(s.record)setTestName(new TextDecoder().decode(s.record.slice(14)).split("\0")[0]);}}
-       onExit={()=>go("Petopia")}/>;
+    if(screen==="Firmware"&&engine&&engine.profile===storageKey&&allowPet&&(engine.cloud||(!managed&&!child)))
+      return <DeviceGame key={engine.run} session={engine} paused={paused} fail={fail||(engine.cloud&&(clean||blocked))}
+       onSave={engine.cloud?saveCloud:s=>{testSave.current=s;if(s.record)setTestName(new TextDecoder().decode(s.record.slice(14)).split("\0")[0]);}}
+       onExit={()=>go(engine.cloud?"Home":"Petopia")}/>;
+    if(screen==="Firmware")return panel("Petopia",<small>Reopen Petopia to continue.</small>,"Home");
     if(!allowPet&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
     if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
@@ -297,11 +335,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Home":return <>{picture(24)}
         <div className={css.clock}>{date}　{battery}%<strong>{clock}</strong>What will you discover today?</div>
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
-      case "Passport":return passport&&save.pet?<PetPassport key={passport.number} name={save.pet.name} cat={save.pet.cat} record={passport} close={()=>go("Room")}/>:panel("Passport",<small>Reconnect to load your passport.</small>,"Petopia");
+      case "Passport":return passport&&save.pet?<PetPassport key={passport.number} name={save.pet.name} cat={save.pet.cat} record={passport} close={openCloud}/>:panel("Passport",<small>Reconnect to load your passport.</small>,"Petopia");
       case "Petopia":{
         const index=(managed?2:0)+(save.pet?0:1);
         return <><Tile image={sheets["menus.webp"]} row={index}/>
-        {save.pet?hit("Continue",117,162,246,48,()=>{setPet(save.pet);go("Room");}):canStart?hit("Start Game",117,162,246,48,()=>intro(false)):<p style={{...{top:"33.75%",height:"10%",left:"22%",width:"56%"},background:"#f7f3ef",fontSize:"3.3cqw",color:"#0f1d3a"}}>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</p>}
+        {save.pet?hit("Continue",117,162,246,48,openCloud):canStart?hit("Start Game",117,162,246,48,openCloud):<p style={{...{top:"33.75%",height:"10%",left:"22%",width:"56%"},background:"#f7f3ef",fontSize:"3.3cqw",color:"#0f1d3a"}}>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</p>}
         {!managed&&hit("Replay Intro",117,270,246,48,()=>intro(true))}{back()}</>;
       }
       case "Intro":return step<0?<>{board(23)}<div className={css.titleFade}/></>:<>{picture(step)}{step===0&&<div className={css.fade} style={{animationDuration:"300ms"}}/>}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
@@ -399,8 +437,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
             {error&&<p role="alert" className={css.error}>{error}</p>}
           </div>
         </div>
-        <nav>{demo||child?shortcuts:<><button onClick={power}>{screen==="Off"?"Power on":"Power off"}</button>
-          <button onClick={()=>screen==="Firmware"?runDevice("restart"):window.location.reload()}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
+        <nav>{demo||child?<>{shortcuts}{child&&passport&&allowPet&&<button onClick={()=>go("Passport")}>Passport</button>}</>:<><button onClick={power}>{screen==="Off"?"Power on":"Power off"}</button>
+          <button onClick={()=>screen==="Firmware"&&!engine?.cloud?runDevice("restart"):window.location.reload()}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
       </section>
       {!demo&&!child&&<aside>
         <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
@@ -409,11 +447,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
           <strong>Petopia · Device test</strong>
           <div>Firmware v{base.version} · 480 × 480 · LVGL</div>
           {source.sha!==base.sha&&<div role="alert">This test uses its own pinned artwork. A rebuild is needed for newer firmware.</div>}
-          {screen==="Firmware"?<>
+          {screen==="Firmware"&&engine?.cloud?<><p>{clean?"Read-only cloud restore":"Playing with your LegacyLink save"} · Shared engine</p><div><button onClick={()=>go("Petopia")}>Exit game</button></div></>:screen==="Firmware"?<>
             <p>{testName} · Temporary save. Restart keeps this session. Leaving discards it.</p>
             <div><button onClick={()=>runDevice("restart")}>Restart test</button><button onClick={()=>go("Petopia")}>Exit test</button></div>
           </>:<>
-            <p>Test the device code without changing your account pet.</p>
+            <p>Continue or Start Game uses your LegacyLink save. These tests use temporary copies.</p>
             <div>{save.pet&&<button onClick={()=>runDevice("copy")}>Test with {save.pet.name}</button>}
             <button onClick={()=>runDevice("fresh")}>Fresh start</button></div>
           </>}
