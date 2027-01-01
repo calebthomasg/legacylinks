@@ -1,3 +1,4 @@
+import AccountSections from "@/components/layout/AccountSections";
 import FamilyProfileSharing from "@/components/profile/FamilyProfileSharing";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -43,7 +44,7 @@ export default async function ProfilePage() {
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-night-sky">
             Account settings
           </h1>
-          <nav aria-label="Account sections" className="mt-5 flex gap-6 border-b border-night-sky/10 text-sm font-bold"><Link className="pb-3" href={profileHref}>Profile</Link><span className="border-b-2 border-forest pb-3 text-forest" aria-current="page">Account</span><Link className="pb-3" href="/profile/devices">Devices</Link></nav>
+          <AccountSections active="account" profileHref={profileHref}/>
         </div>
 
         <div className="mt-10 rounded-2xl border border-night-sky/10 bg-white p-6 shadow-sm">

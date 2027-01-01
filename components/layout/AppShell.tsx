@@ -104,7 +104,7 @@ const accountFooter = (
     <div className="mt-4"><LogoutButton/></div>
   </>
 );
-const nav=()=><div className="space-y-1">{primaryLinks.map(link=><SidebarLink key={link.href} href={link.href} active={active===link.active} onClick={()=>{setIsMobileNavOpen(false)}}>{link.label}<ActivityBadge count={counts[link.active]} mobile /></SidebarLink>)}<SidebarLink href="/profile/devices" onClick={()=>setIsMobileNavOpen(false)}>My devices <span className="text-xs font-normal">Coming soon</span></SidebarLink>{isAdmin&&<SidebarLink href="/admin" onClick={()=>setIsMobileNavOpen(false)}>Admin</SidebarLink>}</div>;
+const nav=()=><div className="space-y-1">{primaryLinks.map(link=><SidebarLink key={link.href} href={link.href} active={active===link.active} onClick={()=>{setIsMobileNavOpen(false)}}>{link.label}<ActivityBadge count={counts[link.active]} mobile /></SidebarLink>)}<SidebarLink href="/profile/devices" onClick={()=>setIsMobileNavOpen(false)}>My Devices</SidebarLink>{isAdmin&&<SidebarLink href="/admin" onClick={()=>setIsMobileNavOpen(false)}>Admin</SidebarLink>}</div>;
 const topLinks=primaryLinks.slice(0,8);
 return <main ref={shellRef} data-family-chat-viewport={isFamilyChat || undefined} className={`min-h-screen bg-white text-night-sky ${isFamilyChat ? "max-lg:absolute max-lg:inset-x-0 max-lg:top-[var(--chat-viewport-top,0px)] max-lg:h-[var(--chat-viewport-height,100dvh)] max-lg:min-h-0 max-lg:overflow-hidden" : ""}`}>{userEmail && <ChatPresenceHeartbeat />}<div className={`flex min-h-screen flex-col ${isFamilyChat ? "max-lg:h-full max-lg:min-h-0" : ""}`}>
 <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-4 border-b border-night-sky/10 bg-white px-5 shadow-sm lg:flex xl:px-8">

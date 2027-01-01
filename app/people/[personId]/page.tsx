@@ -1,3 +1,4 @@
+import AccountSections from "@/components/layout/AccountSections";
 import {normalizeFamilyEdges,sharedSiblingEdges} from "@/lib/family/familyGraph";
 import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
 import {getPersonGalleryPhotos} from "@/lib/gallery/personGallery";
@@ -484,12 +485,8 @@ export default async function PersonProfilePage({
       contentClassName="bg-sand"
     >
       <section className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
-        <Link
-          href={isOwnProfile ? "/dashboard" : "/tree"}
-          className="text-sm font-semibold text-night-sky/65 transition hover:text-sky-depth"
-        >
-          {isOwnProfile ? "Back to Home" : "Back to family tree"}
-        </Link>
+        {isOwnProfile ? <AccountSections active="profile" profileHref={profileHref}/> :
+          <Link href="/tree" className="text-sm font-semibold text-night-sky/65 hover:text-sky-depth">Back to family tree</Link>}
 
         <ProfileHeader
           person={typedPerson as EditablePerson}
