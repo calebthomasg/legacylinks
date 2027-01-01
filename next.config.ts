@@ -1,11 +1,24 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Only the first pilot runs 0.1.52. Keep the standard test catalog for older units.
+  async rewrites() {
+    return {
+      beforeFiles: [{
+        source: "/firmware/trailhead/test.json",
+        has: [{ type: "header" as const, key: "user-agent", value: "Trailhead/0[.]1[.]52" }],
+        destination: "/firmware/trailhead/pilot53.json",
+      }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {
         source: "/firmware/trailhead/:channel.json",
         headers: [
+          { key: "Vary", value: "User-Agent" },
           { key: "Cache-Control", value: "no-store, max-age=0" },
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],

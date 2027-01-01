@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "channel": "test",
+  "release": {
+    "version": "0.1.53",
+    "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
+    "layout": "trailhead-16m-ota4m-v1",
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.53/trailhead-0.1.53-app.bin",
+    "size": 4165056,
+    "sha256": "a2ab551a9c6cd2ef258fa24452be52b256f2b5868c57a1ef231730adc951be36",
+    "notes": "Petopia Home: choose a room and bed. Keeps your pet and outfit."
+  }
+}
