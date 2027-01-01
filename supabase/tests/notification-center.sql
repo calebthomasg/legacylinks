@@ -23,6 +23,10 @@ alter table nav_fixture.chat_threads add primary key(id);
 create function nav_fixture.uid() returns uuid language sql as $$ select current_setting('test.viewer')::uuid $$;
 create function nav_fixture.count_unread_chat_messages() returns bigint language sql as $$select 3::bigint$$;
 create function nav_fixture.is_chat_thread_member(uuid) returns boolean language sql as $$select exists(select from nav_fixture.chat_thread_members where thread_id=$1 and user_id=nav_fixture.uid())$$;
+create table nav_fixture.profiles as select * from public.profiles with no data;
+create table nav_fixture.objects(name text,bucket_id text);
+alter table nav_fixture.objects enable row level security;
+grant select on nav_fixture.objects to authenticated;
 -- No historical backfill. Store references only, never message, journal or profile content.
 create schema if not exists notification_test;
 revoke all on schema notification_test from public,anon,authenticated;
@@ -198,8 +202,8 @@ begin
  when 'seen','read_all' then
    update notification_test.events set seen=true,opened=opened or command='read_all'
     where recipient=viewer and id<=item_id and not opened and (not seen or command='read_all');
- when 'read','unread' then
-   update notification_test.events set opened=command='read',seen=true where recipient=viewer and id=item_id;
+ when 'read' then
+   update notification_test.events set opened=true,seen=true where recipient=viewer and id=item_id;
  when 'delete' then delete from notification_test.events where recipient=viewer and id=item_id;
  when 'mute_item' then
    insert into notification_test.mutes select viewer,area||':'||subject from notification_test.events
@@ -229,6 +233,33 @@ end $$;
 revoke all on function nav_fixture.notification_center(text,bigint,text,boolean,bigint,text,int),nav_fixture.record_navigation_ring(uuid,uuid) from public,anon;
 grant execute on function nav_fixture.notification_center(text,bigint,text,boolean,bigint,text,int),nav_fixture.record_navigation_ring(uuid,uuid) to authenticated;
 
+-- Restrict identity lookup to actors on the caller's own notifications.
+create function nav_fixture.notification_people(ids uuid[])
+returns table(id uuid,first_name text,last_name text,photo_path text)
+language sql stable security definer set search_path='' as $$
+ select p.id,p.first_name::text,p.last_name::text,
+   case when split_part(a.profile_photo_path,'/',1)=p.id::text
+     and split_part(a.profile_photo_path,'/',2)=a.id::text then a.profile_photo_path end
+ from nav_fixture.profiles p
+ left join lateral (
+   select person.id,person.profile_photo_path from nav_fixture.people person
+   where person.created_by_user_id=p.id and person.linked_user_id=p.id and person.merged_into_person_id is null
+   order by person.created_at desc,person.id desc limit 1
+ ) a on true
+ where p.id=any(ids) and exists (
+   select 1 from notification_test.events e
+   where e.recipient=(select nav_fixture.uid()) and p.id=any(e.actors)
+ );
+$$;
+revoke all on function nav_fixture.notification_people(uuid[]) from public,anon;
+grant execute on function nav_fixture.notification_people(uuid[]) to authenticated;
+create policy "Current avatars of notification actors" on nav_fixture.objects for select to authenticated
+ using (bucket_id='person-photos' and exists (
+   select 1 from nav_fixture.notification_people(array[case when split_part(objects.name,'/',1)
+   ~* '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
+   then split_part(objects.name,'/',1)::uuid end]) actor
+   where actor.photo_path=objects.name
+ ));
 do $$
 declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); x uuid := gen_random_uuid(); y uuid := gen_random_uuid(); result jsonb;
 begin
@@ -277,12 +308,26 @@ result:=nav_fixture.notification_center('list',filter_area=>'home',only_unread=>
 if jsonb_array_length(result->'items')<>1 then raise exception 'page size'; end if;
 perform nav_fixture.notification_center('read',(result->'items'->0->>'id')::bigint);
 if nav_fixture.notification_center()->>'home'<>'1' then raise exception 'read'; end if;
-perform nav_fixture.notification_center('unread',(result->'items'->0->>'id')::bigint);
+insert into nav_fixture.profiles(id) values(a),(b);
+insert into nav_fixture.people(id,created_by_user_id,linked_user_id,profile_photo_path) values(y,b,b,b||'/'||y||'/avatar.jpg'),(a,a,a,a||'/'||a||'/other.jpg');
+insert into nav_fixture.objects values(b||'/'||y||'/avatar.jpg','person-photos'),(b||'/'||y||'/source.jpg','person-photos'),(a||'/'||a||'/other.jpg','person-photos');
 perform nav_fixture.notification_center('mute_item',(result->'items'->0->>'id')::bigint);
 insert into nav_fixture.home_feed_comments(post_id,author_id) values(x,b);
-if nav_fixture.notification_center()->>'home'<>'2' then raise exception 'muted post'; end if;
+if nav_fixture.notification_center()->>'home'<>'1' then raise exception 'muted post'; end if;
 perform nav_fixture.notification_center('delete',(result->'items'->0->>'id')::bigint);
 if nav_fixture.notification_center()->>'home'<>'1' then raise exception 'delete'; end if;
 end $$;
-select 'passed' as tests;
+grant usage on schema nav_fixture to authenticated;
+set local role authenticated;
+do $$
+begin
+ if (select count(*) from nav_fixture.objects)<>1 or not exists(select from nav_fixture.objects where name like '%/avatar.jpg') then raise exception 'avatar access'; end if;
+ if (select count(*) from nav_fixture.inbox_revisions)<>1 then raise exception 'revision visibility'; end if;
+ if has_table_privilege('authenticated','nav_fixture.inbox_revisions','INSERT') then raise exception 'unexpected client write'; end if;
+ if nav_fixture.notification_center()->>'home'<>'1' then raise exception 'client scope'; end if;
+ if has_schema_privilege('authenticated','notification_test','USAGE') then raise exception 'private schema'; end if;
+ if has_function_privilege('anon','nav_fixture.notification_center(text,bigint,text,boolean,bigint,text,int)','EXECUTE') then raise exception 'anon access'; end if;
+end $$;
+reset role;
+select 'access checks passed' as tests;
 rollback;

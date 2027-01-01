@@ -121,8 +121,8 @@ function ActivityBadge({ count, mobile, menu }: { count?: number; mobile?: boole
   if (!count) return null;
   const position = mobile ? "ml-auto" : menu ? "absolute -right-2 -top-2" : "absolute right-0 top-1";
   return (
-    <span className={`${position} inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-coral px-1 text-[11px] font-bold leading-none tabular-nums text-night-sky`}>
-      <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+    <span className={`${position} inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-coral px-1 text-[11px] font-bold leading-none tabular-nums text-white`}>
+      <span aria-hidden="true" style={{textBox:"trim-both cap alphabetic"} as React.CSSProperties}>{count > 99 ? "99+" : count}</span>
       <span className="sr-only">{count} unread</span>
     </span>
   );

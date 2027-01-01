@@ -173,8 +173,8 @@ begin
  when 'seen','read_all' then
    update notification_private.events set seen=true,opened=opened or command='read_all'
     where recipient=viewer and id<=item_id and not opened and (not seen or command='read_all');
- when 'read','unread' then
-   update notification_private.events set opened=command='read',seen=true where recipient=viewer and id=item_id;
+ when 'read' then
+   update notification_private.events set opened=true,seen=true where recipient=viewer and id=item_id;
  when 'delete' then delete from notification_private.events where recipient=viewer and id=item_id;
  when 'mute_item' then
    insert into notification_private.mutes select viewer,area||':'||subject from notification_private.events
@@ -203,4 +203,32 @@ begin
 end $$;
 revoke all on function public.notification_center(text,bigint,text,boolean,bigint,text,int),public.record_navigation_ring(uuid,uuid) from public,anon;
 grant execute on function public.notification_center(text,bigint,text,boolean,bigint,text,int),public.record_navigation_ring(uuid,uuid) to authenticated;
+
+-- Restrict identity lookup to actors on the caller's own notifications.
+create function public.notification_people(ids uuid[])
+returns table(id uuid,first_name text,last_name text,photo_path text)
+language sql stable security definer set search_path='' as $$
+ select p.id,p.first_name::text,p.last_name::text,
+   case when split_part(a.profile_photo_path,'/',1)=p.id::text
+     and split_part(a.profile_photo_path,'/',2)=a.id::text then a.profile_photo_path end
+ from public.profiles p
+ left join lateral (
+   select person.id,person.profile_photo_path from public.people person
+   where person.created_by_user_id=p.id and person.linked_user_id=p.id and person.merged_into_person_id is null
+   order by person.created_at desc,person.id desc limit 1
+ ) a on true
+ where p.id=any(ids) and exists (
+   select 1 from notification_private.events e
+   where e.recipient=(select auth.uid()) and p.id=any(e.actors)
+ );
+$$;
+revoke all on function public.notification_people(uuid[]) from public,anon;
+grant execute on function public.notification_people(uuid[]) to authenticated;
+create policy "Current avatars of notification actors" on storage.objects for select to authenticated
+ using (bucket_id='person-photos' and exists (
+   select 1 from public.notification_people(array[case when split_part(objects.name,'/',1)
+   ~* '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
+   then split_part(objects.name,'/',1)::uuid end]) actor
+   where actor.photo_path=objects.name
+ ));
 
