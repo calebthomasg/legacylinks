@@ -3,6 +3,7 @@
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
 import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
 import DressedCat,{Dialogue,Label} from "./DressedCat";
+import {FirmwareProvider,FirmwareStatus,useFirmware} from "./Firmware";
 import {labels} from "./catalog.json";
 import Link from "next/link";
 import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
@@ -45,10 +46,10 @@ export default function Simulator({storageKey,clean,child,petStart}:{petStart:bo
     }
     setDemo(!demo);
   }
-  return <>
+  return <FirmwareProvider>
     <div hidden={demo}><Device petStart={petStart} child={child} clean={clean} storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
     {demo && <Device key={run} storageKey="" demo paused={false} toggle={toggle}/>}
-  </>;
+  </FirmwareProvider>;
 }
 
 function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petStart=false}:{petStart?:boolean;child?:string;clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
@@ -70,23 +71,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     return ()=>window.clearTimeout(id);
   },[slide]);
   const [cat,pick]=useState(0);
-  const [sheets,setSheets]=useState<Record<string,HTMLImageElement>>({});
-  const [artState,setArtState]=useState<"loading"|"ready"|"failed">("loading");
-  const [loadAttempt,tryAgain]=useState(0);
-  // Decode ahead of taps. Keep decoded assets referenced while the device is mounted.
-  useEffect(()=>{
-    let active=true;
-    const paths=["rooms.png","type.webp","menus.webp","closet.webp","pet-layers.png","nav.png",...Array.from({length:6},(_,i)=>"boards-"+i+".webp")];
-    const images=paths.map(path=>{
-      const image=new Image();
-      image.src="/dinglehopper/"+path;
-      return image;
-    });
-    Promise.all(images.map(image=>image.decode())).then(()=>{
-      if(active){setSheets(Object.fromEntries(paths.map((path,i)=>[path,images[i]])));setArtState("ready");}
-    }).catch(()=>{if(active)setArtState("failed")});
-    return ()=>{active=false;images.length=0};
-  },[loadAttempt]);
+  const {sheets,failed,retry:reloadArt,source,report,checking,check:checkFirmware}=useFirmware();
+  const artState=failed?"failed":sheets["rooms.png"]?"ready":"loading";
   const [step,frame]=useState(0);
   useEffect(()=>{
     if(artState!=="ready"||screen!=="Intro"||step!==-1)return;
@@ -265,7 +251,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       style={{left:x/4.8+"%",top:y/4.8+"%",width:w/4.8+"%",height:h/4.8+"%"}}
       onClick={()=>{warn("");action();}}>{content}</button>;
   }
-  const navIcon=(next:boolean)=><span style={{display:"block",width:"35.55556%",height:"45.45455%",backgroundImage:"url(/dinglehopper/nav.png)",backgroundSize:"100% 200%",backgroundPosition:next?"0 100%":"0 0",transform:next?"translateX(12.5%)":"translateX(-12.5%)"}}/>;
+  const navIcon=(next:boolean)=><span style={{display:"block",width:"35.55556%",height:"45.45455%",backgroundImage:"url("+(sheets["nav.png"]?.src??"/dinglehopper/nav.png")+")",backgroundSize:"100% 200%",backgroundPosition:next?"0 100%":"0 0",transform:next?"translateX(12.5%)":"translateX(-12.5%)"}}/>;
   const back=(dest:Screen="Home")=>hit("Back",0,185,90,110,()=>go(dest),navIcon(false));
   const arrow=(right:boolean,fn:()=>void)=>hit(right?"Next":"Previous",right?390:0,185,90,110,fn);
   const pair=(no:()=>void,yes:()=>void)=> <>{hit("Cancel",114,342,106,106,no)}{hit("Confirm",260,342,106,106,yes)}</>;
@@ -285,7 +271,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
     if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
     if(artState!=="ready"&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen)){
-      return panel("Petopia",artState==="loading"?<small>Loading artwork…</small>:<><small>Artwork unavailable</small>{action("Retry",()=>{setArtState("loading");tryAgain(n=>n+1)})}</>);
+      return panel("Petopia",artState==="loading"?<small>Loading artwork…</small>:<><small>Artwork unavailable</small>{action("Retry",reloadArt)}</>);
     }
     switch(screen){
       case "Off":return hit("Power on",50,50,380,380,power);
@@ -304,7 +290,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Shop":case "Confirm":{
         const browse=(dir:number)=>{if(slide)return;if(screen==="Shop")slideTo({from:cat,dir});pick((cat+dir+5)%5);go("Shop");};
         const sprite=(index:number,out:boolean)=><div key={index+"-"+out} className={css.cat+(slide?" "+css.slide:"")}
-          style={{left:"28.54167%",width:"45.83333%",backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"500% 400%",backgroundPosition:index*25+"% 0%",
+          style={{left:"28.54167%",width:"45.83333%",backgroundImage:"url("+sheets["pet-layers.png"].src+")",backgroundSize:"500% 400%",backgroundPosition:index*25+"% 0%",
             "--from":(slide&&!out?slide.dir*350/4.8:0)+"cqw","--to":(slide&&out?-slide.dir*350/4.8:0)+"cqw"} as React.CSSProperties}/>;
         return <>{picture(screen==="Shop"?10:11)}{slide&&sprite(slide.from,true)}{sprite(cat,false)}
         {arrow(false,()=>browse(-1))}{arrow(true,()=>browse(1))}
@@ -329,7 +315,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
             {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
             </>}</DressedCat></>;
       }
-      case "Food":return <>{picture(22)}<Dialogue name={pet?.name} kind={2}/><div className={css.snack} style={{backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"1714.285714% 1454.545455%",backgroundPosition:(coat*240/1130*100)+"% "+(720/894*100)+"%"}}/>{pair(()=>go("Room"),feed)}</>;
+      case "Food":return <>{picture(22)}<Dialogue name={pet?.name} kind={2}/><div className={css.snack} style={{backgroundImage:"url("+sheets["pet-layers.png"].src+")",backgroundSize:"1714.285714% 1454.545455%",backgroundPosition:(coat*240/1130*100)+"% "+(720/894*100)+"%"}}/>{pair(()=>go("Room"),feed)}</>;
       case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
       case "Walk":return panel("The Lost Scout",<>
         <div className={css.compass}><span style={{transform:"rotate("+(45-heading)+"deg)"}}>▲</span></div>
@@ -340,7 +326,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Settings":return panel("Settings",<>{action("Wi-Fi",()=>go("Wi-Fi"))}{action("Firmware Updates",()=>go("Updates"))}{action("Diagnostics",()=>go("Sensors"))}
         <label>Brightness <input aria-label="Brightness" type="range" min="30" max="100" value={brightness} onChange={e=>light(+e.target.value)}/></label></>);
       case "Wi-Fi":return panel("Wi-Fi",<>{connected?"Demo network · Connected":"Offline"}{action(connected?"Disconnect":"Connect",()=>wifi(!connected))}</>);
-      case "Updates":return panel("Firmware Updates",<>Simulation · 0.1.42{action("Check for updates",()=>say(connected?"Up to date":"Cannot reach update catalog"))}<small>{notice}</small></>,"Settings");
+      case "Updates":return panel("Firmware Updates",<>Simulator · v{source.version}{action("Check for updates",()=>connected?checkFirmware():say("Cannot reach update catalog"))}<small>{!connected?notice:checking?"Checking…":report?.issue??(report?.source?.sha===source.sha?"Assets synced":"Unverified")}</small></>,"Settings");
       case "Sensors":return panel("Diagnostics",<>GPS · {status}<br/>Heading · {heading}°<br/>Battery · {battery}%<br/>NFC · {matching?"Test tag":"Unknown tag"}</>,"Settings");
       case "Clock":return panel("Clock",<>{action("Time",()=>go("Time"))}{action("Alarm Clock",()=>go("Alarms"))}</>);
       case "Time":return panel("Clock",<>{date}<b>{clock}</b></>,"Clock");
@@ -400,6 +386,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       </section>
       {!demo&&!child&&<aside>
         <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
+        <FirmwareStatus/>
         <Link className="mt-3 block font-bold text-forest underline" href="/profile/devices">Manage devices &amp; Trailblazers →</Link>
         {managed&&<><h2>Managed play · {activation.link?.player}</h2>
         <p>{reason||[allowPet?"Petopia on":"Petopia off",allowWalk?"Trailhead on":"Trailhead off"].join(" · ")}</p>

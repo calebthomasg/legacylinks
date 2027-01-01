@@ -99,3 +99,9 @@
 .gift {left:24.16667%;top:12.29167%;width:42.91667%}
 .food {left:19.79167%;top:17.08333%;width:60.41667%}
 @media(prefers-reduced-motion:reduce){.titleFade,.spark{display:none}}
+
+.firmware {margin-top:14px;padding:12px 14px;border:1px solid #dce6e5;background:#f7faf9;border-radius:14px;color:#405b60;font-size:12px;line-height:1.7}
+.firmware strong {font-size:14px;color:#102951}
+.firmware [data-ok] {color:#8d4b16;font-weight:700}
+.firmware [data-ok=true] {color:#08715f}
+.firmware a {color:#086e64}

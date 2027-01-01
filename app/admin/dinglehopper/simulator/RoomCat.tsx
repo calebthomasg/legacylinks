@@ -1,5 +1,5 @@
 "use client";
-import {catalog,starts,tileHeight} from "./catalog.json";
+import {useFirmware} from "./Firmware";
 import {useLayoutEffect,useEffect,useRef} from "react";
 
 // Port of PetopiaRoom.h. 240px layers, pivot (120,233), 480px panel, 40ms tick.
@@ -17,6 +17,7 @@ function event(first:number,range:number,duration:number,gap:number,jitter:numbe
  };
 }
 export default function RoomCat({img,gear,look,dressing,cat,charged,close,meal,leaving,bag}:{img:HTMLImageElement;gear:HTMLImageElement;look:number[];dressing:boolean;cat:number;charged:boolean;close:boolean;meal:boolean;leaving:boolean;bag:boolean}){
+ const {layout:{catalog,starts,tileHeight}}=useFirmware();
  const canvas=useRef<HTMLCanvasElement>(null);
  const outfit=useRef({look,dressing});
  const redraw=useRef<null|(()=>void)>(null);
@@ -138,6 +139,6 @@ export default function RoomCat({img,gear,look,dressing,cat,charged,close,meal,l
     if(reduce)draw(3600);
     else {draw(0);timer=window.setInterval(()=>draw(Math.floor(performance.now()-start)),40);}
    return ()=>{window.clearInterval(timer)};
- },[img,gear,cat,charged,close,meal,bag]);
+ },[img,gear,cat,charged,close,meal,bag,catalog,starts,tileHeight]);
  return <canvas ref={canvas} width={480} height={480} aria-hidden className="pointer-events-none absolute inset-0 size-full"/>;
 }
