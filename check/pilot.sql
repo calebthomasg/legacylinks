@@ -237,6 +237,9 @@ begin
  perform public.dh_pilot_phone('verify',t,p,unit=>'LL-DH-000002');
  perform public.dh_pilot_unit(k,t,p,'','');
  m:=public.dh_pilot_phone('assign',t,'',null,true,'LL-DH-000002','Sky')->>'match';
- if public.dh_pilot_unit(k,t,p,m,'')->>'state' is distinct from 'active' or (select count(*) from private.dh_pilot where owner_id=a)<>2 or (select count(*) from public.people)<>3 then raise exception 'other';end if;
+ r:=public.dh_pilot_unit(k,t,p,m,'');
+ if r->>'state' is distinct from 'active' then raise exception 'other approval %',r;end if;
+ if (select count(*) from private.dh_pilot where owner_id=a)<>2 then raise exception 'owner mismatch';end if;
+ if (select count(*) from public.people)<>3 then raise exception 'unexpected tree write';end if;
 end $$;
 select 'parent assignment passed';
