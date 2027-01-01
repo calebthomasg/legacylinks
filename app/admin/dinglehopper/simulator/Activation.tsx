@@ -39,8 +39,8 @@ export default function Activation({unit}:{unit:string}){
    }catch{report("This activation changed or expired. Check the current screen.")}
    finally{setBusy(false)}
  }
- const action=(op:string,text:string)=><button className={css.action} disabled={busy} onClick={()=>void run(op)}>{text}</button>;
- const url=step?.ticket?window.location.origin+"/profile/devices/simulator?t="+step.ticket:"";
+ const action=(op:string,text:string,onDisplay=true)=><button className={onDisplay?css.action:undefined} disabled={busy} onClick={()=>void run(op)}>{text}</button>;
+ const url=step?.ticket?window.location.origin+"/profile/devices/simulator?t="+step.ticket+"&test=1":"";
  return <main className={css.shell}>
   <header><Link href="/admin/dinglehopper">‹ Inventory</Link><h1>Dinglehopper <span>Activation test</span></h1></header>
   <div className={css.layout}>
@@ -62,7 +62,7 @@ export default function Activation({unit}:{unit:string}){
      <p>Scan the QR code on your phone, sign in to LegacyLink and enter the eight digits on the display. Confirm only if both screens match.</p>
      {state==="pair"&&step?.pin&&<><p>Expires at {new Date(step.expires!).toLocaleTimeString()}</p>
        <a href={url} target="_blank" rel="noreferrer" className="underline">Open phone setup ↗</a>
-       <div className={css.grid}>{action("start","New QR + PIN")}{action("cancel","Cancel")}</div></>}
+       <div className={css.grid} style={{gridTemplateColumns:"1fr 1fr",margin:"12px 0"}}>{action("start","New QR + PIN",false)}{action("cancel","Cancel",false)}</div></>}
      <p>Registration tests don’t replace your play simulator or move pets.</p>
     </section>
     <Link href="/admin/dinglehopper" className="home-link">Back to inventory</Link>
