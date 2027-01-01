@@ -80,26 +80,27 @@ export function smoke(module,pack){
      assert.equal(restored.gear[0],2);
      assert.deepEqual(restored.pet,before);
      const desk=makePanel(module,pack,{desktop:true,direct:true,record,seed:42});
+     const scene=()=>new Int32Array(desk.api.memory.buffer,desk.api.sceneState(),64);
      const click=(x,y)=>{
        desk.api.pointerEvent(1,x,y);desk.advance(80);desk.api.pointerEvent(0,x,y);desk.advance(400);
      };
      desk.advance(100);desk.passport(info);desk.advance(200);
      assert.equal(desk.pixels.length,854*480);
-     click(798,274);assert.equal(desk.api.passportPage(),1);assert.equal(desk.pixels.length,480*480);
-     click(270,451);click(293,173);click(310,388);desk.advance(3200);
+     assert.equal(scene()[0],1);click(798,274);assert.equal(scene()[0],8);assert.equal(desk.api.passportPage(),1);assert.equal(desk.pixels.length,480*480);
+     click(270,451);click(293,173);assert.equal(scene()[0],7);click(310,388);assert.equal(scene()[0],6);desk.advance(3200);
      assert.equal(desk.pet[13],0);
      click(798,206);
      for(const category of [206,274]){
-       click(798,category);click(798,376);click(316,92);
+       click(798,category);assert.equal(scene()[0],category===206?3:4);click(798,376);click(316,92);
        assert.deepEqual([...desk.home],[0,0]);
      }
      click(200,240);
      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
        click(798,206);click(798,206);click(798,104+68*i);click(408,92);
        click(798,206);click(798,274);click(798,104+68*j);click(408,92);
-       assert.deepEqual([...desk.home],[i,j]);
+       assert.deepEqual([...desk.home],[i,j]);assert.deepEqual([...scene().slice(5,7)],[i,j]);
      }
-     click(798,342);desk.advance(400);click(798,138);click(516,55);click(471,420);
+     click(798,342);desk.advance(400);click(798,138);click(516,55);assert.equal(scene()[20],0);click(471,420);
      assert.equal(desk.gear[0],1);assert.equal(desk.api.status(),0);
      const round=makePanel(module,pack,{direct:true,record:desk.pet,home:desk.home,look:desk.gear,seed:42});
      round.advance(100);assert.equal(round.pixels.length,480*480);

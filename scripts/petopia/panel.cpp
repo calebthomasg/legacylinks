@@ -20,8 +20,13 @@ static uint32_t esp_random(){
 static lv_color_t blue(){return lv_color_hex(0x0f1d3a);}
 static lv_color_t navSand(){return lv_color_hex(0xf5f2e8);}
 static bool desktop=false;
+namespace petopia {struct RoomCat;}
+static petopia::RoomCat *visibleCat=nullptr;
+static int category=0;
+static bool foodPrompt=false;
 static int roomOffset=0;
 static void clearPage(int){
+  visibleCat=nullptr;category=0;foodPrompt=false;
   roomOffset=0;
   if(desktop)lv_obj_set_style_pad_left(lv_scr_act(),0,0);
   auto *root=lv_scr_act();
@@ -109,6 +114,7 @@ static void input(lv_indev_drv_t*,lv_indev_data_t *d){
   d->state=touch.down?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
 }
 extern "C" {
+#include "VectorState.h"
 void desktopMode(){desktop=true;}
 int frameWidth(){return petopia::home::width();}
 uint8_t *homeBuffer(){return reinterpret_cast<uint8_t*>(&petopia::home::saved);}

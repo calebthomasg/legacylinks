@@ -47,10 +47,11 @@ const badges=`<g transform="translate(50 86) rotate(-14)"><circle cx="0" cy="0" 
 const edge=`<path fill="#fff9eb" d="M-2 94 Q100 107 202 94 V204H-2Z" />`;
 const arrows=`<path d="M14 95l-5 5 5 5M186 95l5 5-5 5" stroke="#0a264f" fill="none" stroke-width="2.4" stroke-linecap="round"/>`;
 const back=`<path d="M109 186l5 4 5-4" fill="none" stroke="#0a264f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-export async function passportArt(dir){
+export async function passportArt(dir,vectors={}){
  let header="";
  async function layer(name,body,x,y,w,h,alpha=false){
    const source='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+[x,y,w,h].map(v=>v/2.4).join(" ")+'">'+body+'</svg>';
+   vectors[name]=source;
    const data=await sharp(Buffer.from(source)).ensureAlpha().raw().toBuffer();
    const bytes=[];
    for(let i=0;i<data.length;i+=4){

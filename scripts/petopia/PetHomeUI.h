@@ -43,6 +43,7 @@ static void palette(bool bed){
   draft=saved;bedTab=bed;editing=true;
   if(!background("home",showPetHome)){editing=false;return;}
   if(!roomCat(false)){editing=false;showPetHome();return;}
+  category=bed?3:2;
   auto *root=lv_scr_act();
   // Five equal touch targets along the rim, clear of the bottom actions.
   constexpr int x[]={358,404,427,427,404},y[]={90,145,207,272,335};
@@ -81,7 +82,7 @@ static void edit(){
   editing=false;
   if(!background("home",showPetHome))return;
   if(!roomCat(false)){showPetHome();return;}
-  hit(lv_scr_act(),-roomOffset,0,width(),480,[](lv_event_t*){showPetHome();});
+  category=1;hit(lv_scr_act(),-roomOffset,0,width(),480,[](lv_event_t*){showPetHome();});
   icon(railKey(1,[](lv_event_t*){palette(false);}),1);
   icon(railKey(2,[](lv_event_t*){palette(true);}),4);
 }

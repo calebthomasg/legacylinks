@@ -3,6 +3,7 @@ import {useEffect,useEffectEvent,useRef,useState,type PointerEvent} from "react"
 import {rooms,beds,names,validSlots,type Pet} from "./model";
 import {milesText,shortDate,type Passport} from "@/components/dashboard/PetPassport";
 import base from "./firmware/baseline.json";
+import VectorScene,{type Art} from "./VectorScene";
 import css from "./sim.module.css";
 
 export type DeviceSave={record:Uint8Array|null;look:Uint8Array;home:Uint8Array;found:boolean};
@@ -41,6 +42,8 @@ export function mergeDevice(previous:Pet|null,state:DeviceSave):Pet{
 type Session={desktop?:boolean;save:DeviceSave;direct:boolean;fail:boolean};
 type Props={session:Session;passport?:Passport|null;startPassport?:boolean;paused:boolean;fail:boolean;onSave:(s:DeviceSave)=>void;onExit:()=>void};
 export default function DeviceGame({session,passport,startPassport,paused,fail,onSave,onExit}:Props){
+ const [art,setArt]=useState<Art|null>(null);
+ const [view,setView]=useState<{scene:Int32Array;name:string}|null>(null);
  const [page,setPage]=useState(0);
  const open=useRef(startPassport);
  const canvas=useRef<HTMLCanvasElement>(null);
@@ -69,7 +72,14 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
        save(live.current);
        return;
      }
+     if(data.art){setArt(data.art);return}
+     if(data.scene){
+       setView(data);
+       if(first){clearTimeout(timeout);first=false;setPhase("")}
+       return;
+     }
      if(data.frame){
+       if(session.desktop)setView(null);
        const width=data.frame.length/(480*4);
        if(ctx.canvas.width!==width)ctx.canvas.width=width;
        if(session.desktop){
@@ -97,14 +107,15 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
    open.current=false;
  },[phase,meters,number,adopted,days,discovery]);
  const move=(delta:number)=>thread.current?.postMessage({move:delta});
- function send(event:PointerEvent<HTMLCanvasElement>,count:number){
+ function send(event:PointerEvent<HTMLCanvasElement|SVGSVGElement>,count:number){
    if(!event.isPrimary||phase)return;
    const el=event.currentTarget;
    if(event.type==="pointerdown")el.setPointerCapture(event.pointerId);
    if(event.type==="pointermove"&&!el.hasPointerCapture(event.pointerId))return;
    const b=el.getBoundingClientRect();
-   thread.current?.postMessage({count,x:Math.floor((event.clientX-b.left)*el.width/b.width),y:Math.floor((event.clientY-b.top)*480/b.height)});
+   thread.current?.postMessage({count,x:Math.floor((event.clientX-b.left)*(el instanceof HTMLCanvasElement?el.width:el.viewBox.baseVal.width)/b.width),y:Math.floor((event.clientY-b.top)*480/b.height)});
  }
+ const round=(view?.scene[0]??0)>=7;
  return <>
    {page>0&&passport&&<section className="sr-only" aria-label="Pet passport">
      <span aria-live="polite">{["","Pet passport","Travel log","My badges"][page]}, {page} of 3. {page===1?new TextDecoder().decode(session.save.record?.slice(14)).split("\0")[0]+" · "+passport.number+" · Adopted "+shortDate(passport.adopted):page===2?discovery?"The Lost Scout · North Shore Trail · "+shortDate(discovery):"No finds yet":discovery?"Adopted and First find":"Adopted"}{page===2?" · "+milesText(meters)+" mi traveled":page===3?(meters>=16094?" · 10 miles earned":" · "+milesText(meters)+" / 10 miles"):""}</span>
@@ -112,12 +123,20 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
      <button onClick={()=>move(1)}>Next passport page</button>
      <button onClick={()=>move(0)}>Back to room</button>
    </section>}
-   <canvas aria-label={session.desktop?"Play Petopia":"Petopia firmware touchscreen"} tabIndex={0} onKeyDown={e=>{
+   <canvas style={{display:session.desktop&&art&&view?"none":undefined}} aria-label={session.desktop?"Play Petopia":"Petopia firmware touchscreen"} tabIndex={0} onKeyDown={e=>{
      if(!page||!["ArrowLeft","ArrowRight","Escape"].includes(e.key))return;
      e.preventDefault();move(e.key==="Escape"?0:e.key==="ArrowLeft"?-1:1);
    }} width="480" height="480" ref={canvas} className={session.desktop?"absolute inset-0 m-auto h-full w-full touch-none select-none":"absolute inset-0 size-full touch-none"}
      onPointerDown={e=>send(e,1)} onPointerMove={e=>send(e,1)}
      onPointerUp={e=>send(e,0)} onPointerCancel={e=>send(e,0)} onLostPointerCapture={e=>send(e,0)}/>
+   {session.desktop&&art&&view&&   <svg aria-label="Play Petopia" role="img" tabIndex={0} onKeyDown={e=>{
+     if(!page||!["ArrowLeft","ArrowRight","Escape"].includes(e.key))return;
+     e.preventDefault();move(e.key==="Escape"?0:e.key==="ArrowLeft"?-1:1);
+   }} viewBox={round?"0 0 480 480":"0 0 854 480"} className="absolute inset-0 m-auto h-full touch-none select-none" style={{width:round?"56.2061%":"100%",borderRadius:round?"50%":0}}
+     onPointerDown={e=>send(e,1)} onPointerMove={e=>send(e,1)}
+     onPointerUp={e=>send(e,0)} onPointerCancel={e=>send(e,0)} onLostPointerCapture={e=>send(e,0)}>
+     <VectorScene art={art} s={view.scene} name={view.name} passport={passport}/>
+   </svg>}
    {phase&&<section className={session.desktop?"absolute inset-0 grid place-items-center bg-night-sky text-white":css.panel}><small>{phase}</small></section>}
  </>;
 }

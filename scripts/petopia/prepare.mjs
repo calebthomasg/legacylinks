@@ -21,11 +21,16 @@ export function prepare(dir){
    .replace("lv_img_set_src(image, &scene->image);","lv_img_set_src(image, &scene->image); if(roomOffset)lv_obj_set_x(image,-roomOffset);")
    .replace("surface(lv_scr_act(), 0, 0, displaySize, displaySize)","surface(lv_scr_act(), -roomOffset, 0, home::width(), displaySize)")
    .replace("surface(lv_scr_act(),0,0,480,480)","surface(lv_scr_act(),-roomOffset,0,home::width(),480)")
+   .replace("if(!background(nullptr,showFood,22)) return;","if(!background(nullptr,showFood,22)) return; foodPrompt=true;")
    .replace(scene,` } else if(scene->pixels && (!strcmp(fileName,"home")||!strcmp(fileName,"zoom"))){
       home::paint(reinterpret_cast<uint16_t*>(scene->pixels),!strcmp(fileName,"zoom"));
       loaded=true;
     `+scene)
    .replaceAll("  panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);",""));
+ const room=dir+"/PetopiaRoom.h";
+ const motion=fs.readFileSync(room,"utf8");
+ if(!motion.includes("  return cat;"))throw Error("Room motion changed");
+ fs.writeFileSync(room,motion.replace("  return cat;","  visibleCat=cat; return cat;"));
  const wardrobe=dir+"/WardrobeUI.h";
  const ui=fs.readFileSync(wardrobe,"utf8");
  if(!ui.includes("hit(root,x,110+i*68"))throw Error("Wardrobe navigation changed");

@@ -15,6 +15,8 @@ async function start(options){
  const stream=new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
  const pack=new Uint8Array(await new Response(stream).arrayBuffer());
  const panel=makePanel(await WebAssembly.compile(wasm),pack,{...options,seed:crypto.getRandomValues(new Uint32Array(1))[0]});
+ if(options.desktop)postMessage({art:JSON.parse(new TextDecoder().decode(await binary("vectors.json",info.vectors)))});
+ let previousScene;
  let page=0;
  let last=performance.now(),prior=panel.pet.join()+":"+panel.gear.join()+":"+panel.home.join(),paused=false;
  let output;
@@ -37,6 +39,18 @@ async function start(options){
      postMessage({record:panel.pet.slice(),look:panel.gear.slice(),home:panel.home.slice()});
    }
    if(!pixels)return;
+   if(options.desktop){
+     const ptr=panel.api.sceneState();
+     const scene=new Int32Array(panel.api.memory.buffer,ptr,64);
+     if(scene[0]){
+       if(!previousScene||scene.some((n,i)=>previousScene[i]!==n)){
+         previousScene=scene.slice();
+         postMessage({scene:previousScene,name:new TextDecoder().decode(panel.pet.slice(14)).split("\0")[0]});
+       }
+       return;
+     }
+     previousScene=null;
+   }
    if(output?.length!==pixels.length*4)output=new Uint8ClampedArray(pixels.length*4);
    for(let i=0;i<pixels.length;i++){
      const c=pixels[i],r=c>>11,g=c>>5&63,b=c&31;

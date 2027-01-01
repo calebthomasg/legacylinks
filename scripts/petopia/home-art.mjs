@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url";
 const root=fileURLToPath(new URL("./home/",import.meta.url));
 const groups=[["Sand","Blush","Peach","Slate","Rose"],["Green","Yellow","Blue","Purple","Orange"]];
 // Match the shared cushion anchor, keeping the original aspect ratio and SVG intact.
-async function layer(name,bed,layout){
+async function layer(name,bed,layout,vectors){
  const wide=layout!==0;
  const source=fs.readFileSync(root+name+(wide?"-Wide":"")+".svg","utf8");
  const offset=wide&&bed?Number(source.match(/x="([.0-9]+)" y="178.24"/)[1])-106.98:0;
@@ -12,6 +12,7 @@ async function layer(name,bed,layout){
    [offset+156.9-261/6.4,178.24-374/6.4,75,75]:[offset,0,358.22,201.39];
  const width=layout>=2?854:480;
  const svg=source.replace(/viewBox="[^"]+"/,'width="'+width+'" height="480" viewBox="'+view.join(" ")+'"');
+ if(layout>=2)vectors[name+layout]=svg;
  const data=await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
  if(data.length!==width*480*4)throw Error(name);
  return data;
@@ -26,7 +27,7 @@ function encode(data){
  }
  return runs.join(",");
 }
-export async function homeArt(dir){
+export async function homeArt(dir,vectors={}){
  // Each symbol fits the same 56px cream disc as the wardrobe tabs.
  const symbols=[
    '<rect x="4" y="4" width="14" height="14" rx="4" fill="#ff796f"/><rect x="22" y="4" width="14" height="14" rx="4" fill="#43c5b6"/><rect x="4" y="22" width="14" height="14" rx="4" fill="#ffbe30"/><rect x="22" y="22" width="14" height="14" rx="4" fill="#123263"/>',
@@ -38,6 +39,7 @@ export async function homeArt(dir){
  let header="static constexpr uint16_t menuPixels[5][1600]={";
  for(const symbol of symbols){
    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">'+symbol+'</svg>';
+   vectors["menu"+symbols.indexOf(symbol)]=svg;
    const rgb=await sharp(Buffer.from(svg)).flatten({background:"#fff9e9"}).raw().toBuffer();
    if(rgb.length!==4800)throw Error("Invalid home icon");
    const pixels=[];
@@ -49,7 +51,7 @@ export async function homeArt(dir){
    for(const [kind,names] of groups.entries()){
      const ids=[],colors=[];
      for(const name of names){
-       const data=await layer(name,kind,layout);
+       const data=await layer(name,kind,layout,vectors);
        const x=layout===0?205:layout===1?261:layout===2?374:427;
        const index=((kind?(layout%2?380:429):100)*(layout>=2?854:480)+x)*4;
        if(data[index+3]<250)throw Error("Layer anchor mismatch: "+name);
@@ -60,6 +62,7 @@ export async function homeArt(dir){
      }
      if(new Set(colors).size!==5)throw Error("Expected five distinct colors "+colors);
 
+     if(!layout)vectors[kind?"beds":"walls"]=colors.map(v=>v.replace("0x","#"));
      const key=kind?"beds":"walls";
      header+="static const uint16_t *const "+key+layout+"[]={"+ids.join(",")+"};\n";
      if(!layout){
