@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
 import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
 import DressedCat,{Dialogue,Label} from "./DressedCat";
 import {labels} from "./catalog.json";
@@ -9,6 +9,18 @@ import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Sc
 import { usePairing } from "./Pairing";
 import { samePet, syncPet } from "./cloud";
 import css from "./sim.module.css";
+
+// Draw from the predecoded sheet before paint, including the first frame of a transition.
+function Tile({image,row=0,col=0}:{image:HTMLImageElement;row?:number;col?:number}){
+  const ref=useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(()=>{
+    const ctx=ref.current?.getContext("2d");
+    if(!ctx)return;
+    ctx.clearRect(0,0,480,480);
+    ctx.drawImage(image,480*col,480*row,480,480,0,0,480,480);
+  },[image,row,col]);
+  return <canvas aria-hidden ref={ref} className={css.picture} style={{width:"100%",height:"100%"}} width={480} height={480}/>;
+}
 
 function art(index:number) {
   return {backgroundImage:"url(/dinglehopper/device.webp)",backgroundSize:"600% 600%",backgroundPosition:(index%6)*20+"% "+Math.floor(index/6)*20+"%"};
@@ -58,6 +70,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     return ()=>window.clearTimeout(id);
   },[slide]);
   const [cat,pick]=useState(0);
+  const [sheets,setSheets]=useState<Record<string,HTMLImageElement>>({});
   const [artState,setArtState]=useState<"loading"|"ready"|"failed">("loading");
   const [loadAttempt,tryAgain]=useState(0);
   // Decode ahead of taps. Keep decoded assets referenced while the device is mounted.
@@ -70,7 +83,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       return image;
     });
     Promise.all(images.map(image=>image.decode())).then(()=>{
-      if(active)setArtState("ready");
+      if(active){setSheets(Object.fromEntries(paths.map((path,i)=>[path,images[i]])));setArtState("ready");}
     }).catch(()=>{if(active)setArtState("failed")});
     return ()=>{active=false;images.length=0};
   },[loadAttempt]);
@@ -258,11 +271,9 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const pair=(no:()=>void,yes:()=>void)=> <>{hit("Cancel",114,342,106,106,no)}{hit("Confirm",260,342,106,106,yes)}</>;
   const action=(label:string,fn:()=>void)=><button className={css.action} onClick={fn}>{label}</button>;
   const panel=(title:string,body:ReactNode,dest:Screen="Home")=><><section className={css.panel}><h2>{title}</h2>{body}</section>{back(dest)}</>;
-  const picture=(n:number)=><div className={css.picture} style={n>=23?art(n):boardStyle(n)} />;
-  function boardStyle(n:number){
-    return {backgroundImage:"url(/dinglehopper/boards-"+Math.floor(n/4)+".webp)",backgroundSize:"100% 400%",backgroundPosition:"0 "+(n%4*100/3)+"%"};
-  }
-  const roomPicture=(tile:number)=><div className={css.picture} style={{backgroundImage:"url(/dinglehopper/rooms.png)",backgroundSize:"300% 100%",backgroundPosition:tile*50+"% 0%"}}/>;
+  const board=(n:number)=><Tile image={sheets["boards-"+Math.floor(n/4)+".webp"]} row={n%4}/>;
+  const picture=(n:number)=>n>=23?<div className={css.picture} style={art(n)}/>:board(n);
+  const roomPicture=(tile:number)=><Tile image={sheets["rooms.png"]} col={tile}/>;
   const coat=pet?.cat===4?1:pet?.cat??0;
   const date=now?.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
   const clock=now?.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}).split(" ")[0];
@@ -285,11 +296,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Passport":return passport&&save.pet?<PetPassport key={passport.number} name={save.pet.name} cat={save.pet.cat} record={passport} close={()=>go("Room")}/>:panel("Passport",<small>Reconnect to load your passport.</small>,"Petopia");
       case "Petopia":{
         const index=(managed?2:0)+(save.pet?0:1);
-        return <><div className={css.picture} style={{backgroundImage:"url(/dinglehopper/menus.webp)",backgroundSize:"100% 400%",backgroundPosition:"0 "+index/3*100+"%"}}/>
+        return <><Tile image={sheets["menus.webp"]} row={index}/>
         {save.pet?hit("Continue",117,162,246,48,()=>{setPet(save.pet);go("Room");}):canStart?hit("Start Game",117,162,246,48,()=>intro(false)):<p style={{...{top:"33.75%",height:"10%",left:"22%",width:"56%"},background:"#f7f3ef",fontSize:"3.3cqw",color:"#0f1d3a"}}>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</p>}
         {!managed&&hit("Replay Intro",117,270,246,48,()=>intro(true))}{back()}</>;
       }
-      case "Intro":return step<0?<><div className={css.picture} style={boardStyle(23)}/><div className={css.titleFade}/></>:<>{picture(step)}{step===0&&<div className={css.fade} style={{animationDuration:"300ms"}}/>}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
+      case "Intro":return step<0?<>{board(23)}<div className={css.titleFade}/></>:<>{picture(step)}{step===0&&<div className={css.fade} style={{animationDuration:"300ms"}}/>}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
       case "Shop":case "Confirm":{
         const browse=(dir:number)=>{if(slide)return;if(screen==="Shop")slideTo({from:cat,dir});pick((cat+dir+5)%5);go("Shop");};
         const sprite=(index:number,out:boolean)=><div key={index+"-"+out} className={css.cat+(slide?" "+css.slide:"")}
@@ -308,7 +319,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Room":case "Pet":{
         const close=screen==="Pet";
         return <>{roomPicture(close?1:0)}
-          <DressedCat key={JSON.stringify([close,storageKey,replay,pet?.id,clean])}
+          <DressedCat img={sheets["pet-layers.png"]} gear={sheets["closet.webp"]} key={JSON.stringify([close,storageKey,replay,pet?.id,clean])}
             storage={!clean&&pet?.id?storageKey+":wardrobe:"+pet.id:""} practice={replay?rehearsal:demo?sandbox:undefined} remember={replay?setRehearsal:setSandbox}
             fail={fail} done={()=>go("Room")} cat={pet?.cat??0} close={close} charged={!!pet?.fed} meal={notice==="Fed"} leaving={leaving} bag={!pet?.fed}>
           {close&&<div className={css.fade} style={{background:"rgba(15,29,58,.62745)"}}/>}

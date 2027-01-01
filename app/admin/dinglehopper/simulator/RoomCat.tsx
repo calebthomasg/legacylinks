@@ -16,20 +16,17 @@ function event(first:number,range:number,duration:number,gap:number,jitter:numbe
    return -1;
  };
 }
-export default function RoomCat({look,dressing,cat,charged,close,meal,leaving,bag}:{look:number[];dressing:boolean;cat:number;charged:boolean;close:boolean;meal:boolean;leaving:boolean;bag:boolean}){
+export default function RoomCat({img,gear,look,dressing,cat,charged,close,meal,leaving,bag}:{img:HTMLImageElement;gear:HTMLImageElement;look:number[];dressing:boolean;cat:number;charged:boolean;close:boolean;meal:boolean;leaving:boolean;bag:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null);
  const outfit=useRef({look,dressing});
  const redraw=useRef<null|(()=>void)>(null);
  useLayoutEffect(()=>{outfit.current={look,dressing};redraw.current?.()},[look,dressing]);
  const exit=useRef(0);
  useEffect(()=>{exit.current=leaving?performance.now():0},[leaving]);
- useEffect(()=>{
+ useLayoutEffect(()=>{
    const ctx=canvas.current?.getContext("2d");
    if(!ctx)return;
-   const img=new Image(),gear=new Image();
-   let timer=0,dead=false;
-   const begin=()=>{
-    if(dead)return;
+   let timer=0;
     const frame=document.createElement("canvas");
     frame.width=frame.height=240;
     const c=frame.getContext("2d")!;
@@ -138,11 +135,7 @@ export default function RoomCat({look,dressing,cat,charged,close,meal,leaving,ba
     redraw.current=()=>draw(reduce?3600:Math.floor(performance.now()-start));
     if(reduce)draw(3600);
     else {draw(0);timer=window.setInterval(()=>draw(Math.floor(performance.now()-start)),40);}
-   };
-   img.src="/dinglehopper/pet-layers.png";
-   gear.src="/dinglehopper/closet.webp";
-   void Promise.all([img.decode(),gear.decode()]).then(begin);
-   return ()=>{redraw.current=null;dead=true;window.clearInterval(timer)};
- },[cat,charged,close,meal,bag]);
+   return ()=>{window.clearInterval(timer)};
+ },[img,gear,cat,charged,close,meal,bag]);
  return <canvas ref={canvas} width={480} height={480} aria-hidden className="pointer-events-none absolute inset-0 size-full"/>;
 }
