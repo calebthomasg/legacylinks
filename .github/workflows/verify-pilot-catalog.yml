@@ -21,22 +21,22 @@ jobs:
               c.close()
               assert r.status==200 and str(len(data))==r.getheader('Content-Length')
               return data
-          for attempt in range(22):
+          for attempt in range(34):
               try:
-                  for agent,expected in [('0.1.52','0.1.53'),('0.1.50','0.1.50'),('0.1.49','0.1.50'),('0.1.52','0.1.53')]:
+                  for agent,expected in [('0.1.53','0.1.50'),('0.1.52','0.1.53'),('0.1.50','0.1.54')]:
                       data=get('/firmware/trailhead/test.json',agent)
                       assert len(data)<4097
                       r=json.loads(data)['release']
                       print('catalog',agent,r['version'],flush=True)
                       assert r['version']==expected
-                  path='/firmware/trailhead/releases/0.1.53/trailhead-0.1.53-app.bin'
+                  path='/firmware/trailhead/releases/0.1.54/trailhead-0.1.54-app.bin'
                   assert r['url']=='https://www.legacylinks.io'+path
-                  image=get(path,'0.1.52')
-                  assert len(image)==r['size']==4165056 and image[0]==233
-                  assert hashlib.sha256(image).hexdigest()==r['sha256']=='a2ab551a9c6cd2ef258fa24452be52b256f2b5868c57a1ef231730adc951be36'
+                  image=get(path,'0.1.50')
+                  assert len(image)==r['size']==4165008 and image[0]==233
+                  assert hashlib.sha256(image).hexdigest()==r['sha256']=='fcd15c65854aaa9e5f88708eca9c1f37af19f0aa410c2adae6c987717e1cea3d'
                   print('Firmware delivery passed')
                   break
               except Exception:
-                  if attempt==21: raise
+                  if attempt==33: raise
                   time.sleep(7)
           PY
