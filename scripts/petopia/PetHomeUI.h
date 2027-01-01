@@ -25,7 +25,7 @@ static void choose(lv_event_t *event){
 }
 // Keep all actions on the same arc as the wardrobe categories.
 static lv_obj_t *railKey(int slot,lv_event_cb_t action){
-  return hit(lv_scr_act(),slot==0||slot==3?363:387,110+68*slot,56,56,action);
+  return hit(lv_scr_act(),roomOffset?770-roomOffset:(slot==0||slot==3?363:387),110+68*slot,56,56,action);
 }
 static void icon(lv_obj_t *key,int index){
   static lv_img_dsc_t icons[5]{};
@@ -47,7 +47,7 @@ static void palette(bool bed){
   // Five equal touch targets along the rim, clear of the bottom actions.
   constexpr int x[]={358,404,427,427,404},y[]={90,145,207,272,335};
   for(int i=0;i<5;i++){
-    auto *key=swatches[i]=hit(root,x[i]-28,y[i]-28,56,56,choose);
+    auto *key=swatches[i]=hit(root,roomOffset?770-roomOffset:x[i]-28,roomOffset?76+68*i:y[i]-28,56,56,choose);
     surface(key,5,5,46,46);
   }
   name=message(root,"",146,120,188);
@@ -63,7 +63,7 @@ static void palette(bool bed){
     }
   };
   for(int i=0;i<2;i++){
-    auto *key=hit(root,i?320:104,382,56,56,actions[i]);
+    auto *key=hit(root,roomOffset?(i?758:686)-roomOffset:(i?320:104),roomOffset?398:382,56,56,actions[i]);
     auto *symbol=closet::draw(key,closet::catalog[closet::starts[4]+4+i]);
     if(symbol){
       lv_img_set_pivot(symbol,0,0);lv_img_set_zoom(symbol,179);lv_obj_set_pos(symbol,0,0);
@@ -79,7 +79,7 @@ static void edit(){
   editing=false;
   if(!background("home",showPetHome))return;
   if(!roomCat(false)){showPetHome();return;}
-  hit(lv_scr_act(),0,0,480,480,[](lv_event_t*){showPetHome();});
+  hit(lv_scr_act(),-roomOffset,0,width(),480,[](lv_event_t*){showPetHome();});
   icon(railKey(1,[](lv_event_t*){palette(false);}),1);
   icon(railKey(2,[](lv_event_t*){palette(true);}),4);
 }

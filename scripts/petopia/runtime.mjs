@@ -1,5 +1,5 @@
 // No filesystem, device, credentials or network imports. Only the panel, taps and in-memory saves cross this boundary.
-export function makePanel(module,pack,{record,look,home,found,fail,direct,seed}){
+export function makePanel(module,pack,{record,look,home,found,fail,direct,desktop,seed}){
  const wasi={
    fd_close:()=>8,fd_seek:()=>8,fd_write:()=>8,
    proc_exit:()=>{throw Error("Firmware stopped")}
@@ -20,12 +20,18 @@ export function makePanel(module,pack,{record,look,home,found,fail,direct,seed})
    decor.set(home);
  }
  if(look)gear.set(look);
+ if(desktop)api.desktopMode();
  if(!api.boot(pack.length,seed,+!!found,+!!fail,+!!direct))throw Error("Pack unavailable");
  let pixels;
  function advance(ms){
    const p=api.tick(ms);
    if(!p)return null;
-   pixels=new Uint16Array(api.memory.buffer,p,480*480);
+   const width=api.frameWidth();
+   const source=new Uint16Array(api.memory.buffer,p,(desktop?854:480)*480);
+   if(desktop&&width===480){
+     pixels=new Uint16Array(480*480);
+     for(let y=0;y<480;y++)pixels.set(source.subarray(y*854,y*854+480),y*480);
+   }else pixels=source;
    return pixels;
  }
  function passport(info,open=false){

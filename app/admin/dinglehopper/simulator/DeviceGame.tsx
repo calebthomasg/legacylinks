@@ -38,7 +38,7 @@ export function mergeDevice(previous:Pet|null,state:DeviceSave):Pet{
  return {...pet,home:{room:rooms[home[0]],bed:beds[home[1]]},homeRevision:previous?.homeRevision??0,fed:pet.fed||!record[13],look:Array.from(look),revision:previous?.revision??0};
 }
 
-type Session={save:DeviceSave;direct:boolean;fail:boolean};
+type Session={desktop?:boolean;save:DeviceSave;direct:boolean;fail:boolean};
 type Props={session:Session;passport?:Passport|null;startPassport?:boolean;paused:boolean;fail:boolean;onSave:(s:DeviceSave)=>void;onExit:()=>void};
 export default function DeviceGame({session,passport,startPassport,paused,fail,onSave,onExit}:Props){
  const [page,setPage]=useState(0);
@@ -70,11 +70,17 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
        return;
      }
      if(data.frame){
-       ctx.putImageData(new ImageData(data.frame,480,480),0,0);
+       const width=data.frame.length/(480*4);
+       if(ctx.canvas.width!==width)ctx.canvas.width=width;
+       if(session.desktop){
+         ctx.canvas.style.width=width===480?"56.2061%":"100%";
+         ctx.canvas.style.borderRadius=width===480?"50%":"0";
+       }
+       ctx.putImageData(new ImageData(data.frame,width,480),0,0);
        if(first){clearTimeout(timeout);first=false;setPhase("")}
      }
    };
-   worker.postMessage({...live.current,direct:session.direct,fail:session.fail,sha:base.sha});
+   worker.postMessage({...live.current,desktop:session.desktop,direct:session.direct,fail:session.fail,sha:base.sha});
    return ()=>{clearTimeout(timeout);worker.terminate();thread.current=null};
  },[session]);
  useEffect(()=>{
@@ -97,7 +103,7 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
    if(event.type==="pointerdown")el.setPointerCapture(event.pointerId);
    if(event.type==="pointermove"&&!el.hasPointerCapture(event.pointerId))return;
    const b=el.getBoundingClientRect();
-   thread.current?.postMessage({count,x:Math.floor((event.clientX-b.left)*480/b.width),y:Math.floor((event.clientY-b.top)*480/b.height)});
+   thread.current?.postMessage({count,x:Math.floor((event.clientX-b.left)*el.width/b.width),y:Math.floor((event.clientY-b.top)*480/b.height)});
  }
  return <>
    {page>0&&passport&&<section className="sr-only" aria-label="Pet passport">
@@ -106,12 +112,12 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
      <button onClick={()=>move(1)}>Next passport page</button>
      <button onClick={()=>move(0)}>Back to room</button>
    </section>}
-   <canvas aria-label="Petopia firmware touchscreen" tabIndex={0} onKeyDown={e=>{
+   <canvas aria-label={session.desktop?"Play Petopia":"Petopia firmware touchscreen"} tabIndex={0} onKeyDown={e=>{
      if(!page||!["ArrowLeft","ArrowRight","Escape"].includes(e.key))return;
      e.preventDefault();move(e.key==="Escape"?0:e.key==="ArrowLeft"?-1:1);
-   }} width="480" height="480" ref={canvas} className="absolute inset-0 size-full touch-none"
+   }} width="480" height="480" ref={canvas} className={session.desktop?"absolute inset-0 m-auto h-full w-full touch-none select-none":"absolute inset-0 size-full touch-none"}
      onPointerDown={e=>send(e,1)} onPointerMove={e=>send(e,1)}
      onPointerUp={e=>send(e,0)} onPointerCancel={e=>send(e,0)} onLostPointerCapture={e=>send(e,0)}/>
-   {phase&&<section className={css.panel}><small>{phase}</small></section>}
+   {phase&&<section className={session.desktop?"absolute inset-0 grid place-items-center bg-night-sky text-white":css.panel}><small>{phase}</small></section>}
  </>;
 }

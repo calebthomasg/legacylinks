@@ -61,6 +61,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [now,time]=useState<Date|null>(null);
   const [save,setSave]=useState<Save>(empty);
   const [sync,setSync]=useState("Checking cloud save…");
+  const lastCloud=useRef<Pet|null>(null);
   const [confirmed,setConfirmed]=useState<Save|null>(null);
   const [emptyCloud,setEmptyCloud]=useState(false);
   const [retry,retrySync]=useState(0);
@@ -195,6 +196,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
           setSync("Petopia restricted by parental controls.");
         }else if(result.status==="saved"){
           const remote=result.pet;
+          if(!samePet(lastCloud.current,remote))channel?.postMessage("updated");
+          lastCloud.current=remote;
           if(!samePet(save.pet,remote)){
             if(!clean){
               const latest=restore(localStorage.getItem(storageKey));
@@ -227,9 +230,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       finally{running=false;}
     }
     void refresh();
+    const channel=typeof BroadcastChannel==="function"?new BroadcastChannel("petopia:"+storageKey):null;
+    if(channel)channel.onmessage=refresh;
     const timer=setInterval(refresh,20000);
     window.addEventListener("focus",refresh);
-    return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
+    return ()=>{channel?.close();cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[reason,allowPet,allowWalk,ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
   const records=usePassports(!!save.pet?.id&&!!ticket&&allowPet&&!demo&&!replay&&connected&&!paused);
   const origin=save.pet?.id&&records[save.pet.id]?.trail===trail?records[save.pet.id]:null;

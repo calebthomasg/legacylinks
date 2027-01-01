@@ -11,7 +11,7 @@ export default async function PetopiaPage(){
  const [admin,profileHref,profile]=await Promise.all([sb.rpc("is_legacy_link_admin"),getProfileNavHref(user.id),sb.from("profiles").select("first_name").eq("id",user.id).maybeSingle()]);
  if(admin.data!==true)return <Teaser/>;
  return <AppShell active="petopia" isAdmin profileHref={profileHref} userEmail={user.email} userName={profile.data?.first_name??"LegacyLink"}>
-   <section className="mx-auto max-w-4xl px-4 py-7 sm:p-10">
+   <section className="mx-auto max-w-6xl px-4 py-7 sm:p-10">
      <Link href="/dashboard" className="home-link">← Home</Link>
      <div className="my-5 flex flex-wrap items-center justify-between gap-4">
        <h1 className="font-serif text-4xl">Petopia</h1>
@@ -20,7 +20,7 @@ export default async function PetopiaPage(){
          <Link className="home-link" href="/profile/devices#parental-controls">Parental controls</Link>
        </div>
      </div>
-     <PetHub/>
+     <PetHub owner={user.id}/>
    </section>
  </AppShell>;
 }

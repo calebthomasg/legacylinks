@@ -17,7 +17,7 @@ async function start(options){
  const panel=makePanel(await WebAssembly.compile(wasm),pack,{...options,seed:crypto.getRandomValues(new Uint32Array(1))[0]});
  let page=0;
  let last=performance.now(),prior=panel.pet.join()+":"+panel.gear.join()+":"+panel.home.join(),paused=false;
- const output=new Uint8ClampedArray(480*480*4);
+ let output;
  function render(){
    if(paused)return;
    const now=performance.now(),ms=Math.min(100,Math.floor(now-last));
@@ -37,6 +37,7 @@ async function start(options){
      postMessage({record:panel.pet.slice(),look:panel.gear.slice(),home:panel.home.slice()});
    }
    if(!pixels)return;
+   if(output?.length!==pixels.length*4)output=new Uint8ClampedArray(pixels.length*4);
    for(let i=0;i<pixels.length;i++){
      const c=pixels[i],r=c>>11,g=c>>5&63,b=c&31;
      output[i*4]=r<<3|r>>2;output[i*4+1]=g<<2|g>>4;

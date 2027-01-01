@@ -60,7 +60,7 @@ run("clang++",flags.concat(["-std=c++17","-fno-exceptions","-fno-rtti","-mexec-m
 checkGps(new WebAssembly.Module(fs.readFileSync(gpsTarget)));
 const sources=fs.readdirSync(tmp+"/lvgl/src",{recursive:true}).filter(f=>f.endsWith(".c")).map(f=>"lvgl/src/"+f);
 run("clang",flags.concat(["-c","nav_text.c",...sources]));
-const exports=["homeBuffer","passportBuffer","passportPage","passportMove","passportUpdate","packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","failSaves","status","tick"];
+const exports=["desktopMode","frameWidth","homeBuffer","passportBuffer","passportPage","passportMove","passportUpdate","packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","failSaves","status","tick"];
 run("clang++",flags.concat(["-std=c++17","-fno-exceptions","-fno-rtti","-mexec-model=reactor","-Wl,--strip-all","-Wl,-z,stack-size=524288","-Wl,--initial-memory=33554432","-Wl,--max-memory=33554432",...exports.map(n=>"-Wl,--export="+n),panel,...fs.readdirSync(tmp).filter(f=>f.endsWith(".o")),"-o",target]));
 const module=new WebAssembly.Module(fs.readFileSync(target));
 smoke(module,fs.readFileSync(tmp+"/petopia.pack"));

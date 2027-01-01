@@ -79,6 +79,26 @@ export function smoke(module,pack){
      shortcut(390,140);shortcut(350,55);shortcut(305,420);
      assert.equal(restored.gear[0],2);
      assert.deepEqual(restored.pet,before);
+     const desk=makePanel(module,pack,{desktop:true,direct:true,record,seed:42});
+     const click=(x,y)=>{
+       desk.api.pointerEvent(1,x,y);desk.advance(80);desk.api.pointerEvent(0,x,y);desk.advance(400);
+     };
+     desk.advance(100);desk.passport(info);desk.advance(200);
+     assert.equal(desk.pixels.length,854*480);
+     click(798,274);assert.equal(desk.api.passportPage(),1);assert.equal(desk.pixels.length,480*480);
+     click(270,451);click(293,173);click(310,388);desk.advance(3200);
+     assert.equal(desk.pet[13],0);
+     for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+       click(798,206);click(798,206);click(798,104+68*i);click(758,426);
+       click(798,206);click(798,274);click(798,104+68*j);click(758,426);
+       assert.deepEqual([...desk.home],[i,j]);
+     }
+     click(798,342);desk.advance(400);click(798,138);click(516,55);click(471,420);
+     assert.equal(desk.gear[0],1);assert.equal(desk.api.status(),0);
+     const round=makePanel(module,pack,{direct:true,record:desk.pet,home:desk.home,look:desk.gear,seed:42});
+     round.advance(100);assert.equal(round.pixels.length,480*480);
+     assert.deepEqual(round.home,desk.home);assert.deepEqual(round.gear,desk.gear);assert.deepEqual(round.pet,desk.pet);
+     console.log("Desktop passed wide layouts, feeding, wardrobe, passport and round restore");
      console.log("Petopia Home passed 25 combinations and failed-save recovery");
    }
    console.log("Petopia frames",frames.join(" "),frames.filter((h,i)=>h===expected[i]).length+"/"+frames.length);

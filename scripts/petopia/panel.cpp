@@ -19,7 +19,11 @@ static uint32_t esp_random(){
 }
 static lv_color_t blue(){return lv_color_hex(0x0f1d3a);}
 static lv_color_t navSand(){return lv_color_hex(0xf5f2e8);}
+static bool desktop=false;
+static int roomOffset=0;
 static void clearPage(int){
+  roomOffset=0;
+  if(desktop)lv_obj_set_style_pad_left(lv_scr_act(),0,0);
   auto *root=lv_scr_act();
   lv_obj_clean(root);
   lv_obj_clear_flag(root,LV_OBJ_FLAG_SCROLLABLE);
@@ -90,20 +94,23 @@ static void showAssets(){exited=2;}
 #include "PetPassport.h"
 #include "PetHomeUI.h"
 
-static lv_color_t frame[480*480],stripe[480*40];
+static lv_color_t frame[854*480],stripe[480*40];
 static bool dirty;
 static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *data){
   const int width=a->x2-a->x1+1;
   for(int y=a->y1;y<=a->y2;y++,data+=width)
-    memcpy(frame+y*480+a->x1,data,width*sizeof(*data));
+    memcpy(frame+y*drv->hor_res+a->x1,data,width*sizeof(*data));
   dirty=true;lv_disp_flush_ready(drv);
 }
 static PetopiaTouch touch;
+static lv_indev_t *mouse;
 static void input(lv_indev_drv_t*,lv_indev_data_t *d){
   d->point.x=touch.x;d->point.y=touch.y;
   d->state=touch.down?LV_INDEV_STATE_PR:LV_INDEV_STATE_REL;
 }
 extern "C" {
+void desktopMode(){desktop=true;}
+int frameWidth(){return petopia::home::width();}
 uint8_t *homeBuffer(){return reinterpret_cast<uint8_t*>(&petopia::home::saved);}
 char *passportBuffer(){return reinterpret_cast<char*>(&petopia::passport::info);}
 void passportUpdate(int days,int open,uint32_t meters){petopia::passport::update(days,open,meters);}
@@ -121,25 +128,29 @@ int boot(uint32_t length,uint32_t seed,int found,int fail,int direct){
   static lv_disp_draw_buf_t buffer;
   static lv_disp_drv_t driver;
   lv_disp_draw_buf_init(&buffer,stripe,nullptr,480*40);
-  lv_disp_drv_init(&driver);driver.hor_res=480;driver.ver_res=480;
+  lv_disp_drv_init(&driver);driver.hor_res=desktop?854:480;driver.ver_res=480;
   driver.draw_buf=&buffer;driver.flush_cb=flush;
   lv_disp_drv_register(&driver);
   static lv_indev_drv_t pointer;
   lv_indev_drv_init(&pointer);pointer.type=LV_INDEV_TYPE_POINTER;pointer.read_cb=input;
-  lv_indev_drv_register(&pointer);
+  mouse=lv_indev_drv_register(&pointer);
   showPetopia();
   if(direct)petopia::continueGame();
   lv_refr_now(nullptr);
   return 1;
 }
-void pointerEvent(int count,int x,int y){touch.sample(lv_tick_get(),true,count,x,y);}
+void pointerEvent(int count,int x,int y){if(!desktop){touch.sample(lv_tick_get(),true,count,x,y);return;}
+  // Mouse and browser touch events already report a settled release.
+  touch.down=count && x>=0 && x<frameWidth() && y>=0 && y<480;
+  if(touch.down){touch.x=x;touch.y=y;}
+  lv_indev_read_timer_cb(mouse->driver->read_timer);}
 void failSaves(int active){prefs.fail=active;}
 int status(){return exited;}
 lv_color_t *tick(int ms){
   for(int left=ms;left>0;){
     const int step=left>5?5:left;
     lv_tick_inc(step);left-=step;
-    touch.sample(lv_tick_get(),false,0,0,0);
+    if(!desktop)touch.sample(lv_tick_get(),false,0,0,0);
     lv_timer_handler();
   }
   if(!dirty)return nullptr;

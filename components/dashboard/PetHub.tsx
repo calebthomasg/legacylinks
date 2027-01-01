@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {createClient} from "@/utils/supabase/client";
@@ -6,6 +7,7 @@ import type {ChildRules} from "@/lib/simulatorLink";
 import type {Family,Player} from "@/app/profile/devices/Dashboard";
 
 import PetPassport,{shortDate,type Passport as Origin} from "./PetPassport";
+const DesktopGame=dynamic(()=>import("@/app/admin/dinglehopper/simulator/DesktopGame"),{ssr:false});
 function Ownership({player,record}:{player:Player;record?:Origin}){
  if(!player.petId||!record||record.trail!==player.id)return <p role="status">Ownership record unavailable. Refresh to retry.</p>;
 
@@ -36,7 +38,7 @@ function limit(rule?:ChildRules){
 function snack(p:Player){
  return p.fed?"Ability charged":"Snack available";
 }
-export default function PetHub({compact=false}:{compact?:boolean}){
+export default function PetHub({compact=false,owner}:{compact?:boolean;owner?:string}){
  const [family,setFamily]=useState<(Family & {records?:Record<string,Origin>})|null>();
  const [retry,refresh]=useState(0);
  useEffect(()=>{
@@ -69,6 +71,8 @@ export default function PetHub({compact=false}:{compact?:boolean}){
  const destination=compact?"/petopia":lost?"/profile/devices":restricted?"/profile/devices#parental-controls":current?play:simulator;
  const action=compact?"View Petopia":lost?"Manage device":restricted?"Review controls":current?.pet?"Visit "+current.pet:current?"Start adoption":"Open simulator";
  return <>
+   {!compact&&owner&&current&&!restricted?
+    <DesktopGame key={current.id} owner={owner} trail={current.id} simulator={play} onChange={()=>refresh(n=>n+1)}/>:
    <section className={"relative isolate overflow-hidden rounded-xl bg-night-sky text-white "+(compact?"p-5":"p-6 sm:p-9")}>
      <div aria-hidden className="absolute right-0 top-0 -z-10 h-full w-full bg-cover bg-center" style={{backgroundImage:"linear-gradient(90deg,#101c34 3%,rgba(16,28,52,.92) 40%,rgba(16,28,52,.35)),url(/images/dashboard/petopia-ad.webp)"}}/>
      <div className="flex items-center justify-between gap-2">
@@ -80,7 +84,7 @@ export default function PetHub({compact=false}:{compact?:boolean}){
        {current&&current.cat!==null&&<div aria-hidden className={"shrink-0 rounded-full bg-sand "+(compact?"size-20":"size-24 sm:size-36")} style={portrait(current.cat)}/>}
      </div>
      <Link prefetch={false} href={destination} className="mt-5 inline-block rounded-full bg-sunshine px-5 py-2 text-sm font-bold !text-night-sky">{action} →</Link>
-   </section>
+   </section>}
    {!compact&&<div className="mt-7">
      <h2 className="home-section-title mb-3 text-2xl">Trailblazers & companions</h2>
      {!players.length&&<p>Activate the simulator with your LegacyLink account to get started.</p>}
