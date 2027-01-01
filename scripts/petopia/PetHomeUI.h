@@ -2,17 +2,13 @@
 namespace petopia::home {
 static constexpr uint32_t ink=0x102951;
 static bool bedTab=false;
-static lv_obj_t *tabs[2],*swatches[5],*name;
+static lv_obj_t *swatches[5],*name;
 static void refresh(){
   const auto active=bedTab?draft.bed:draft.wall;
-  lv_label_set_text(name,(bedTab?bedsNames:wallsNames)[active]);
-  for(int i=0;i<2;i++){
-    lv_obj_set_style_outline_width(tabs[i],i==bedTab?4:0,0);
-    lv_obj_set_style_outline_color(tabs[i],lv_color_hex(ink),0);
-  }
+  lv_label_set_text(name,"");
   for(int i=0;i<5;i++){
-    panel(swatches[i],i==active?ink:0xffffff,26);
-    panel(lv_obj_get_child(swatches[i],0),(bedTab?bedsColors:wallsColors)[i],21);
+    panel(swatches[i],i==active?ink:0xffffff,28);
+    panel(lv_obj_get_child(swatches[i],0),(bedTab?bedsColors:wallsColors)[i],23);
   }
 }
 static void choose(lv_event_t *event){
@@ -42,27 +38,23 @@ static void icon(lv_obj_t *key,int index){
   lv_img_set_src(image,&src);lv_obj_set_pos(image,8,8);
   lv_obj_clear_flag(image,LV_OBJ_FLAG_CLICKABLE);
 }
-static void edit(){
-  draft=saved;bedTab=false;editing=true;
+static void edit();
+static void palette(bool bed){
+  draft=saved;bedTab=bed;editing=true;
   if(!background("home",showPetHome)){editing=false;return;}
   if(!roomCat(false)){editing=false;showPetHome();return;}
   auto *root=lv_scr_act();
-  for(int i=0;i<2;i++){
-    tabs[i]=railKey(i,[](lv_event_t *e){
-      bedTab=lv_event_get_target(e)==tabs[1];refresh();
-    });
-    icon(tabs[i],i?4:1);
-  }
-  constexpr int centers[]={100,78,70,78,100};
+  // Five equal touch targets along the rim, clear of the bottom actions.
+  constexpr int x[]={358,404,427,427,404},y[]={90,145,207,272,335};
   for(int i=0;i<5;i++){
-    auto *key=swatches[i]=hit(root,74+58*i,centers[i]-26,52,52,choose);
-    surface(key,5,5,42,42);
+    auto *key=swatches[i]=hit(root,x[i]-28,y[i]-28,56,56,choose);
+    surface(key,5,5,46,46);
   }
-  name=message(root,"",122,120,188);
+  name=message(root,"",146,120,188);
   lv_obj_set_style_text_font(name,&nav_text,0);
   lv_obj_set_style_text_color(name,lv_color_hex(ink),0);
   const lv_event_cb_t actions[]={
-    [](lv_event_t*){editing=false;showPetHome();},
+    [](lv_event_t*){edit();},
     [](lv_event_t*){
       if(!prefs.putBytes("home",&draft,sizeof draft)){
         lv_label_set_text(name,"Save failed");return;
@@ -71,7 +63,7 @@ static void edit(){
     }
   };
   for(int i=0;i<2;i++){
-    auto *key=railKey(2+i,actions[i]);
+    auto *key=hit(root,i?320:104,382,56,56,actions[i]);
     auto *symbol=closet::draw(key,closet::catalog[closet::starts[4]+4+i]);
     if(symbol){
       lv_img_set_pivot(symbol,0,0);lv_img_set_zoom(symbol,179);lv_obj_set_pos(symbol,0,0);
@@ -82,6 +74,14 @@ static void edit(){
     }
   }
   refresh();
+}
+static void edit(){
+  editing=false;
+  if(!background("home",showPetHome))return;
+  if(!roomCat(false)){showPetHome();return;}
+  hit(lv_scr_act(),0,0,480,480,[](lv_event_t*){showPetHome();});
+  icon(railKey(1,[](lv_event_t*){palette(false);}),1);
+  icon(railKey(2,[](lv_event_t*){palette(true);}),4);
 }
 static void attach(){
   if(replayingIntro){addBack();return;}

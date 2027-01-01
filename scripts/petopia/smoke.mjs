@@ -56,13 +56,17 @@ export function smoke(module,pack){
      swipe(70,225);assert.equal(api.passportPage(),1);
      swipe(240,350);assert.equal(api.passportPage(),0);
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);
-     const row=[100,78,70,78,100];
-     tap(415,206);tap(216,70);api.failSaves(1);tap(391,342);
-     assert.deepEqual([...panel.home],[0,0]);api.failSaves(0);tap(415,274);
+     const colors=[[358,90],[404,145],[427,207],[427,272],[404,335]];
+     const decorate=(bed,color)=>{tap(415,206);tap(415,bed?274:206);tap(...colors[color]);};
+     decorate(false,2);api.failSaves(1);tap(348,410);
+     assert.deepEqual([...panel.home],[0,0]);api.failSaves(0);tap(132,410);
+     tap(415,274);tap(...colors[3]);tap(132,410);tap(200,240);
+     assert.deepEqual([...panel.home],[0,0]);
      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
        const prior=panel.home.slice();
-       tap(415,206);tap(100+58*i,row[i]);tap(415,206);tap(100+58*j,row[j]);
-       assert.deepEqual(panel.home,prior);tap(391,342);
+       decorate(false,i);assert.deepEqual(panel.home,prior);tap(348,410);
+       assert.deepEqual([...panel.home],[i,prior[1]]);
+       decorate(true,j);assert.deepEqual([...panel.home],[i,prior[1]]);tap(348,410);
        assert.deepEqual([...panel.home],[i,j]);assert.equal(api.status(),0);
      }
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);
