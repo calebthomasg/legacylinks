@@ -88,9 +88,15 @@ export function smoke(module,pack){
      click(798,274);assert.equal(desk.api.passportPage(),1);assert.equal(desk.pixels.length,480*480);
      click(270,451);click(293,173);click(310,388);desk.advance(3200);
      assert.equal(desk.pet[13],0);
+     click(798,206);
+     for(const category of [206,274]){
+       click(798,category);click(798,376);click(316,92);
+       assert.deepEqual([...desk.home],[0,0]);
+     }
+     click(200,240);
      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
-       click(798,206);click(798,206);click(798,104+68*i);click(758,426);
-       click(798,206);click(798,274);click(798,104+68*j);click(758,426);
+       click(798,206);click(798,206);click(798,104+68*i);click(408,92);
+       click(798,206);click(798,274);click(798,104+68*j);click(408,92);
        assert.deepEqual([...desk.home],[i,j]);
      }
      click(798,342);desk.advance(400);click(798,138);click(516,55);click(471,420);

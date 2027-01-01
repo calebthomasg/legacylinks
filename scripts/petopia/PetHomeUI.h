@@ -63,7 +63,9 @@ static void palette(bool bed){
     }
   };
   for(int i=0;i<2;i++){
-    auto *key=hit(root,roomOffset?(i?758:686)-roomOffset:(i?320:104),roomOffset?398:382,56,56,actions[i]);
+    // On desktop, center the pair above the pet and leave the swatch column clear.
+    const int left=roomOffset?(i?380:288)-roomOffset:(i?320:104);
+    auto *key=hit(root,left,roomOffset?64:382,56,56,actions[i]);
     auto *symbol=closet::draw(key,closet::catalog[closet::starts[4]+4+i]);
     if(symbol){
       lv_img_set_pivot(symbol,0,0);lv_img_set_zoom(symbol,179);lv_obj_set_pos(symbol,0,0);
