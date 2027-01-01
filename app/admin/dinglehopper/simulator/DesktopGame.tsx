@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useEffectEvent,useRef,useState} from "react";
 import Link from "next/link";
+import {createClient} from "@/utils/supabase/client";
 import {pairing} from "@/lib/simulatorLink";
 import {usePassports} from "@/components/dashboard/PetPassport";
 import DeviceGame,{copyPet,mergeDevice,type DeviceSave} from "./DeviceGame";
@@ -8,7 +9,7 @@ import {syncPet,samePet} from "./cloud";
 import {restore,type Pet} from "./model";
 
 type Session={desktop:true;direct:true;fail:false;save:DeviceSave;run:number};
-type Props={owner:string;trail:string;simulator:string;onChange:()=>void};
+type Props={owner:string;trail:string;simulator?:string;onChange:()=>void};
 
 export default function DesktopGame({owner,trail,simulator,onChange}:Props){
  const [session,setSession]=useState<Session|null>(null);
@@ -40,7 +41,8 @@ export default function DesktopGame({owner,trail,simulator,onChange}:Props){
      if(running){again=true;return}
      running=true;
      try{
-       const link=await pairing("status");
+       const link=simulator?await pairing("status"):(await createClient().rpc("petopia_desktop")).data;
+       if(!link){stop("Petopia access unavailable. Check your invitation.");return}
        if(cancelled)return;
        const rule=link.controls;
        if(link.lost||link.state!=="active"||link.trail!==trail){stop("Check your linked simulator in My devices.");return}
@@ -100,7 +102,7 @@ export default function DesktopGame({owner,trail,simulator,onChange}:Props){
      window.removeEventListener("focus",refresh);window.removeEventListener("online",refresh);
      document.removeEventListener("visibilitychange",refresh);
    };
- },[owner,trail,attempt]);
+ },[owner,trail,attempt,simulator]);
  return <section className="overflow-hidden rounded-xl bg-night-sky text-white">
    <div className="relative aspect-[854/480] w-full overflow-hidden" style={{background:"radial-gradient(ellipse at center,#29486b,#102951)"}}>
      {session&&!closed?<DeviceGame key={session.run} session={session} paused={saving} fail={false}
@@ -114,7 +116,7 @@ export default function DesktopGame({owner,trail,simulator,onChange}:Props){
    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
      <div className="flex flex-wrap items-baseline gap-x-3"><h2 className="font-serif text-3xl !text-white">{pet?.name??"Petopia"}</h2>
        <span role="status" className="text-sm text-white/85">{status}</span></div>
-     <Link className="text-sm font-bold !text-sunshine" href={simulator} target="_blank" rel="noopener">Open simulator ↗</Link>
+     {simulator&&<Link className="text-sm font-bold !text-sunshine" href={simulator} target="_blank" rel="noopener">Open simulator ↗</Link>}
    </div>
  </section>;
 }

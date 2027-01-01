@@ -1,3 +1,5 @@
+import Invitations from "./Invitations";
+import Trailblazer from "./Trailblazer";
 import {createClient} from "@/utils/supabase/server";
 import AppShell from "@/components/layout/AppShell";
 import {getProfileNavHref} from "@/utils/people/getProfileNavHref";
@@ -9,7 +11,18 @@ export default async function PetopiaPage(){
  const {data:{user}}=await sb.auth.getUser();
  if(!user)return <Teaser/>;
  const [admin,profileHref,profile]=await Promise.all([sb.rpc("is_legacy_link_admin"),getProfileNavHref(user.id),sb.from("profiles").select("first_name").eq("id",user.id).maybeSingle()]);
- if(admin.data!==true)return <Teaser/>;
+ const access=await sb.rpc("petopia_access");
+ if(access.data!==true)return <Teaser/>;
+ if(admin.data!==true){
+   const {data}=await sb.rpc("petopia_desktop");
+   return <AppShell active="petopia" isAdmin={false} profileHref={profileHref} userEmail={user.email} userName={profile.data?.first_name??"LegacyLink"}>
+     <section className="mx-auto max-w-6xl px-4 py-7 sm:p-10">
+       <Link href="/dashboard" className="home-link">← Back to Home</Link>
+       <h1 className="home-section-title my-5">Petopia</h1>
+       <Trailblazer owner={user.id} initial={data?.state==="active"?data.trail:null}/>
+     </section>
+   </AppShell>;
+ }
  return <AppShell active="petopia" isAdmin profileHref={profileHref} userEmail={user.email} userName={profile.data?.first_name??"LegacyLink"}>
    <section className="mx-auto max-w-6xl px-4 py-7 sm:p-10">
      <Link href="/dashboard" className="home-link">← Home</Link>
@@ -21,6 +34,7 @@ export default async function PetopiaPage(){
        </div>
      </div>
      <PetHub owner={user.id}/>
+     <Invitations/>
    </section>
  </AppShell>;
 }
