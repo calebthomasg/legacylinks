@@ -1,4 +1,4 @@
-// Only the simulator preview builds a browser module. No Arduino build or OTA tools.
+// Web-only engine for Petopia Desktop and the simulator. No Arduino build or OTA tools.
 import fs from "node:fs";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -9,8 +9,7 @@ import {homeArt} from "./home-art.mjs";
 import {passportArt} from "./passport-art.mjs";
 import {desktopArt} from "./desktop-art.mjs";
 import {prepare} from "./prepare.mjs";
-if(process.env.VERCEL_ENV==="production"||(
- process.env.VERCEL_GIT_COMMIT_REF!=="preview/simulator-phone-activation"&&process.env.PETOPIA_WASM!=="1"))process.exit(0);
+if(process.env.VERCEL_ENV!=="production"&&process.env.VERCEL_GIT_COMMIT_REF!=="preview/simulator-phone-activation"&&process.env.PETOPIA_WASM!=="1")process.exit(0);
 
 const pin=JSON.parse(fs.readFileSync("app/admin/dinglehopper/simulator/firmware/baseline.json"));
 const tmp=fs.mkdtempSync("/tmp/petopia-wasm-");
