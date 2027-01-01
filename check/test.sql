@@ -67,6 +67,7 @@ begin
  if public.sim_registration('start',d)->>'state'<>'invalid' or public.sim_registration('claim',token=>t,entry=>pin)->>'state'<>'invalid' then raise exception 'replay';end if;
  begin perform public.sim_registration('assign',d);raise exception 'wrong owner';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub',b::text,true);
+ if jsonb_array_length(public.sim_registration('choices'))<>1 then raise exception 'choices';end if;
  if public.sim_registration('mine')#>>'{0,assigned}' is distinct from 'River' then raise exception 'family';end if;
  perform public.sim_registration('assign',d);
  if public.sim_registration('mine')#>>'{0,assigned}' is distinct from 'Myself' or public.is_legacy_link_admin(b) then raise exception 'self';end if;

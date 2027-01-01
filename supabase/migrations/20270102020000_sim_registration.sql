@@ -38,6 +38,11 @@ begin
     where op='inventory' or (d.owner_id=uid and d.state='active');
    return result;
  end if;
+ if op='choices' then
+   if not exists(select from private.sim_registrations where owner_id=uid and state='active') then raise insufficient_privilege; end if;
+   return (select coalesce(jsonb_agg(jsonb_build_object('id',c.person,'name',c.label) order by c.label),'[]'::jsonb)
+     from private.sim_children() c);
+ end if;
  if op='register' then
    if not staff then raise insufficient_privilege; end if;
    if trim(entry) !~ '^[A-Za-z0-9 ._-]{1,40}$' or entry is null then raise invalid_parameter_value; end if;
