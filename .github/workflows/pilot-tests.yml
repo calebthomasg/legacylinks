@@ -13,3 +13,17 @@ jobs:
           set -eu
           sudo systemctl start postgresql
           cat check/setup.sql check/pilot.sql | sudo -u postgres psql -1 -X -v ON_ERROR_STOP=1
+      - name: Check unclaimed preview protocol without touching owner records
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json,secrets
+          base='https://legacylinks-git-preview-simulator-0d6bf1-calebthomasgs-projects.vercel.app'
+          payload=json.dumps(dict(device_key=secrets.token_hex(32),ticket=secrets.token_hex(16),pin='00000000',proof='',progress='')).encode()
+          req=urllib.request.Request(base+'/api/dinglehopper/pilot',data=payload,headers={'Content-Type':'application/json','User-Agent':'Trailhead/0.1.51','Accept-Encoding':'identity'})
+          with urllib.request.urlopen(req,timeout=25) as r:
+              assert r.status==200 and r.url==req.full_url and json.load(r)=={'state':'waiting'}
+              print('Pilot handshake passed')
+          with urllib.request.urlopen(base+'/profile/devices/activate?t='+secrets.token_hex(16)) as r:
+              assert '/login?' in r.url and 'activate' in r.url
+              print('Phone login passed')
+          PY
