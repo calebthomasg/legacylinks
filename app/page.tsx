@@ -26,13 +26,14 @@ export default function Home() {
             aria-label="LegacyLink home"
           >
             <Image
-              src="/images/legacy-link-logo-white.svg"
-              alt="LegacyLink — For Every Trailblazer"
-              width={678}
-              height={168}
+              src="/images/dashboard/legacylink-wordmark-white.svg"
+              alt="LegacyLink"
+              width={224}
+              height={45}
               className="h-auto w-[190px] sm:w-[245px] lg:w-[315px]"
               priority
             />
+            <span className="mt-1 block text-center text-[11px] font-semibold tracking-[0.12em] text-white sm:text-xs">For every trailblazer</span>
           </Link>
 
           <nav

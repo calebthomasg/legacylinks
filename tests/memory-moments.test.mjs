@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makeTimeline,slideIndexAt,momentFrameAt,SLIDE_PATTERN,DEFAULT_PHOTOS,MAX_PHOTOS} from '../lib/moments/timeline.ts';
+test('the fixed rhythm repeats exactly, minimum three seconds',()=>{const t=makeTimeline(Array.from({length:16},(_,i)=>i));assert.deepEqual(t.slides.map(s=>s.seconds),[...SLIDE_PATTERN,...SLIDE_PATTERN]);assert.equal(t.photoSeconds,58);assert.equal(Math.min(...SLIDE_PATTERN),3);});
+test('default 16 photos plus outro is 60 seconds',()=>{const t=makeTimeline(Array.from({length:DEFAULT_PHOTOS},(_,i)=>i));assert.equal(t.total,60);assert.equal(slideIndexAt(t,5),1);assert.equal(slideIndexAt(t,58),-1);});
+test('no photos means no video; sparse galleries are not duplicated',()=>{assert.equal(makeTimeline([]).total,0);assert.equal(makeTimeline(['one']).total,7);});
+test('reordered photos retain timing by position and max count is bounded',()=>{const t=makeTimeline(['b','a']);assert.deepEqual(t.slides.map(s=>[s.photo,s.seconds]),[['b',5],['a',3]]);assert.equal(makeTimeline(Array(100).fill('photo')).slides.length,MAX_PHOTOS);});
+test('crossfade preserves previous frame at transition start, then fades smoothly',()=>{const t=makeTimeline(['a','b']);const a=momentFrameAt(t,5),b=momentFrameAt(t,5.375),c=momentFrameAt(t,5.75);assert.equal(a.previousIndex,0);assert.equal(a.opacity,0);assert.ok(Math.abs(b.opacity-.5)<1e-10);assert.equal(c.opacity,1);});
+test('motion never scales past the player bounds',()=>{const t=makeTimeline(Array(21).fill('photo'));for(let i=0;i<=t.total*100;i++){const f=momentFrameAt(t,i/100);assert.ok(f.scale>=.90&&f.scale<=1);assert.ok(f.opacity>=0&&f.opacity<=1);}});
+test('logo ending crossfades and scales over final two seconds',()=>{const t=makeTimeline(['a']);const a=momentFrameAt(t,5),b=momentFrameAt(t,5.5),c=momentFrameAt(t,7);assert.equal(a.outro,true);assert.equal(a.opacity,0);assert.equal(a.previousIndex,0);assert.equal(b.opacity,.5);assert.equal(c.opacity,1);assert.equal(c.logoScale,1);});
+test('saved selections keep every photo and each gets at least two seconds fully visible',()=>{const t=makeTimeline(Array.from({length:21},(_,i)=>i));assert.equal(t.slides.length,21);for(const slide of t.slides)assert.equal(momentFrameAt(t,slide.end-2).opacity,1);});

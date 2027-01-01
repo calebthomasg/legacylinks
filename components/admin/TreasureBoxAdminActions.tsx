@@ -39,8 +39,8 @@ export default function TreasureBoxAdminActions({
 
   return <div className="min-w-[180px]">
     <div className="flex flex-wrap gap-2">
-      {status==="Unclaimed"&&<button type="button" disabled={busy} onClick={regenerate} className="rounded-lg border border-night-sky/15 px-2.5 py-1.5 text-xs font-bold text-night-sky disabled:opacity-50">New PIN</button>}
-      {isSuperAdmin&&isDesignated&&<button type="button" disabled={busy} onClick={reset} className="rounded-lg border border-coral/30 px-2.5 py-1.5 text-xs font-bold text-coral disabled:opacity-50">Reset test box</button>}
+      {status==="Unclaimed"&&<button type="button" disabled={busy} onClick={regenerate} className="button-secondary">New PIN</button>}
+      {isSuperAdmin&&isDesignated&&<button type="button" disabled={busy} onClick={reset} className="button-danger">Reset test box</button>}
     </div>
     {error&&<p className="mt-2 text-xs font-semibold text-coral">{error}</p>}
     {result&&<div className="mt-2 rounded-xl bg-teal/10 p-2.5 text-xs">

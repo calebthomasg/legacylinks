@@ -5,10 +5,10 @@ import type {ChildRules} from "@/lib/simulatorLink";
 import Link from "next/link";
 import {createClient} from "@/utils/supabase/client";
 
-type Player={id:string;name:string;pet:string|null;petId:string|null;cat:number|null;fed:boolean|null;found:boolean};
+export type Player={id:string;name:string;pet:string|null;petId:string|null;cat:number|null;fed:boolean|null;found:boolean};
 type Unit={id:string;serial:string;label:string;state:"active"|"lost"|"replaced";trail:string;activated:string|null;synced:string|null;replaced:string|null;finds:number};
 type Data={admin:boolean;players:Player[];devices:Unit[]};
-type Family={dashboard:Data;controls:Record<string,ChildRules>};
+export type Family={dashboard:Data;controls:Record<string,ChildRules>};
 const field="mt-1 block w-full rounded-xl border border-night-sky/20 bg-white px-3 py-2.5 text-base font-medium";
 const secondary="rounded-full border border-forest/30 bg-white px-4 py-2 text-sm font-bold text-forest hover:bg-sand disabled:opacity-50";
 const date=(value:string|null)=>value?new Date(value).toISOString().slice(0,16).replace("T"," ")+" UTC":"Not recorded";

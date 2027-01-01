@@ -26,14 +26,7 @@ export default function ProfileForm({
   setIsSaving(true);
   setMessage("");
 
-const { error: profileError } = await supabase
-  .from("profiles")
-  .upsert({
-    id: userId,
-    first_name: firstName,
-    last_name: lastName,
-    updated_at: new Date().toISOString(),
-  });
+const { error: profileError } = await supabase.rpc("set_my_family_profile_name",{given_name:firstName.trim(),family_name:lastName.trim()});
 
   if (profileError) {
     setMessage(profileError.message);

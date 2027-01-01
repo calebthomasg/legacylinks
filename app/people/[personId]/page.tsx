@@ -1,4 +1,14 @@
+import {normalizeFamilyEdges,sharedSiblingEdges} from "@/lib/family/familyGraph";
+import {indexSharedProfiles,synchronizeProfile,type SharedProfileFacts} from "@/lib/family/profileSync";
+import {getPersonGalleryPhotos} from "@/lib/gallery/personGallery";
+import DeferredVideo from "@/components/gallery/DeferredVideo";
+import MilestonesTimeline from "@/components/people/MilestonesTimeline";
+import {thumbnailUrl} from "@/utils/images/thumbnail";
+import {ownTrophies,ownFeedGallery} from "@/lib/home/profile";
+import {FullTrophyCase} from "@/components/dashboard/HomeWidgets";
 import Image from "next/image";
+import FamilyConstellation from "@/components/people/FamilyConstellation";
+import { signStoragePaths } from "@/utils/images/signStoragePaths";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
@@ -101,6 +111,10 @@ type PersonDocument = {
 type PersonProfilePhoto = {
   id: string;
   storage_path: string;
+  source_storage_path?:string|null;
+  crop_x?:number|null;
+  crop_y?:number|null;
+  crop_zoom?:number|null;
   file_name: string | null;
   is_current: boolean;
   created_at: string;
@@ -298,134 +312,100 @@ export default async function PersonProfilePage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?next="+encodeURIComponent("/people/"+encodeURIComponent(personId)));
   }
 
-  const profileHref = await getProfileNavHref(user.id);
-
-  const { data: profile } = await supabase
+  const [profileHref,{data:profile},{data:person},{data:sharedFacts}]=await Promise.all([getProfileNavHref(user.id),supabase
     .from("profiles")
     .select("first_name, last_name")
     .eq("id", user.id)
-    .single();
-
-  const { data: person } = await supabase
+    .single(),supabase
     .from("people")
     .select(
       "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path, cover_photo_path, cover_photo_position_x, cover_photo_position_y, profile_summary, notes, sex, birth_city, birth_state, birth_place, death_city, death_state, death_place, burial_date, burial_city, burial_state, burial_place, christening_date, christening_city, christening_state, christening_place, baptism_date, baptism_city, baptism_state, baptism_place"
     )
     .eq("id", personId)
-    .single();
+    .single(),supabase.rpc("get_connected_family_profile_facts")]);
 
   if (!person) {
+    const {data:mergedId}=await supabase.rpc("resolve_my_merged_tree_person",{old_id:personId});
+    if(mergedId&&mergedId!==personId)redirect(`/people/${mergedId}`);
     notFound();
   }
 
-  const typedPerson = person as Person;
+  const localPerson = person as Person;
+  const shared=indexSharedProfiles((sharedFacts??[]) as SharedProfileFacts[]);
+  const typedPerson=synchronizeProfile(localPerson,shared);
   const canEdit = typedPerson.created_by_user_id === user.id;
   const isOwnProfile =
     typedPerson.linked_user_id === user.id && !isPersonDeceased(typedPerson);
 
-  const profilePhotoUrl = typedPerson.profile_photo_path
-    ? (
-        await supabase.storage
-          .from("person-photos")
-          .createSignedUrl(typedPerson.profile_photo_path, 60 * 60)
-      ).data?.signedUrl ?? null
-    : null;
+  const linkedAccounts=[...shared.keys()];
+  const {data:avatarRows}=linkedAccounts.length?await supabase.rpc("read_chat_profile_photos",{user_ids:linkedAccounts}):{data:[]};
+  const avatars=new Map<string,string>((avatarRows??[]).map((r:{user_id:string;photo_path:string})=>[r.user_id,r.photo_path]));
+  const photoPath=(p:Person|undefined)=> (p?.linked_user_id?avatars.get(p.linked_user_id):undefined)??p?.profile_photo_path;
+  const profilePhotoUrl=thumbnailUrl(user.id,"person-photos",photoPath(typedPerson),"avatar");
+  const coverPhotoUrl=thumbnailUrl(user.id,"person-cover-photos",typedPerson.cover_photo_path,"cover");
 
-  const coverPhotoUrl = typedPerson.cover_photo_path
-    ? (
-        await supabase.storage
-          .from("person-cover-photos")
-          .createSignedUrl(typedPerson.cover_photo_path, 60 * 60)
-      ).data?.signedUrl ?? null
-    : null;
-
-  const { data: profilePhotoHistoryData } = canEdit
-    ? await supabase
-        .from("person_profile_photos")
-        .select("id, storage_path, file_name, is_current, created_at")
-        .eq("person_id", personId)
-        .eq("uploaded_by_user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(12)
-    : { data: [] };
-
-  const profilePhotoHistory = await Promise.all(
-    ((profilePhotoHistoryData ?? []) as PersonProfilePhoto[]).map(
-      async (photo) => {
-        const { data } = await supabase.storage
-          .from("person-photos")
-          .createSignedUrl(photo.storage_path, 60 * 60, {
-            transform: {
-              width: 120,
-              height: 120,
-              resize: "cover",
-              quality: 70,
-            },
-          });
-
-        return {
-          ...photo,
-          signedUrl: data?.signedUrl ?? null,
-        };
-      }
-    )
-  );
-
-  const { data: relationshipsData } = await supabase
+  const profileHistoryPromise=Promise.resolve(canEdit?supabase.from("person_profile_photos").select("id,storage_path,file_name,is_current,created_at,source_storage_path,crop_x,crop_y,crop_zoom").eq("person_id",personId).eq("uploaded_by_user_id",user.id).order("created_at",{ascending:false}).limit(12):{data:[]});
+  const relationshipsDataPromise=Promise.resolve(supabase
     .from("family_relationships")
     .select("id, person_id, related_person_id, relationship_type, nickname")
-    .eq("created_by_user_id", user.id)
-    .or(`person_id.eq.${personId},related_person_id.eq.${personId}`);
-
-  const relationships = (relationshipsData ?? []) as Relationship[];
-  const parentIds = relationships
-    .filter(
-      (relationship) =>
-        relationship.person_id === personId &&
-        PARENT_RELATIONSHIP_TYPES.includes(relationship.relationship_type)
+    .eq("created_by_user_id", user.id));
+  const taggedRowsPromise=Promise.resolve(supabase
+    .from("journal_entry_people")
+    .select("journal_entry_id, created_at")
+    .eq("person_id", personId)
+    .eq("tagged_by_user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(6));
+  const documentsDataPromise=Promise.resolve(supabase
+    .from("person_documents")
+    .select(
+      "id, storage_path, file_name, document_name, document_category, document_date, description, created_at"
     )
-    .map((relationship) => relationship.related_person_id);
-
-  const { data: sharedParentRelationshipsData } = parentIds.length
-    ? await supabase
-        .from("family_relationships")
-        .select("id, person_id, related_person_id, relationship_type, nickname")
+    .eq("person_id", personId)
+    .eq("uploaded_by_user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(8));
+  const alternateNamesDataPromise=Promise.resolve(canEdit
+    ? supabase
+        .from("person_alternate_names")
+        .select("id, name, name_type, notes")
+        .eq("person_id", personId)
         .eq("created_by_user_id", user.id)
-        .in("related_person_id", parentIds)
-        .in("relationship_type", PARENT_RELATIONSHIP_TYPES)
-    : { data: [] };
-
-  const sharedParentRelationships =
-    (sharedParentRelationshipsData ?? []) as Relationship[];
-  const relatedPersonIds = new Set<string>();
-
-  relationships.forEach((relationship) => {
-    relatedPersonIds.add(relationship.person_id);
-    relatedPersonIds.add(relationship.related_person_id);
-  });
-  sharedParentRelationships.forEach((relationship) => {
-    relatedPersonIds.add(relationship.person_id);
-    relatedPersonIds.add(relationship.related_person_id);
-  });
-  relatedPersonIds.delete(personId);
+        .order("created_at", { ascending: false })
+    : { data: [] });
+  const lifeEventsDataPromise=Promise.resolve(canEdit
+    ? supabase
+        .from("person_life_events")
+        .select("id, event_type, title, event_date, event_place, description")
+        .eq("person_id", personId)
+        .eq("created_by_user_id", user.id)
+        .order("event_date", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+    : { data: [] });
+  const ownPromise=isOwnProfile?Promise.all([ownTrophies(supabase,user.id),ownFeedGallery(supabase,user.id,6)]):null;
+  const [{data:relationshipsData},{data:derivedEdges}]=await Promise.all([relationshipsDataPromise,supabase.rpc("get_my_confirmed_family_edges")]);
+  const allEdges=normalizeFamilyEdges([...(relationshipsData??[]),...(derivedEdges??[])] as Relationship[]);
+  const relationships=allEdges.filter(e=>e.person_id===personId);
+  const siblingEdges=sharedSiblingEdges(personId,allEdges);
+  const sharedParentRelationships:Relationship[]=[];
+  relationships.push(...siblingEdges);
+  const relatedPersonIds=new Set(relationships.map(e=>e.related_person_id));
 
   const { data: relatedPeopleData } = relatedPersonIds.size
     ? await supabase
         .from("people")
-        .select(
-          "id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, city, state, bio, profile_photo_path, cover_photo_path, cover_photo_position_x, cover_photo_position_y, profile_summary, notes, sex, birth_city, birth_state, birth_place, death_city, death_state, death_place, burial_date, burial_city, burial_state, burial_place, christening_date, christening_city, christening_state, christening_place, baptism_date, baptism_city, baptism_state, baptism_place"
-        )
+        .select("id, linked_user_id, created_by_user_id, first_name, last_name, display_name, birth_date, death_date, is_living, profile_photo_path")
         .in("id", [...relatedPersonIds])
     : { data: [] };
 
   const peopleById = new Map<string, Person>([
     [typedPerson.id, typedPerson],
-    ...((relatedPeopleData ?? []) as Person[]).map((relatedPerson) => [
+    ...((relatedPeopleData ?? []) as unknown as Person[]).map((relatedPerson) => [
       relatedPerson.id,
-      relatedPerson,
+      synchronizeProfile(relatedPerson,shared),
     ] as const),
   ]);
 
@@ -436,36 +416,28 @@ export default async function PersonProfilePage({
     peopleById
   );
 
-  const { data: taggedRows } = await supabase
-    .from("journal_entry_people")
-    .select("journal_entry_id, created_at")
-    .eq("person_id", personId)
-    .eq("tagged_by_user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(6);
+  const {data:taggedRows}=await taggedRowsPromise;
 
   const memoryEntryIds = [
     ...new Set((taggedRows ?? []).map((row) => row.journal_entry_id as string)),
   ];
 
-  const { data: entriesData } = memoryEntryIds.length
-    ? await supabase
+  const [{data:entriesData},{data:imagesData}]=await Promise.all([memoryEntryIds.length
+    ? supabase
         .from("journal_entries")
         .select("id, title, body, created_at, entry_date")
         .eq("user_id", user.id)
         .in("id", memoryEntryIds)
         .order("entry_date", { ascending: false })
         .limit(6)
-    : { data: [] };
-
-  const { data: imagesData } = memoryEntryIds.length
-    ? await supabase
+    : { data: [] },memoryEntryIds.length
+    ? supabase
         .from("journal_entry_images")
         .select("id, journal_entry_id, storage_path, file_name, created_at")
         .eq("user_id", user.id)
         .in("journal_entry_id", memoryEntryIds)
         .order("created_at", { ascending: true })
-    : { data: [] };
+    : { data: [] }]);
 
   const firstImageByEntryId = new Map<string, JournalEntryImage>();
 
@@ -475,69 +447,33 @@ export default async function PersonProfilePage({
     }
   });
 
-  const memories = await Promise.all(
-    ((entriesData ?? []) as JournalEntry[]).map(async (entry) => {
-      const image = firstImageByEntryId.get(entry.id);
+  const memories=((entriesData??[]) as JournalEntry[]).map(entry=>({...entry,thumbnailUrl:thumbnailUrl(user.id,"journal-images",firstImageByEntryId.get(entry.id)?.storage_path,"memory")}));
+  const {data:documentsData}=await documentsDataPromise;
 
-      if (!image) {
-        return {
-          ...entry,
-          thumbnailUrl: null,
-        };
-      }
+  const {data:alternateNamesData}=await alternateNamesDataPromise;
 
-      const { data } = await supabase.storage
-        .from("journal-images")
-        .createSignedUrl(image.storage_path, 60 * 60, {
-          transform: {
-            width: 240,
-            height: 160,
-            resize: "cover",
-            quality: 70,
-          },
-        });
+  const {data:lifeEventsData}=await lifeEventsDataPromise;
 
-      return {
-        ...entry,
-        thumbnailUrl: data?.signedUrl ?? null,
-      };
-    })
-  );
-
-  const { data: documentsData } = await supabase
-    .from("person_documents")
-    .select(
-      "id, storage_path, file_name, document_name, document_category, document_date, description, created_at"
-    )
-    .eq("person_id", personId)
-    .eq("uploaded_by_user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(8);
-
-  const { data: alternateNamesData } = canEdit
-    ? await supabase
-        .from("person_alternate_names")
-        .select("id, name, name_type, notes")
-        .eq("person_id", personId)
-        .eq("created_by_user_id", user.id)
-        .order("created_at", { ascending: false })
-    : { data: [] };
-
-  const { data: lifeEventsData } = canEdit
-    ? await supabase
-        .from("person_life_events")
-        .select("id, event_type, title, event_date, event_place, description")
-        .eq("person_id", personId)
-        .eq("created_by_user_id", user.id)
-        .order("event_date", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-    : { data: [] };
-
+  const constellationMembers = dedupeFamilyMembers(Object.values(familySections).flat()).slice(0, 8);
+  const familyPhotos=new Map<string,string>();
+  for(const {person} of constellationMembers){
+    const path=photoPath(peopleById.get(person.id));
+    const url=thumbnailUrl(user.id,"person-photos",path,"avatar");
+    if(path&&url)familyPhotos.set(path,url);
+  }
+  const own=await ownPromise;
+  const ownBadges=own?.[0]??[],postedMedia=own?.[1].items??[];
+  const galleryImages=((imagesData??[]) as JournalEntryImage[]).slice(0,12);
+  const directGallery=await getPersonGalleryPhotos(supabase,user.id,personId,6);
+  const [galleryUrls,history]=await Promise.all([signStoragePaths(supabase,"journal-images",galleryImages.map(i=>i.storage_path),3600),profileHistoryPromise]);
+  const profilePhotoHistory=((history.data??[]) as PersonProfilePhoto[]).map(photo=>({...photo,signedUrl:thumbnailUrl(user.id,"person-photos",photo.storage_path,"avatar")}));
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.first_name ||
-    "LegacyLinks";
+    "LegacyLink";
   const personName = getPersonName(typedPerson);
+  const todayMonthDay=new Date().toISOString().slice(5,10);
+  const memorialBirthday=isPersonDeceased(typedPerson)&&typedPerson.birth_date?.slice(5,10)===todayMonthDay&&typedPerson.death_date?.slice(5,10)!==todayMonthDay;
 
   return (
     <AppShell
@@ -549,13 +485,12 @@ export default async function PersonProfilePage({
     >
       <section className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
         <Link
-          href="/tree"
+          href={isOwnProfile ? "/dashboard" : "/tree"}
           className="text-sm font-semibold text-night-sky/65 transition hover:text-sky-depth"
         >
-          Back to family tree
+          {isOwnProfile ? "Back to Home" : "Back to family tree"}
         </Link>
 
-        {isOwnProfile && <Link className="ml-6 font-bold text-forest" href="/profile/devices">Devices</Link>}
         <ProfileHeader
           person={typedPerson as EditablePerson}
           userId={user.id}
@@ -564,7 +499,7 @@ export default async function PersonProfilePage({
           initials={getInitials(typedPerson)}
           isDeceased={isPersonDeceased(typedPerson)}
           isOnline={isPersonOnline(typedPerson, user.id)}
-          showAccountLink={isOwnProfile}
+          showAccountLink={false}
           profilePhotoUrl={profilePhotoUrl}
           coverPhotoUrl={coverPhotoUrl}
           profilePhotoHistory={
@@ -572,18 +507,35 @@ export default async function PersonProfilePage({
           }
         />
 
+        {isPersonDeceased(typedPerson)&&<Link href={`/moments/${personId}?occasion=${memorialBirthday?"birthday":"remembrance"}`} className="my-5 flex items-center justify-between gap-3 rounded-xl bg-sunshine p-5 text-night-sky"><span><span className="block font-semibold text-xl">Remembering {personName}{memorialBirthday?" on their birthday":""}</span><span className="text-sm">Watch a slideshow of family photographs</span></span><span aria-hidden="true">▶</span></Link>}
+        {typedPerson.sharedProfile&&<p className="mt-3 text-sm text-night-sky/70">Connected family profile · Shared account details are shown alongside your own family history.</p>}
+        <nav aria-label="Profile sections" className="my-5 flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-bold text-forest">
+          { [["About","about"],["Life story","life-story"],["Family","family"],["Photos","photos"],["Milestones","milestones"],...(isOwnProfile?[["Trophy case","trophies"]]:[])].map(([label,id])=><Link key={id} href={id==="photos"?`/people/${personId}/photos`:`#${id}`} className="hover:underline">{label}</Link>) }
+        </nav>
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-6">
-            <CoreFactsCard
+            <div id="about" className="scroll-mt-24"><CoreFactsCard
+              person={localPerson as EditablePerson}
+              syncedPerson={typedPerson}
+              canEdit={canEdit}
+            /></div>
+
+            <div id="life-story" className="scroll-mt-24"><LifeStoryCard
               person={typedPerson as EditablePerson}
               canEdit={canEdit}
-            />
-
-            <LifeStoryCard
-              person={typedPerson as EditablePerson}
-              canEdit={canEdit}
-            />
-
+            /></div>
+            <div id="milestones" className="scroll-mt-24">
+              <InfoCard title="Life milestones">
+                <MilestonesTimeline key={personId} personId={personId} events={(lifeEventsData??[]) as LifeEvent[]} birth={{date:typedPerson.birth_date,place:typedPerson.birth_place||[typedPerson.birth_city,typedPerson.birth_state].filter(Boolean).join(", ")}} death={{date:typedPerson.death_date,place:typedPerson.death_place}} canEdit={canEdit}/>
+               </InfoCard>
+            </div>
+            <div id="photos" className="scroll-mt-24"><InfoCard title="Photo gallery">
+              {directGallery.photos.length>0&&<div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{directGallery.photos.map(photo=><Link href={`/people/${personId}/photos`} key={photo.id}><img src={thumbnailUrl(user.id,"legacy-gallery-photos",photo.storage_path)!} alt={photo.file_name} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover"/></Link>)}</div>}
+              {galleryImages.some(i=>galleryUrls.has(i.storage_path)) ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{galleryImages.map(i=>{const url=galleryUrls.get(i.storage_path); return url?<a href={url} target="_blank" rel="noreferrer" key={i.id}><Image src={thumbnailUrl(user.id,"journal-images",i.storage_path)!} alt={i.file_name||"Tagged journal photograph"} width={400} height={300} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover" unoptimized /></a>:null;})}</div> : directGallery.photos.length===0?<EmptyState>Add photographs to this person’s gallery, or tag them in existing memories.</EmptyState>:null}
+              {isOwnProfile&&postedMedia.length>0&&<><h3 className="mt-5 text-lg font-semibold">From your posts</h3><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{postedMedia.slice(0,12).map(m=>m.video?<DeferredVideo key={m.path} src={m.url} className="aspect-[4/3] w-full rounded-lg object-cover"/>:<a key={m.path} href={m.url} target="_blank" rel="noreferrer"><img src={thumbnailUrl(user.id,"home-feed-private",m.path)!} loading="lazy" decoding="async" width={480} height={480} alt="Photo shared in your feed" className="aspect-[4/3] w-full rounded-lg object-cover"/></a>)}</div></>}
+              <div className="mt-4 flex flex-wrap items-center gap-3"><Link href={`/people/${personId}/photos`} className="rounded-full bg-sky px-5 py-2.5 text-sm font-semibold text-night-sky">+ Add photos</Link><Link href={`/people/${personId}/photos`} className="home-link">Open photo gallery →</Link>{isOwnProfile&&<Link href="/profile/gallery" className="home-link">View all account media →</Link>}</div>
+            </InfoCard></div>
+            {isOwnProfile&&<FullTrophyCase items={ownBadges}/>}
             <InfoCard title="Stories & memories">
               {memories.length === 0 ? (
                 <EmptyState>
@@ -631,16 +583,19 @@ export default async function PersonProfilePage({
               documents={(documentsData ?? []) as PersonDocument[]}
             />
 
-            <OtherInformationCard
+            <div id="life-details" className="scroll-mt-24"><OtherInformationCard
               person={typedPerson as EditablePerson}
               userId={user.id}
               canEdit={canEdit}
               alternateNames={(alternateNamesData ?? []) as AlternateName[]}
               lifeEvents={(lifeEventsData ?? []) as LifeEvent[]}
-            />
+            /></div>
           </div>
 
           <aside className="space-y-6">
+            <div id="family" className="scroll-mt-24"><InfoCard title="Family constellation">
+              <FamilyConstellation center={{name:personName,photo:profilePhotoUrl}} members={constellationMembers.map(({person,relationship})=>({id:person.id,name:getPersonName(person),relation:getRelationshipLabel(relationship.relationship_type),photo:familyPhotos.get(photoPath(peopleById.get(person.id))??"")??null}))}/>
+            </InfoCard></div>
             <InfoCard title="Family members">
               <div className="space-y-6">
                 <FamilySection
@@ -716,7 +671,7 @@ function FamilySection({
           {members.map(({ person, relationship }) => (
             <Link
               key={`${relationship.id}-${person.id}`}
-              href={`/people/${person.id}`}
+              href={`/people/${person.id}`} prefetch={false}
               className="block rounded-xl border border-night-sky/10 px-4 py-3 transition hover:border-sky/50 hover:bg-sand/55"
             >
               <p className="font-semibold text-night-sky">

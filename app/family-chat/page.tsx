@@ -196,7 +196,7 @@ async function loadCurrentUserSummary({
 
   const typedPerson = person as LinkedPersonRow | null;
   const personName = getPersonName(typedPerson ?? undefined);
-  const resolvedDisplayName = personName || displayName || "LegacyLinks";
+  const resolvedDisplayName = personName || displayName || "LegacyLink";
 
   return {
     userId: currentUserId,
@@ -448,7 +448,8 @@ async function loadInitialThreads({
     });
 }
 
-export default async function FamilyChatPage() {
+export default async function FamilyChatPage({searchParams}:{searchParams:Promise<{thread?:string}>}) {
+  const {thread}=await searchParams;
   const supabase = await createClient();
 
   const {
@@ -468,7 +469,7 @@ export default async function FamilyChatPage() {
   const userName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.first_name ||
-    "LegacyLinks";
+    "LegacyLink";
   const [initialThreads, currentUser, recipients] = await Promise.all([
     loadInitialThreads({
       currentUserId: user.id,
@@ -502,6 +503,7 @@ export default async function FamilyChatPage() {
         currentUserId={user.id}
         currentUser={currentUser}
         initialThreads={initialThreads}
+        initialThreadId={initialThreads.some(t=>t.id===thread)?thread:null}
         recipients={recipients}
         callsEnabled={Boolean(getFamilyCallConfig())}
         groupsEnabled={groupCallsEnabled()}

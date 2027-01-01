@@ -298,6 +298,7 @@ export default function FamilyChatShell({
   currentUserId,
   currentUser,
   initialThreads,
+  initialThreadId,
   recipients,
   callsEnabled,
   groupsEnabled,
@@ -305,6 +306,7 @@ export default function FamilyChatShell({
   currentUserId: string;
   currentUser: ChatThreadMemberSummary;
   initialThreads: ChatThreadSummary[];
+  initialThreadId?: string | null;
   recipients: ChatRecipientOption[];
   callsEnabled: boolean;
   groupsEnabled: boolean;
@@ -365,9 +367,9 @@ export default function FamilyChatShell({
   const [readPositions, setReadPositions] = useState<{ threadId: string; rows: {user_id: string; read_through: string}[] } | null>(null);
   const [toneByThread, setToneByThread] = useState<Record<string, string>>({});
   const [latestByThread, setLatestByThread] = useState<Record<string, ChatMessage>>({});
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreads[0]?.id ?? null);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(initialThreadId ?? initialThreads[0]?.id ?? null);
   const [awaitingThreadId, setAwaitingThreadId] = useState<string | null>(null);
-  const [activePanel, setActivePanel] = useState<"messages" | "thread">("messages");
+  const [activePanel, setActivePanel] = useState<"messages" | "thread">(initialThreadId ? "thread" : "messages");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -897,7 +899,7 @@ export default function FamilyChatShell({
   }
 
   return (
-    <section onClickCapture={unlockSound} data-open-mobile-thread={openThread ? true : undefined} className="flex min-h-0 w-full flex-col overflow-hidden max-lg:flex-1 lg:mx-auto lg:h-dvh lg:max-w-7xl lg:gap-5 lg:px-8 lg:py-8">
+    <section onClickCapture={unlockSound} data-open-mobile-thread={openThread ? true : undefined} className="flex min-h-0 w-full flex-col overflow-hidden max-lg:flex-1 lg:mx-auto lg:h-[calc(100dvh-64px)] lg:max-w-7xl lg:gap-5 lg:px-8 lg:py-8">
       {inAppAlert && !showingDetails && <div className="absolute inset-x-0 top-14 z-40 mx-auto flex max-w-sm items-center gap-4 rounded-xl bg-night-sky px-3 py-2 text-sm text-white shadow-lg">
         <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => selectThread(inAppAlert.id)}>New message in {inAppAlert.name}</button>
         <button type="button" aria-label="Dismiss message alert" onClick={() => setInAppAlert(null)}>×</button>
@@ -1160,7 +1162,7 @@ export default function FamilyChatShell({
                             </div>}
                             <MessagePress onOpen={() => setActionTarget(message.id)}>
                               <div style={bubbleStyle(theme, isCurrentUser)}
-                                className={`mt-0.5 whitespace-pre-wrap wrap-anywhere rounded-2xl px-3 py-2 text-sm leading-5 shadow-sm lg:mt-1 lg:px-4 lg:py-3 lg:leading-6 ${isCurrentUser ? "bg-sky text-white" : "border border-night-sky/10 bg-white text-night-sky/75"}`}>
+                                className={`mt-0.5 whitespace-pre-wrap wrap-anywhere rounded-2xl px-3 py-2 text-sm leading-5 shadow-sm lg:mt-1 lg:px-4 lg:py-3 lg:leading-6 ${isCurrentUser ? "bg-sky text-night-sky" : "border border-night-sky/10 bg-white text-night-sky/75"}`}>
                                 {attachedFile && <ChatFile file={attachedFile} />}
                                 {(!attachedFile || message.body !== `Shared ${attachedFile.file_name}`) && message.body}
                               </div>
@@ -1241,7 +1243,7 @@ export default function FamilyChatShell({
                     <button
                       type="submit"
                       disabled={!canSendMessage}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-b-[4px] border-sky-depth bg-sky pt-1 font-black text-white shadow-sm transition-colors enabled:hover:bg-sky-depth disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky font-semibold text-night-sky transition-colors enabled:hover:bg-sky-depth disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label="Send message"
                     >
                       {isSendingMessage ? (
@@ -1384,7 +1386,7 @@ export default function FamilyChatShell({
                         <span
                           className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-black ${
                             isSelected
-                              ? "border-sky bg-sky text-white"
+                              ? "border-sky bg-sky text-night-sky"
                               : "border-night-sky/20 text-transparent"
                           }`}
                           aria-hidden="true"
@@ -1434,7 +1436,7 @@ export default function FamilyChatShell({
                     setCompose(null);
                     resetComposeModal();
                   }}
-                  className="rounded-2xl border border-night-sky/10 bg-white px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-sky-depth shadow-sm"
+                  className="button-secondary"
                 >
                   Cancel
                 </button>
@@ -1442,7 +1444,7 @@ export default function FamilyChatShell({
                   type="button"
                   onClick={createThread}
                   disabled={isCreatingThread || selectedRecipients.length === 0}
-                  className="rounded-2xl border-b-[4px] border-sky-depth bg-sky px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-white shadow-sm transition hover:-translate-y-0.5 hover:border-b-[6px] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-b-[4px]"
+                  className="button-primary"
                 >
                   {isCreatingThread
                     ? "Saving…"

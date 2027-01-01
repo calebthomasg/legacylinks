@@ -451,7 +451,7 @@ function ProvisionCard({
       <button
         onClick={onClick}
         disabled={loading}
-        className="mt-5 w-full rounded-2xl bg-night-sky px-5 py-4 text-sm font-bold text-white disabled:opacity-50"
+        className="button-primary mt-5 w-full"
       >
         {loading ? "Preparing…" : button}
       </button>

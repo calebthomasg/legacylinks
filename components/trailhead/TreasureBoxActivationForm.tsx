@@ -43,6 +43,6 @@ export default function TreasureBoxActivationForm({token,boxId}:Props){
     </label>
     <p className="mt-2 text-xs leading-5 text-night-sky/45">Enter the six-character PIN from the setup card inside Treasure Box {boxId}.</p>
     {error&&<p className="mt-4 rounded-2xl bg-coral/10 p-3 text-sm font-semibold text-night-sky">{error}</p>}
-    <button disabled={busy||pin.length!==6} className="mt-5 w-full rounded-2xl bg-night-sky px-5 py-4 text-sm font-bold text-white disabled:opacity-40">{busy?"Claiming Treasure Box…":"Claim My Treasure Box"}</button>
+    <button disabled={busy||pin.length!==6} className="button-primary mt-5 w-full">{busy?"Claiming Treasure Box…":"Claim My Treasure Box"}</button>
   </form>;
 }

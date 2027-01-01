@@ -12,7 +12,7 @@ export function NoticeDialog({notice,onClose}:{notice:Notice;onClose:()=>void}){
  <div aria-hidden="true" className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl text-3xl" style={{backgroundColor:accents[notice.category]||"#f5f1e6"}}>{symbols[notice.category]||"📣"}</div>
  <h2 id="site-notice-title" className="pr-7 text-2xl font-extrabold">{notice.headline}</h2>
  <p id="site-notice-description" className="mt-4 whitespace-pre-wrap text-sm leading-7 text-night-sky/75">{notice.description}</p>
- <button onClick={onClose} autoFocus className="mt-7 w-full rounded-2xl bg-forest px-5 py-3 font-bold text-white hover:opacity-90">{notice.button_text}</button>
+ <button onClick={onClose} autoFocus className="button-primary mt-7 w-full">{notice.button_text}</button>
  </section></div>;
 }
 export default function SitewideNotice(){

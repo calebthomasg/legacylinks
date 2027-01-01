@@ -30,6 +30,7 @@ type GalleryImage = {
 };
 
 type ImageGalleryProps = {
+  initialImage?:string;
   images: GalleryImage[];
   currentUserId: string;
   currentUserName: string;
@@ -83,13 +84,14 @@ function EllipsisIcon() {
 }
 
 export default function ImageGallery({
+  initialImage,
   images,
   currentUserId,
   currentUserName,
 }: ImageGalleryProps) {
   const supabase = createClient();
   const [galleryImages, setGalleryImages] = useState(images);
-  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  const [selectedImageId, setSelectedImageId] = useState<string | null>(initialImage??null);
   const [groupMode, setGroupMode] = useState<GalleryGroupMode>("all");
   const [commentText, setCommentText] = useState("");
   const [replyTexts, setReplyTexts] = useState<Record<string, string>>({});
@@ -607,9 +609,9 @@ export default function ImageGallery({
                   key={option.value}
                   type="button"
                   onClick={() => setGroupMode(option.value)}
-                  className={`rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] transition ${
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
                     isActive
-                      ? "border-sky bg-sky text-white shadow-sm"
+                      ? "border-sky bg-sky text-night-sky shadow-sm"
                       : "border-night-sky/10 bg-white text-night-sky/65 hover:border-sky/60 hover:text-night-sky"
                   }`}
                 >
@@ -703,7 +705,7 @@ export default function ImageGallery({
                   onClick={() => toggleImageLike(selectedImage)}
                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-bold transition ${
                     selectedImage.isLikedByCurrentUser
-                      ? "border-coral bg-coral text-white"
+                      ? "border-coral bg-coral text-night-sky"
                       : "border-night-sky/10 bg-white text-night-sky/60 hover:text-coral"
                   }`}
                 >
@@ -760,3 +762,4 @@ export default function ImageGallery({
     </>
   );
 }
+

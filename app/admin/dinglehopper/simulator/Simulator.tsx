@@ -11,7 +11,7 @@ function art(index:number) {
   return {backgroundImage:"url(/dinglehopper/device.webp)",backgroundSize:"600% 600%",backgroundPosition:(index%6)*20+"% "+Math.floor(index/6)*20+"%"};
 }
 
-export default function Simulator({storageKey,clean,child}:{storageKey:string;clean:boolean;child?:string}) {
+export default function Simulator({storageKey,clean,child,petStart}:{petStart:boolean;storageKey:string;clean:boolean;child?:string}) {
   const [demo,setDemo] = useState(false);
   const [run,setRun] = useState(0);
   useEffect(()=>{
@@ -31,12 +31,12 @@ export default function Simulator({storageKey,clean,child}:{storageKey:string;cl
     setDemo(!demo);
   }
   return <>
-    <div hidden={demo}><Device child={child} clean={clean} storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
+    <div hidden={demo}><Device petStart={petStart} child={child} clean={clean} storageKey={storageKey} demo={false} paused={demo} toggle={toggle}/></div>
     {demo && <Device key={run} storageKey="" demo paused={false} toggle={toggle}/>}
   </>;
 }
 
-function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child}:{child?:string;clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
+function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petStart=false}:{petStart?:boolean;child?:string;clean?:boolean;storageKey:string;demo:boolean;paused:boolean;toggle:()=>void}){
   const [screen,show]=useState<Screen>("Lock");
   const [now,time]=useState<Date|null>(null);
   const [save,setSave]=useState<Save>(empty);
@@ -94,11 +94,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child}:{ch
         cached=restore(raw);
       }catch{block(true);}
       setSave(cached);setLoaded(storageKey);snapshot(null);setPet(null);setReplay(false);
-      setSync("Checking cloud save…");setEmptyCloud(false);show("Lock");walk(false);say("");warn("");
+      setSync("Checking cloud save…");setEmptyCloud(false);show(petStart&&trail?"Petopia":"Lock");walk(false);say("");warn("");
     },0);
     const timer=setInterval(()=>time(new Date()),10000);
     return ()=>{clearTimeout(init);clearInterval(timer);};
-  },[demo,storageKey,clean,accountKey,legacy,trail,lost]);
+  },[demo,storageKey,clean,accountKey,legacy,trail,lost,petStart]);
   useEffect(()=>{
     if(!allowWalk || paused || !walking || screen!=="Walk" || !fix || !distance) return;
     const timer=setTimeout(()=>move(x=>Math.max(0,x-12)),120);
@@ -279,7 +279,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child}:{ch
     <button onClick={route}>Trailhead</button>
   </>;
   return <main className={css.shell+" "+(demo||child?css.demo:"")}>
-    <header>{!demo&&!child&&<Link href="/admin">‹ Admin</Link>}<h1>Dinglehopper <span>{child?"Child preview":"Simulator"}</span></h1>
+    <header>{!demo&&!child&&<Link href={petStart?"/petopia":"/admin"}>{petStart?"‹ Petopia":"‹ Admin"}</Link>}<h1>Dinglehopper <span>{child?"Child preview":"Simulator"}</span></h1>
       {!managed&&!child&&<button onClick={toggle}>{demo?"Exit presentation":"Present ↗"}</button>}</header>
     <div className={css.layout}>
       <section className={css.stage}>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import { AuthVerification } from "@/components/AuthVerification";
 import { useVerifiedAuth } from "@/components/useVerifiedAuth";
@@ -24,6 +25,7 @@ export default function ConfirmationPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6">
       <section className="w-full max-w-md space-y-5 rounded-2xl border border-night-sky/10 bg-white p-8">
+        <Link href="/" aria-label="LegacyLink home"><Image src="/images/dashboard/legacylink-wordmark.svg" alt="LegacyLink" width={224} height={45} className="h-auto w-40 sm:w-48" priority/></Link>
         <h1 className="text-3xl font-bold text-night-sky">{sent ? "Check your email" : "Request a fresh confirmation link"}</h1>
         {sent ? (
           <p role="status">If this account is awaiting confirmation, look for a new email at {email}. Open the newest link in this browser.</p>

@@ -1,27 +1,21 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import AppShell from "@/components/layout/AppShell";
-import { getProfileNavHref } from "@/utils/people/getProfileNavHref";
-import { createClient } from "@/utils/supabase/server";
 import Dashboard from "./Dashboard";
+import Link from "next/link";
+import {redirect} from "next/navigation";
+import AppShell from "@/components/layout/AppShell";
+import {HomeIcon} from "@/components/dashboard/HomeIcons";
+import {createClient} from "@/utils/supabase/server";
+import {getProfileNavHref} from "@/utils/people/getProfileNavHref";
 
 export default async function DevicesPage(){
-  const client=await createClient();
-  const {data:{user}}=await client.auth.getUser();
-  if(!user)redirect("/login?next=/profile/devices");
-  const [profileHref,profile,devices]=await Promise.all([
-    getProfileNavHref(user.id),
-    client.from("profiles").select("first_name").eq("id",user.id).maybeSingle(),
-    client.rpc("sim_parent")
-  ]);
-  return <AppShell active="profile" userName={profile.data?.first_name??"LegacyLink"} userEmail={user.email} profileHref={profileHref}>
-    <section className="mx-auto max-w-5xl px-5 py-8 text-night-sky sm:p-10">
-      <nav className="mb-7 flex gap-6 border-b border-night-sky/15 text-sm font-bold">
-        <Link className="pb-3" href={profileHref}>Profile</Link>
-        <Link className="pb-3" href="/profile">Account</Link>
-        <span className="border-b-2 border-forest pb-3 text-forest" aria-current="page">Devices</span>
-      </nav>
-      {devices.error?<p role="alert">Couldn’t load your devices. Refresh to retry.</p>:<Dashboard initial={devices.data}/>}
-    </section>
-  </AppShell>;
+ const sb=await createClient();
+ const {data:{user}}=await sb.auth.getUser();
+ if(!user)redirect("/login?next=%2Fprofile%2Fdevices");
+ const [profileHref,profile,devices]=await Promise.all([getProfileNavHref(user.id),sb.from("profiles").select("first_name").eq("id",user.id).maybeSingle(),sb.rpc("sim_parent")]);
+ return <AppShell isAdmin={devices.data?.dashboard?.admin===true} active="profile" userName={profile.data?.first_name??"LegacyLink"} userEmail={user.email} profileHref={profileHref}>
+  <section className="mx-auto max-w-3xl px-5 py-8 sm:p-10">
+   <nav aria-label="Account sections" className="mb-7 flex gap-6 border-b border-night-sky/15 text-sm font-bold"><Link className="pb-3" href={profileHref}>Profile</Link><Link className="pb-3" href="/profile">Account</Link><span className="border-b-2 border-forest pb-3 text-forest" aria-current="page">Devices</span></nav>
+   {devices.error?<p role="alert">Couldn’t load devices. Refresh to retry.</p>:devices.data?.dashboard?.admin?<><Link className="home-link mb-5 inline-block" href="/petopia">View Petopia →</Link><Dashboard initial={devices.data}/></>:<><h1 className="home-section-title text-3xl">My devices</h1>
+   <div className="home-card mt-4"><HomeIcon name="device"/><h2 className="mt-3 text-2xl">Coming soon</h2><p className="mt-2 text-sm">Device management is still being developed. Your LegacyLink dashboard, journal and Trailhead are available now.</p><Link href="/dashboard" className="home-action mt-5 inline-flex">Back to Home</Link></div></>}
+  </section>
+ </AppShell>;
 }

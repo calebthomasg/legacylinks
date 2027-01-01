@@ -1,4 +1,8 @@
 "use client";
+import {normalizeFamilyEdges,sharedSiblingEdges,childCandidates,relationshipGroup} from "@/lib/family/familyGraph";
+import {createClient} from "@/utils/supabase/client";
+import {useRouter} from "next/navigation";
+import {displaySyncedBirthday} from "@/lib/family/profileSync";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -10,6 +14,9 @@ import AddRelativeModal, {
 } from "@/components/family/AddRelativeModal";
 
 type Person = {
+  sharedBirthdayLabel?:string|null;
+  birthYearFromTree?:boolean;
+  sharedProfile?:boolean;
   id: string;
   linked_user_id: string | null;
   created_by_user_id: string;
@@ -24,6 +31,7 @@ type Person = {
   bio: string | null;
   profile_photo_path: string | null;
   profilePhotoUrl: string | null;
+  sex?:string|null;
 };
 
 type Relationship = {
@@ -150,15 +158,17 @@ function inferGender(relationship?: Relationship): InferredGender {
   return "unknown";
 }
 
+function personGender(person:Person,relationship?:Relationship):InferredGender {const value=person.sex?.trim().toLowerCase();if(value==="female"||value==="f")return "female";if(value==="male"||value==="m")return "male";return inferGender(relationship);}
 function getDefaultHeadshot(person: Person, relationship?: Relationship) {
-  const gender = inferGender(relationship);
+  const gender = personGender(person,relationship);
+  if(gender==="unknown")return null;
   const genderPrefix = gender === "female" ? "f" : "m";
 
   return `/images/tree-headshots/${genderPrefix}-${getHeadshotEra(person)}.webp`;
 }
 
-function getGenderAccent(relationship?: Relationship) {
-  const gender = inferGender(relationship);
+function getGenderAccent(person:Person,relationship?: Relationship) {
+  const gender = personGender(person,relationship);
 
   if (gender === "female") return "bg-coral";
   if (gender === "male") return "bg-sky";
@@ -170,9 +180,13 @@ export default function FamilyTreeClient({
   userId,
   rootPerson,
   people,
-  relationships,
+  relationships:rawRelationships,
   taggedMemories,
 }: FamilyTreeClientProps) {
+  const router=useRouter();
+  const relationships=useMemo(()=>normalizeFamilyEdges(rawRelationships),[rawRelationships]);
+  const [pendingChild,setPendingChild]=useState<string|null>(null);
+  const [childError,setChildError]=useState<string|null>(null);
   const [expandedPersonIds, setExpandedPersonIds] = useState<string[]>([
     rootPerson.id,
   ]);
@@ -285,70 +299,12 @@ export default function FamilyTreeClient({
     );
   }
 
-  function getParentsForPerson(personId: string) {
-    const parentRelationships = relationships.filter(
-      (relationship) =>
-        relationship.person_id === personId &&
-        PARENT_RELATIONSHIP_TYPES.includes(relationship.relationship_type)
-    );
-
-    const sortedRelationships = [...parentRelationships].sort((a, b) => {
-      const order = ["father", "mother", "parent"];
-
-      return (
-        order.indexOf(a.relationship_type) -
-        order.indexOf(b.relationship_type)
-      );
-    });
-
-    const mappedParents = sortedRelationships
-      .map((relationship) => {
-        const person = peopleById.get(relationship.related_person_id);
-
-        if (!person) return null;
-
-        return {
-          person,
-          relationship,
-        };
-      })
-      .filter(Boolean) as {
-      person: Person;
-      relationship: Relationship;
-    }[];
-
-    const dedupedParents = new Map<
-      string,
-      { person: Person; relationship: Relationship }
-    >();
-
-    mappedParents.forEach((parent) => {
-      const parentKey = [
-        parent.relationship.relationship_type,
-        getNormalizedPersonName(parent.person),
-      ].join(":");
-      const existingParent = dedupedParents.get(parentKey);
-
-      if (!existingParent) {
-        dedupedParents.set(parentKey, parent);
-        return;
-      }
-
-      const shouldPreferCurrent =
-        !existingParent.person.linked_user_id && Boolean(parent.person.linked_user_id);
-
-      if (shouldPreferCurrent) {
-        dedupedParents.set(parentKey, parent);
-      }
-    });
-
-    return [...dedupedParents.values()];
+  function getParentsForPerson(personId:string) {
+    const order=["father","mother","parent"];
+    return getRelatedPeopleForPerson(personId,PARENT_RELATIONSHIP_TYPES).sort((a,b)=>order.indexOf(a.relationship.relationship_type)-order.indexOf(b.relationship.relationship_type));
   }
-
-  function getRelationshipForSelectedPerson(personId: string) {
-    return relationships.find(
-      (relationship) => relationship.related_person_id === personId
-    );
+  function getRelationshipForSelectedPerson(personId:string) {
+    return relationships.find(r=>r.person_id===rootPerson.id&&r.related_person_id===personId);
   }
 
   function getRelatedPeopleForPerson(personId: string, types: string[]) {
@@ -372,73 +328,36 @@ export default function FamilyTreeClient({
     return getRelatedPeopleForPerson(personId, CHILD_RELATIONSHIP_TYPES);
   }
 
-  function getSiblingsForPerson(personId: string) {
-    const explicitSiblings = getRelatedPeopleForPerson(
-      personId,
-      SIBLING_RELATIONSHIP_TYPES
-    );
-    const selectedParentIds = getParentsForPerson(personId).map(
-      ({ person }) => person.id
-    );
-    const sharedParentSiblings = relationships
-      .filter(
-        (relationship) =>
-          selectedParentIds.includes(relationship.related_person_id) &&
-          relationship.person_id !== personId &&
-          PARENT_RELATIONSHIP_TYPES.includes(relationship.relationship_type)
-      )
-      .map((parentRelationship) => {
-        const person = peopleById.get(parentRelationship.person_id);
-
-        if (!person) return null;
-
-        return {
-          person,
-          relationship: parentRelationship,
-        };
-      })
-      .filter(Boolean) as { person: Person; relationship: Relationship }[];
-
-    const siblingMap = new Map<string, { person: Person; relationship: Relationship }>();
-
-    [...explicitSiblings, ...sharedParentSiblings].forEach((sibling) => {
-      if (!siblingMap.has(sibling.person.id)) {
-        siblingMap.set(sibling.person.id, sibling);
-      }
-    });
-
-    return [...siblingMap.values()];
+  function getSiblingsForPerson(personId:string){
+    const explicit=getRelatedPeopleForPerson(personId,SIBLING_RELATIONSHIP_TYPES);
+    const inferred=sharedSiblingEdges(personId,relationships).flatMap(relationship=>{const person=peopleById.get(relationship.related_person_id);return person?[{person,relationship}]:[];});
+    return [...explicit,...inferred];
   }
-
-  function getSpousesForPerson(personId: string) {
-    const directSpouses = getRelatedPeopleForPerson(
-      personId,
-      SPOUSE_RELATIONSHIP_TYPES
-    );
-    const inverseSpouses = relationships
-      .filter(
-        (relationship) =>
-          relationship.related_person_id === personId &&
-          SPOUSE_RELATIONSHIP_TYPES.includes(relationship.relationship_type)
-      )
-      .map((relationship) => {
-        const person = peopleById.get(relationship.person_id);
-
-        if (!person) return null;
-
-        return { person, relationship };
-      })
-      .filter(Boolean) as { person: Person; relationship: Relationship }[];
-
-    const spouseMap = new Map<string, { person: Person; relationship: Relationship }>();
-
-    [...directSpouses, ...inverseSpouses].forEach((spouse) => {
-      if (!spouseMap.has(spouse.person.id)) {
-        spouseMap.set(spouse.person.id, spouse);
-      }
-    });
-
-    return [...spouseMap.values()];
+  function getSpousesForPerson(personId:string){return getRelatedPeopleForPerson(personId,SPOUSE_RELATIONSHIP_TYPES);}
+  function getSuggestedChildren(parentId:string){
+    const candidates=childCandidates(parentId,relationships).flatMap(id=>{const p=peopleById.get(id);return p?[p]:[];});
+    // If a possible duplicate has a unique linked counterpart, suggest that record first.
+    return candidates.filter(p=>p.linked_user_id||!candidates.some(q=>q.linked_user_id&&getNormalizedPersonName(q)===getNormalizedPersonName(p)));
+  }
+  async function confirmChild(parent:Person,child:Person){
+    if(pendingChild||!getSuggestedChildren(parent.id).some(p=>p.id===child.id))return;
+    setPendingChild(child.id);setChildError(null);
+    try{
+      const supabase=createClient();
+      const {data,error}=await supabase.from("family_relationships").select("id,person_id,related_person_id,relationship_type,nickname").eq("created_by_user_id",userId).or(`and(person_id.eq.${parent.id},related_person_id.eq.${child.id}),and(person_id.eq.${child.id},related_person_id.eq.${parent.id})`);
+      if(error)throw error;
+      const current=normalizeFamilyEdges(data??[]);
+      if(current.some(r=>r.person_id===parent.id&&r.related_person_id===child.id&&CHILD_RELATIONSHIP_TYPES.includes(r.relationship_type))){router.refresh();return;}
+      if(current.length)throw new Error("A relationship already exists. Review the existing relationship before linking.");
+      const {error:saveError}=await supabase.from("family_relationships").insert({created_by_user_id:userId,person_id:parent.id,related_person_id:child.id,relationship_type:"child",nickname:null});
+      if(saveError)throw saveError;
+      router.refresh();
+    }catch(e){setChildError(e instanceof Error?e.message:"Could not link this child. Please try again.");}finally{setPendingChild(null);}
+  }
+  function duplicateMatch(person:Person,relationship?:Relationship){
+    if(person.linked_user_id||!relationship)return undefined;
+    const group=relationshipGroup(relationship.relationship_type);
+    return people.find(p=>p.id!==person.id&&p.linked_user_id&&getNormalizedPersonName(p)===getNormalizedPersonName(person)&&relationships.some(r=>r.person_id===relationship.person_id&&r.related_person_id===p.id&&relationshipGroup(r.relationship_type)===group));
   }
 
   function getTaggedMemoriesForPerson(personId: string) {
@@ -517,15 +436,15 @@ export default function FamilyTreeClient({
       <div
         className={`mx-auto flex ${sizeClasses} items-center justify-center overflow-hidden rounded-full bg-night-sky/20 ring-2 ring-white/10`}
       >
-        <Image
-          src={imageSrc}
+        {imageSrc?<Image
+          src={imageSrc!}
           alt={getPersonName(person)}
           width={80}
           height={80}
           className="h-full w-full object-cover"
           unoptimized={Boolean(person.profilePhotoUrl)}
           loading="lazy"
-        />
+        />:<span className="text-lg font-semibold text-white/80">{[person.first_name?.[0],person.last_name?.[0]].filter(Boolean).join("")||"?"}</span>}
       </div>
     );
   }
@@ -539,11 +458,10 @@ export default function FamilyTreeClient({
   }) {
     const isSelected = selectedPersonId === person.id;
     const taggedMemoryCount = getTaggedMemoriesForPerson(person.id).length;
+    const duplicate=duplicateMatch(person,relationship);
 
     return (
-      <button
-        type="button"
-        onClick={() => setSelectedPersonId(person.id)}
+      <div
         className={`relative flex h-56 w-52 flex-col items-center overflow-hidden rounded-lg border bg-[#2f2f2b] p-5 text-center shadow-xl shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[#373732] ${
           isSelected
             ? "border-sky/70 ring-2 ring-sky/30"
@@ -551,19 +469,19 @@ export default function FamilyTreeClient({
         }`}
       >
         <span
-          className={`absolute inset-x-0 top-0 h-1 ${getGenderAccent(relationship)}`}
+          className={`absolute inset-x-0 top-0 h-1 ${getGenderAccent(person,relationship)}`}
           aria-hidden="true"
         />
 
-        <PersonAvatar person={person} relationship={relationship} />
+        <button type="button" className="rounded-full" aria-label={`View tree details for ${getPersonName(person)}`} onClick={()=>setSelectedPersonId(person.id)}><PersonAvatar person={person} relationship={relationship} /></button>
 
         <div className="mt-4 flex min-h-12 w-full flex-col items-center justify-start">
           <h3 className="line-clamp-2 text-base font-semibold leading-5 text-white">
-            {getPersonName(person)}
+            <Link href={`/people/${person.id}`} className="hover:underline">{getPersonName(person)}</Link>
           </h3>
 
           <p className="mt-1 min-h-5 text-sm font-medium text-white/65">
-            {relationship?.nickname ?? ""}
+            {duplicate?<Link href={"/family/merge?"+new URLSearchParams({a:person.id,b:duplicate.id})} className="font-semibold text-sunshine underline underline-offset-2">Merge duplicate</Link>:relationship?.nickname??(person.sharedProfile?"Connected profile":"")}
           </p>
 
           <p className="min-h-4 text-xs uppercase tracking-wide text-white/35">
@@ -573,22 +491,22 @@ export default function FamilyTreeClient({
           </p>
         </div>
 
-        <div className="mt-auto w-full">
+        <button type="button" aria-label={`View family details for ${getPersonName(person)}`} className="mt-auto w-full rounded-md hover:bg-white/10" onClick={()=>setSelectedPersonId(person.id)}>
           <p
             className={`rounded-full px-3 py-1 text-xs font-medium ${
               taggedMemoryCount > 0
                 ? "bg-white/10 text-white/75"
-                : "bg-transparent text-transparent"
+                : "bg-transparent text-white/65"
             }`}
           >
             {taggedMemoryCount > 0
               ? `${taggedMemoryCount} tagged memor${
                   taggedMemoryCount === 1 ? "y" : "ies"
                 }`
-              : "0 tagged memories"}
+              : "Family details"}
           </p>
-        </div>
-      </button>
+        </button>
+      </div>
     );
   }
 
@@ -793,7 +711,7 @@ export default function FamilyTreeClient({
 
   return (
     <>
-      <div className="relative min-h-[calc(100svh-77px)] overflow-hidden bg-[#5f5c56] text-white lg:min-h-screen">
+      <div className="relative min-h-[calc(100svh-77px)] overflow-hidden bg-[#5f5c56] text-white lg:min-h-[calc(100svh-64px)]">
         <section
           ref={treeViewportRef}
           onPointerDown={handlePointerDown}
@@ -862,6 +780,7 @@ export default function FamilyTreeClient({
         </section>
 
         <aside className="absolute inset-x-0 bottom-0 z-20 max-h-[54svh] overflow-y-auto rounded-t-2xl border-t-4 border-sky bg-[#242421]/98 p-5 shadow-2xl shadow-black/25 backdrop-blur xl:bottom-6 xl:left-auto xl:right-6 xl:top-24 xl:max-h-none xl:w-[380px] xl:rounded-lg xl:border xl:border-white/10 xl:p-6">
+          <div className="mb-4 flex flex-wrap gap-2"><Link href="/family/reconcile" className="inline-flex min-h-11 items-center rounded-full bg-sky px-4 py-2 text-sm font-semibold text-night-sky">Link family profiles</Link><Link href="/family/merge" className="inline-flex min-h-11 items-center rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Merge duplicates</Link><Link href="/family/connect" className="inline-flex min-h-11 items-center rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Find family</Link></div>
           {!selectedPerson ? (
             <div>
               <h2 className="text-xl font-semibold text-white">
@@ -879,6 +798,10 @@ export default function FamilyTreeClient({
               taggedMemories={getTaggedMemoriesForPerson(selectedPerson.id)}
               siblings={getSiblingsForPerson(selectedPerson.id)}
               childRelatives={getChildrenForPerson(selectedPerson.id)}
+              suggestedChildren={getSuggestedChildren(selectedPerson.id)}
+              pendingChild={pendingChild}
+              childError={childError}
+              onConfirmChild={child=>confirmChild(selectedPerson,child)}
               onAddSibling={() =>
                 setAddingRelative({ mode: "sibling", person: selectedPerson })
               }
@@ -903,6 +826,7 @@ export default function FamilyTreeClient({
         <AddRelativeModal
           userId={userId}
           anchorPerson={addingRelative.person}
+          existingPeople={people}
           mode={addingRelative.mode}
           onClose={() => setAddingRelative(null)}
         />
@@ -989,20 +913,18 @@ function RelativeSection({
                 className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition hover:bg-white/10"
               >
                 <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/10">
-                  <Image
+                  {avatarUrl?<Image
                     src={avatarUrl}
                     alt={getPersonName(person)}
                     width={40}
                     height={40}
                     className="h-full w-full object-cover"
                     unoptimized={Boolean(person.profilePhotoUrl)}
-                  />
+                  />:<span className="flex h-full items-center justify-center text-xs text-white/80">{person.first_name?.[0]}{person.last_name?.[0]}</span>}
                 </span>
 
                 <span>
-                  <span className="block text-sm font-semibold text-white">
-                    {getPersonName(person)}
-                  </span>
+                  <Link href={`/people/${person.id}`} className="block text-sm font-semibold text-white hover:underline">{getPersonName(person)}</Link>
                   <span className="block text-xs text-white/45">
                     {getRelationshipLabel(relationship.relationship_type)}
                   </span>
@@ -1023,6 +945,7 @@ function PersonDetails({
   taggedMemories,
   siblings,
   childRelatives,
+  suggestedChildren,pendingChild,childError,onConfirmChild,
   onAddSibling,
   onAddChild,
   onCloseDetails,
@@ -1033,12 +956,13 @@ function PersonDetails({
   taggedMemories: TaggedMemory[];
   siblings: { person: Person; relationship: Relationship }[];
   childRelatives: { person: Person; relationship: Relationship }[];
+  suggestedChildren:Person[];pendingChild:string|null;childError:string|null;onConfirmChild:(child:Person)=>void;
   onAddSibling: () => void;
   onAddChild: () => void;
   onCloseDetails: () => void;
 }) {
   const name = getPersonName(person);
-  const birthDate = formatDate(person.birth_date);
+  const birthDate = displaySyncedBirthday(person);
   const deathDate = formatDate(person.death_date);
   const location = [person.city, person.state].filter(Boolean).join(", ");
   const avatarUrl =
@@ -1048,7 +972,7 @@ function PersonDetails({
     <div>
       <div className="flex items-start gap-4">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 ring-2 ring-white/10">
-          <Image
+          {avatarUrl?<Image
             src={avatarUrl}
             alt={name}
             width={64}
@@ -1056,12 +980,12 @@ function PersonDetails({
             className="h-full w-full object-cover"
             unoptimized={Boolean(person.profilePhotoUrl)}
             loading="lazy"
-          />
+          />:<span className="text-lg text-white/80">{person.first_name?.[0]}{person.last_name?.[0]}</span>}
         </div>
 
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-white/45">
-            {isRoot ? "You" : "Family member"}
+            {isRoot ? "You" : person.sharedProfile ? "Connected family member" : "Family member"}
           </p>
 
           {person.id ? (
@@ -1151,6 +1075,7 @@ function PersonDetails({
         onAdd={onAddChild}
       />
 
+      {suggestedChildren.length>0&&<div className="mt-4 rounded-lg border border-white/15 p-3"><h4 className="text-sm font-semibold text-white">Possible children</h4><p className="mt-1 text-xs text-white/65">These are siblings of an existing child. Confirm only if they also belong to this parent.</p>{suggestedChildren.map(child=><div key={child.id} className="mt-3 flex items-center justify-between gap-2"><Link href={`/people/${child.id}`} className="text-sm text-white underline">{getPersonName(child)}</Link><button type="button" disabled={!!pendingChild} onClick={()=>onConfirmChild(child)} className="rounded-full bg-sky px-3 py-2 text-xs font-semibold text-night-sky disabled:opacity-50">{pendingChild===child.id?"Linking…":"Confirm child"}</button></div>)}{childError&&<p role="alert" className="mt-2 text-sm text-coral">{childError}</p>}</div>}
       <div className="mt-8 border-t border-white/10 pt-6">
         <div className="flex items-center justify-between gap-4">
           <h3 className="text-lg font-semibold text-white">
