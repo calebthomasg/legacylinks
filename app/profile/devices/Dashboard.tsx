@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import {usePassports} from "@/components/dashboard/PetPassport";
 import ParentalControls from "./ParentalControls";
 import type {ChildRules} from "@/lib/simulatorLink";
 import Link from "next/link";
@@ -32,6 +33,7 @@ export default function Dashboard({initial}:{initial:Family}){
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [mode,setMode]=useState("");
+  const records=usePassports(data.admin);
   const current=data.devices.find(d=>d.state!=="replaced");
   const player=data.players.find(p=>p.id===current?.trail);
   const retired=data.devices.filter(d=>d.state==="replaced");
@@ -134,7 +136,7 @@ export default function Dashboard({initial}:{initial:Family}){
       <p className="mb-4 text-sm">These nicknames belong to your account. They have no separate login. The simulator stores no travel routes.</p>
       <div className="grid gap-3 sm:grid-cols-2">{data.players.map(p=><details key={p.id} className="rounded-2xl bg-white p-5">
         <summary className="cursor-pointer font-semibold">{p.name} · {p.pet??"No pet"} {p.id===current?.trail?" · Assigned":""}</summary>
-        <div className="mt-4 space-y-2 break-all text-sm"><Pet player={p}/><p>Trailblazer ID · {p.id}</p>{p.petId&&<p>Pet ID · {p.petId}</p>}<p>Discoveries · {p.found?1:0}</p></div>
+        <div className="mt-4 space-y-2 break-all text-sm"><Pet player={p}/><p>Trailblazer ID · {p.id}</p>{p.petId&&records[p.petId]&&<p>Pet ID · {records[p.petId].number}</p>}<p>Discoveries · {p.found?1:0}</p></div>
       </details>)}</div></section>}
     {!!retired.length&&<section><h2 className="mb-3 text-xl">Device history</h2>{retired.map(d=><p className="rounded-xl bg-white p-4" key={d.id}>{d.label} · {d.serial} · Replaced {date(d.replaced)}</p>)}</section>}
   </div>;

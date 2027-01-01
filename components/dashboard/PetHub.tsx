@@ -5,20 +5,20 @@ import {createClient} from "@/utils/supabase/client";
 import type {ChildRules} from "@/lib/simulatorLink";
 import type {Family,Player} from "@/app/profile/devices/Dashboard";
 
-type Origin={origin:"existing"|"adopted";recordedAt:string;trail:string};
+import PetPassport,{shortDate,type Passport as Origin} from "./PetPassport";
 function Ownership({player,record}:{player:Player;record?:Origin}){
  if(!player.petId||!record||record.trail!==player.id)return <p role="status">Ownership record unavailable. Refresh to retry.</p>;
- const adopted=record.origin==="adopted";
+
  return <section className="my-4 border-y border-night-sky/15 py-4 text-sm">
    <h4 className="mb-2 font-bold">Ownership history</h4>
    <p>Saved to your LegacyLink account for <strong>{player.name}</strong>.</p>
-   <p className="my-2">{adopted?"Adopted":"Earliest known save"} · <time dateTime={record.recordedAt}>{new Date(record.recordedAt).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}</time></p>
-   {!adopted&&<p className="text-xs">This pet predates adoption records. The original adoption date is unknown.</p>}
-   <details className="mt-3">
-     <summary className="cursor-pointer font-bold">Permanent pet ID</summary>
-     <code className="mt-1 block break-all text-xs">{player.petId}</code>
-     <p className="mt-2">After a reset or replacement, link the same account and select {player.name} to bring {player.pet} back.</p>
-   </details>
+   <p className="my-2">Adopted · <time dateTime={record.adopted}>{shortDate(record.adopted)}</time></p>
+   <p className="mb-3 font-bold">Pet ID · {record.number}</p>
+   {player.pet&&player.cat!==null&&<details>
+     <summary className="cursor-pointer font-bold text-forest">Pet passport</summary>
+     <div className="mx-auto my-3 max-w-sm"><PetPassport record={record} cat={player.cat} name={player.pet}/></div>
+     <p className="text-center text-xs">Swipe or tap either side to turn the page.</p>
+   </details>}
  </section>;
 }
 

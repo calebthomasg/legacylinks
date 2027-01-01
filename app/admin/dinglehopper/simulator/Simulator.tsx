@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
 import Link from "next/link";
 import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
 import { usePairing } from "./Pairing";
@@ -170,6 +171,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     window.addEventListener("focus",refresh);
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[reason,allowPet,allowWalk,ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
+  const records=usePassports(!!save.pet?.id&&!!ticket&&allowPet&&!demo&&!replay&&connected&&!paused);
+  const passport=save.pet?.id&&records[save.pet.id]?.trail===trail?records[save.pet.id]:null;
   const pendingPet=!!save.pet&&!save.pet.id;
   const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
@@ -218,7 +221,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const power=()=>go(screen==="Off"?"Lock":"Off");
   function display(){
     if(reason && screen!=="Off")return <section className={css.panel}><h2>{reason}</h2><small>{needsCheck?"An adult can reconnect Wi-Fi.":rules?.quiet&&!rules.paused?"Play resumes at "+rules.end+" · "+rules.zone:"Ask your parent to resume play."}</small></section>;
-    if(!allowPet&&["Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
+    if(!allowPet&&["Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
     if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
     switch(screen){
@@ -227,6 +230,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Home":return <>{picture(24)}
         <div className={css.clock}>{date}　{battery}%<strong>{clock}</strong>What will you discover today?</div>
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
+      case "Passport":return passport&&save.pet?<PetPassport key={passport.number} name={save.pet.name} cat={save.pet.cat} record={passport} close={()=>go("Room")}/>:panel("Passport",<small>Reconnect to load your passport.</small>,"Petopia");
       case "Petopia":return panel("Petopia",<>
         {save.pet?action("Continue",()=>{setPet(save.pet);go("Room");}):canStart?action("Start Game",()=>intro(false)):<small>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</small>}
         {!managed&&<><small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>}</>);
@@ -247,6 +251,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
           <div className={(close?css.close:css.room)+" "+(pet?.fed?css.glow:"")} style={art(27+(pet?.cat??0))}/>
           {close?hit("Return to room",0,0,480,480,()=>go("Room")):<>
             <div className={css.shelf}/>{(!clean||replay)&&!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"),<span className={css.bag} style={art(32+coat)}/>)}
+            {!replay&&passport&&hit("Pet passport",307,285,110,88,()=>go("Passport"),<span style={{font:"bold 3.6cqw sans-serif",padding:"2.1cqw",background:"#fff9eb",borderRadius:"4cqw",color:"#0a264f",boxShadow:"0 2px 6px #0003"}}>Passport</span>)}
             {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
             {notice==="Fed"&&<span className={css.love}>♥</span>}</>}</>;
       }
@@ -327,7 +332,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         <p>Parent preview only. Stay signed in as the adult and supervise this session.</p></>}
         <h2>Petopia · {clean?"Cloud restore test":"Cloud save"}</h2>
         <p role="status">{reason||(!connected?"Offline · Local changes sync when Wi-Fi returns":!ticket?"Waiting for a linked account":sync)}</p>
-        {allowPet&&!replay&&save.pet&&(save.pet.id?<details className="my-2 text-sm"><summary className="cursor-pointer font-bold">Permanent pet ID</summary><code className="block break-all">{save.pet.id}</code><Link className="underline" href="/petopia">Ownership history →</Link></details>:<p role="alert">Adoption pending. Stay connected until LegacyLink confirms your pet ID.</p>)}
+        {allowPet&&!replay&&save.pet&&(save.pet.id?<div className="my-2 text-sm">{passport&&<><b>Pet ID · {passport.number}</b><div className={css.grid}><button onClick={()=>{setPet(save.pet);go("Passport");}}>Open passport</button></div></>}<Link className="underline" href="/petopia">Ownership history →</Link></div>:<p role="alert">Adoption pending. Stay connected until LegacyLink confirms your pet ID.</p>)}
         {clean?<p>Read-only pet test. Local saves are ignored. <a className="underline" href="/admin/dinglehopper/simulator">Return to simulator</a></p>:<>
           <p>Pets and discoveries sync with the assigned Trailblazer.</p>
           <p><button className="underline" disabled={!ticket||!connected} onClick={()=>{setSync("Checking cloud save…");retrySync(v=>v+1);}}>Sync now</button> · <a className="underline" href="?restore=cloud" target="_blank" rel="noreferrer">Test cloud restore</a></p>
