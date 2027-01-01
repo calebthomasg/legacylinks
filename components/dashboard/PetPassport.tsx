@@ -34,7 +34,7 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
  const found=!!record.discovery;
  const age=record.days===0?"Today":record.days===1?"1 day":record.days+" days";
  const title=["Pet passport","Travel log","My badges"][page];
- const portrait=(x:number,y:number,size:number)=><svg x={x} y={y} width={size} height={size} viewBox={[(tile%6)*480,Math.floor(tile/6)*480,480,480].join(" ")} overflow="hidden">
+ const portrait=(x:number,y:number,size:number)=><svg x={x} y={y} width={size} height={size} viewBox={[(tile%6)*480+5,Math.floor(tile/6)*480+5,470,470].join(" ")} overflow="hidden">
    <image href="/dinglehopper/device.webp" width="2880" height="2880"/>
  </svg>;
  return <div role="region" aria-label={name+"’s passport"} className="relative mx-auto aspect-square w-full overflow-hidden rounded-full" style={{background:"#fff9eb",touchAction:"pan-y"}}
@@ -105,7 +105,7 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
        <g fontSize="9.5"><text x="50" y="120">Adopted</text><text x="100" y="96">10 miles</text><text x="150" y="120">First find</text></g>
        <path fill="#ffcd30" d="M100 102Q100 112 108 112Q100 112 100 121Q100 112 92 112Q100 112 100 102"/>
        <text x="100" y="146" fontSize="18">{found?"2 badges":"1 badge"}</text>
-       <text x="100" y="164" fontSize="10">{found?"Next up · 10 miles":"Next up · First find"}</text>
+       <text x="100" y="164" fontSize="10">{found?"10 miles · Locked":"Next up · First find"}</text>
        <rect x="62" y="173" width="76" height="4" fill="#d3e6df"/><rect x="62" y="173" width={76*(found?2:1)/3} height="4" fill="#36bfaf"/>
      </>}
      {[0,1,2].map(i=><circle key={i} cx={89+i*11} cy="189" r={i===page?3:2.4} fill={i===page?"#0a264f":"#b5c3c5"}/>)}
@@ -117,6 +117,6 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
      onPointerDown={e=>{start.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
      onPointerCancel={()=>{start.current=null}}
      onClick={e=>{const dx=e.detail&&start.current!==null?start.current-e.clientX:0;start.current=null;move(Math.abs(dx)>20?Math.sign(dx):n)}}/> )}
-   {close&&<button type="button" aria-label="Close passport" onClick={close} style={{position:"absolute",left:"75%",top:"15%",width:"14%",height:"14%",background:"#0a264f",borderRadius:"50%",display:"grid",placeItems:"center",color:"white"}}><svg width="55%" viewBox="0 0 20 20"><path stroke="currentColor" strokeWidth="3" strokeLinecap="round" d="M4 4L16 16M16 4L4 16"/></svg></button>}
+   {close&&<button type="button" aria-label="Close passport" onClick={close} style={{position:"absolute",left:"78%",top:"19%",width:"14%",height:"14%",background:"#0a264f",borderRadius:"50%",display:"grid",placeItems:"center",color:"white"}}><svg width="55%" viewBox="0 0 20 20"><path stroke="currentColor" strokeWidth="3" strokeLinecap="round" d="M4 4L16 16M16 4L4 16"/></svg></button>}
  </div>;
 }
