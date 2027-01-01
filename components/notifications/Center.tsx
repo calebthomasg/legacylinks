@@ -69,7 +69,7 @@ function Options({children,dismiss}:{children:React.ReactNode;dismiss:()=>void})
    const el=pop.current!;
    const trigger=el.parentElement!.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')!;
    if(!trigger)return;
-   el.showPopover();
+   el.showPopover?.();
    const place=()=>{
      const r=trigger.getBoundingClientRect(),w=document.documentElement.clientWidth;
      const right=Math.min(w-10,Math.max(el.offsetWidth+10,r.right+42));
@@ -87,7 +87,7 @@ function Options({children,dismiss}:{children:React.ReactNode;dismiss:()=>void})
    document.addEventListener("keydown",escape,true);
    document.addEventListener("scroll",away,true);
    window.addEventListener("resize",place);
-   return ()=>{el.hidePopover();document.removeEventListener("pointerdown",away,true);document.removeEventListener("keydown",escape,true);document.removeEventListener("scroll",away,true);window.removeEventListener("resize",place);};
+   return ()=>{el.hidePopover?.();document.removeEventListener("pointerdown",away,true);document.removeEventListener("keydown",escape,true);document.removeEventListener("scroll",away,true);window.removeEventListener("resize",place);};
  },[dismiss]);
  return <div ref={pop} popover="manual" className={css.actions}><div>{children}</div></div>;
 }
@@ -105,7 +105,7 @@ async function peopleFor(items:Item[]){
 export function Bell({count,open,toggle}:{count:number;open:boolean;toggle:()=>void}){
  return <button type="button" data-inbox-bell className={css.bell} aria-label={count?"Notifications, "+count+" new":"Notifications"} aria-expanded={open} onClick={toggle}>
  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 3 1 5 2 6v1H3v-1c1-1 2-3 2-6ZM10 20a2.4 2.4 0 0 0 4 0M12 2v1"/></svg>
- {count>0&&<span>{count>99?"99+":count}</span>}</button>;
+ {count>0&&<span><span className={css.number}>{count>99?"99+":count}</span></span>}</button>;
 }
 const examples=["reaction","comment","find","rating","face_tag","message","call","accepted","photo_like","request","review","memory_tag"];
 const demoNames=["Avery","Sam","Robin","Jamie","Charlie"];
@@ -188,7 +188,7 @@ export default function Center({full=false,close,demo=false}:{full?:boolean;clos
  {menu===0&&<Options dismiss={dismiss}><button disabled={busy||!data} onClick={()=>act("read_all",data?.watermark)}><Icon name="read"/>Mark all as read</button><button onClick={()=>{setMenu(null);setSettings(true);}}><Icon name="manage"/>Notification settings</button>{!full&&<Link href={allHref} onClick={close}>Open notifications</Link>}</Options>}
  {demo&&<p className={css.note}>Preview · Sample activity only. Changes reset on reload.</p>}
  {!settings&&<div className={css.tabs}>{["All","Unread"].map((t,i)=><button key={t} aria-pressed={unread===!!i} onClick={()=>{setUnread(!!i);setLimit(size);setMenu(null);}}>{t}</button>)}
- {full?<select aria-label="Filter by section" value={area} onChange={e=>{setArea(e.target.value);setMenu(null);setLimit(size);}}><option value="">All sections</option>{Object.entries(sections).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>:<Link href={allHref} onClick={close}>See all</Link>}</div>}
+ {full?<select data-field-variant="unstyled" aria-label="Filter by section" value={area} onChange={e=>{setArea(e.target.value);setMenu(null);setLimit(size);}}><option value="">All sections</option>{Object.entries(sections).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>:<Link href={allHref} onClick={close}>See all</Link>}</div>}
  </header>
  {error&&<p role="alert" className={css.note}>{error} <button onClick={()=>reload(v=>v+1)}>Retry</button></p>}
  {!nowReady&&!error&&<p role="status" className={css.note}>Loading notifications…</p>}
