@@ -60,7 +60,7 @@ export async function assemble(files,base,previous){
    Object.assign(images,await scenes(gunzipSync(files.pack,{maxOutputLength:32000000}),files.boards.toString()));
  }
  if(changed("closet")||changed("font")){
-   const {art,...layout}=wardrobe(files.closet.toString());
+   const {art,...layout}=wardrobe(files.closet.toString(),previous.starts[1]);
    // Slot numbers are stored in existing saves. Refuse incompatible reordering.
    for(let i=0;i<4;i++){
      const old=previous.catalog.slice(previous.starts[i],previous.starts[i+1]);

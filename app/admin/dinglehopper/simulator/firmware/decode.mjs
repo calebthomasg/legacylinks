@@ -105,7 +105,7 @@ return output;
 }
 
 
-export function wardrobe(src){
+export function wardrobe(src,stableCap){
 const runs=Buffer.from(src.split("runs[]={")[1].split("};")[0].match(/\d+/g).map(Number));
 const items=Array.from(src.matchAll(/\{"([^"]+)",(-?\d+),(-?\d+),(\d+),(\d+),(\d+)\}/g),([,,...v])=>{
  const [x,y,w,h,offset]=v.map(Number);
@@ -115,10 +115,18 @@ const starts=src.match(/starts\[\]=\{([\d,]+)\}/)[1].split(",").map(Number);
 const total=starts[4],tileHeight=Math.max(...items.map(a=>a.h)),sheetHeight=Math.ceil(items.length/5)*tileHeight;
 if(starts.length!==5||items.length!==total+6||total>250||starts[0]!==0||starts.slice(1).some((v,i)=>v<=starts[i]))throw Error("Unexpected wardrobe");
 const rgb=c=>[c>>11<<3|c>>13,c>>5&63,c&31].map((v,i)=>i===1?v<<2|v>>4:i===2?v<<3|v>>2:v);
+ if(tileHeight>255||sheetHeight>16383)throw Error("Oversize wardrobe");
  const art=Buffer.alloc(1000*sheetHeight*4);
  const titles=[...src.matchAll(/\{"([^"]+)",/g)].map(m=>m[1]);
  if(titles[starts[1]-1]!=="Diamond ball cap")throw Error("Review first-find reward ID");
- const catalog=items.map(({x,y,w,h,offset},i)=>{
+ // Keep the reward at its original saved ID even if new hats precede it.
+ const order=items.map((_,i)=>i);
+ if(stableCap){
+   if(stableCap>starts[1])throw Error("Missing headwear");
+   order.splice(stableCap-1,0,order.splice(starts[1]-1,1)[0]);
+ }
+ const catalog=order.map((source,i)=>{
+   let {x,y,w,h,offset}=items[source];
    if(!w||!h||w>200||h>tileHeight)throw Error("Tile overflow");
    let n=0;
    while(n<w*h){
@@ -127,8 +135,8 @@ const rgb=c=>[c>>11<<3|c>>13,c>>5&63,c&31].map((v,i)=>i===1?v<<2|v>>4:i===2?v<<3
      for(let j=0;j<count;j++,n++)art.set(pixel,4*(i%5*200+n%w+1000*(Math.floor(i/5)*tileHeight+Math.floor(n/w))));
      offset+=4;
    }
-   if(n!==w*h||offset!==(items[i+1]?.offset??runs.length))throw Error("Bad item "+i);
-   return {name:titles[i],x,y,w,h};
+   if(n!==w*h||offset!==(items[source+1]?.offset??runs.length))throw Error("Bad item "+i);
+   return {name:titles[source],x,y,w,h};
  });
 
  return {art,starts,tileHeight,sheetHeight,catalog};

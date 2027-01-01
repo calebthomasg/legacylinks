@@ -9,6 +9,7 @@ function box(x:number,y:number,w:number,h:number){
  return {left:x/4.8+"%",top:y/4.8+"%",width:w/4.8+"%",height:h/4.8+"%"};
 }
 const itemCount=starts[4];
+const rewardId=starts[1];
 export function Label({row,x,y,w,color}:{row:number;x:number;y:number;w:number;color:string}){
  return <span role="img" aria-label={labels[row]} style={{position:"absolute",pointerEvents:"none",...box(x,y,w,100),backgroundColor:color,maskImage:"url(/dinglehopper/type.webp)",maskSize:32000/w+"% "+labels.length*100+"%",maskPosition:"0 "+row/(labels.length-1)*100+"%"}}/>;
 }
@@ -34,12 +35,12 @@ export default function DressedCat({children,storage,found,practice,remember,fai
  const {layout:{catalog,starts},sheets}=useFirmware();
  const total=starts[4];
  // Only rehearsal bypasses the first treasure requirement.
- const count=(i:number)=>starts[i+1]-starts[i]-(i===0&&!found&&!practice?1:0);
+ const locked=(slot:number,id:number)=>slot===0&&id===rewardId&&!found&&!practice;
  const [saved]=useState<number[]>(()=>{
    try{
      const value=practice?practice:storage&&JSON.parse(localStorage.getItem(storage)??"null");
      if(Array.isArray(value)&&value.length===4&&value.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=starts[i+1]-starts[i]))
-       return value.map((n,i)=>n<=count(i)?n:0);
+       return value.map((n,i)=>locked(i,n)?0:n);
    }catch{}
    return [0,0,0,0];
  });
@@ -48,8 +49,12 @@ export default function DressedCat({children,storage,found,practice,remember,fai
  const [failed,error]=useState(false);
  const [visit,restart]=useState(0);
  function cycle(dir:number){
-   const size=count(active)+1;
-   error(false);setLook(old=>old.map((v,i)=>i===active?(v+dir+size)%size:v));
+   const size=starts[active+1]-starts[active]+1;
+   error(false);setLook(old=>old.map((v,i)=>{
+     if(i!==active)return v;
+     const id=(v+dir+size)%size;
+     return locked(i,id)?(id+dir+size)%size:id;
+   }));
  }
  function save(){
    if(fail||(!practice&&!storage))return error(true);

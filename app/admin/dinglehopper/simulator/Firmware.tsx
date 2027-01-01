@@ -7,7 +7,7 @@ import css from "./sim.module.css";
 type Source=Pick<typeof base,"sha"|"version"|"branch">;
 type Layout=Pick<typeof bundled,"starts"|"catalog"|"tileHeight"|"sheetHeight">;
 type Artwork={source:Source;layout:Layout;sheets:Record<string,HTMLImageElement>};
-type Check={source:Source|null;test:string|null;checked:number;issue:string|null;images?:Record<string,string>;layout?:Layout};
+type Check={verified?:boolean;source:Source|null;test:string|null;checked:number;issue:string|null;images?:Record<string,string>;layout?:Layout};
 const paths=["rooms.png","type.webp","menus.webp","closet.webp","pet-layers.png","nav.png",...Array.from({length:6},(_,i)=>"boards-"+i+".webp")];
 const initial:Artwork={source:base,layout:bundled,sheets:{}};
 async function decode(images:Record<string,string>){
@@ -31,12 +31,12 @@ function useBundle(){
    let active=true,running=false;
    let current=initial;
    const controller=new AbortController();
-   async function update(){
+   async function update(verify=false){
      if(running||!active)return;
      running=true;
      busy(true);
      try{
-       const res=await fetch("/admin/dinglehopper/simulator/firmware",{cache:"no-store",signal:controller.signal});
+       const res=await fetch("/admin/dinglehopper/simulator/firmware"+(verify?"?verify=1":""),{cache:"no-store",signal:controller.signal});
        if(!res.ok)throw Error();
        const {images,layout,...info}:Check=await res.json();
        if(!info.issue&&info.source&&images&&info.source.sha!==current.source.sha){
@@ -52,7 +52,7 @@ function useBundle(){
        if(active)busy(false);
      }
    }
-   refresh.current=()=>void update();
+   refresh.current=()=>void update(true);
    const timer=window.setInterval(()=>{if(!document.hidden)void update()},300000);
    const resume=()=>{if(!document.hidden)void update()};
    decode({}).then(sheets=>{
@@ -76,7 +76,7 @@ export function useFirmware(){
  return value;
 }
 export function FirmwareStatus(){
- const {source,layout,checking,report,failed,sheets}=useFirmware();
+ const {source,layout,checking,report,failed,sheets,check}=useFirmware();
  const verified=!!sheets["closet.webp"]&&!failed&&report?.source?.sha===source.sha&&!report.issue;
  const issue=failed?"Artwork unavailable":report?.issue;
  return <section className={css.firmware}>
@@ -89,5 +89,6 @@ export function FirmwareStatus(){
      <a className="underline" title={source.branch} href={"https://github.com/calebthomasg/legacylinks/commit/"+source.sha} target="_blank" rel="noreferrer">Source {source.sha.slice(0,7)}</a>
      {report&&<span>Checked {new Date(report.checked).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</span>}
    </div>
+   <button type="button" disabled={checking||failed} className="font-bold text-forest underline" onClick={check}>{checking?"Checking source…":verified&&report?.verified?"Verified · Check again":"Verify assets"}</button>
  </section>;
 }
