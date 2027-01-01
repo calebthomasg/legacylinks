@@ -1,5 +1,5 @@
 "use client";
-import {catalog} from "./catalog.json";
+import {catalog,starts,tileHeight} from "./catalog.json";
 import {useLayoutEffect,useEffect,useRef} from "react";
 
 // Port of PetopiaRoom.h. 240px layers, pivot (120,233), 480px panel, 40ms tick.
@@ -102,13 +102,15 @@ export default function RoomCat({img,gear,look,dressing,cat,charged,close,meal,l
       }
       if(cat===0)for(const [x,y] of [[3,0],[-3,0],[0,3],[0,-3]])pen.drawImage(outline,left+x,top+y,size,size);
       pen.drawImage(frame,left,top,size,size);
-      look.forEach((id,i)=>{
+      // Shirt behind beard, then hat and toy, as in PetopiaRoom.h.
+      [2,1,0,3].forEach(i=>{
+        const id=look[i];
         if(!id)return;
-        const index=10*i+id-1,a=catalog[index];
+        const index=starts[i]+id-1,a=catalog[index];
         const dx=i===1&&id===8&&ey>=52?-10:0;
         let dy=i===3?0:div((233-h)*(233-a.y-div(a.h/2))/233);
         if(i===1&&ey>=52&&[1,6,7,8].includes(id))dy+=5;
-        pen.drawImage(gear,index%5*200,div(index/5)*128,a.w,a.h,
+        pen.drawImage(gear,index%5*200,div(index/5)*tileHeight,a.w,a.h,
           cx+Math.round((a.x+dx-120)*scale),bottom+Math.round((a.y+dy-233)*scale),a.w*scale,a.h*scale);
       });
       if(!close){

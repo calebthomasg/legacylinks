@@ -7,7 +7,9 @@ const items=Array.from(src.matchAll(/\{"([^"]+)",(-?\d+),(-?\d+),(\d+),(\d+),(\d
  const [x,y,w,h,offset]=v.map(Number);
  return {x,y,w,h,offset};
 });
-if(items.length!==46)throw Error("Unexpected wardrobe");
+const starts=src.match(/starts\[\]=\{([\d,]+)\}/)[1].split(",").map(Number);
+const total=starts[4],tileHeight=Math.max(...items.map(a=>a.h)),sheetHeight=Math.ceil(items.length/5)*tileHeight;
+if(starts.length!==5||items.length!==total+6)throw Error("Unexpected wardrobe");
 const rgb=c=>[c>>11<<3|c>>13,c>>5&63,c&31].map((v,i)=>i===1?v<<2|v>>4:i===2?v<<3|v>>2:v);
 async function save(name,data,width,height){
  const path=dest+name+".webp";
@@ -16,23 +18,24 @@ async function save(name,data,width,height){
  if(check.some((v,i)=>v!==data[i]&&(i%4===3||data[i-i%4+3])))throw Error("Lossy output "+path);
 }
 async function build(){
- const art=Buffer.alloc(1000*1280*4);
+ const art=Buffer.alloc(1000*sheetHeight*4);
  const titles=[...src.matchAll(/\{"([^"]+)",/g)].map(m=>m[1]);
+ if(titles[starts[1]-1]!=="Diamond ball cap")throw Error("Review first-find reward ID");
  const catalog=items.map(({x,y,w,h,offset},i)=>{
-   if(w>200||h>128)throw Error("Tile overflow");
+   if(w>200||h>tileHeight)throw Error("Tile overflow");
    let n=0;
    while(n<w*h){
      const count=runs[offset],alpha=runs[offset+3],pixel=alpha?[...rgb(runs.readUInt16LE(offset+1)),alpha]:[0,0,0,0];
      if(!count)throw Error("Invalid run");
-     for(let j=0;j<count;j++,n++)art.set(pixel,4*(i%5*200+n%w+1000*(Math.floor(i/5)*128+Math.floor(n/w))));
+     for(let j=0;j<count;j++,n++)art.set(pixel,4*(i%5*200+n%w+1000*(Math.floor(i/5)*tileHeight+Math.floor(n/w))));
      offset+=4;
    }
    if(n!==w*h||offset!==(items[i+1]?.offset??runs.length))throw Error("Bad item "+i);
    return {name:titles[i],x,y,w,h};
  });
- await save("closet",art,1000,1280);
+ await save("closet",art,1000,sheetHeight);
  const names=JSON.parse(fs.readFileSync(dir+"model.ts","utf8").match(/export const names = (\[.*?\])/)[1]);
- const labels=[...titles.slice(0,40),"No hat","No glasses","No outfit","No toy","Save failed","Try again"].map(t=>"22 194 0 "+t);
+ const labels=[...titles.slice(0,total),"No hat","No glasses","No outfit","No toy","Save failed","Try again"].map(t=>"22 194 0 "+t);
  for(const name of names)labels.push("16 232 1 That's "+name+". And yes, "+name+" knows exactly how cute they are!","16 206 1 This one's for "+name+". Tap the bag on the shelf at home for them to enjoy!","16 290 0 Do you want to feed|"+name+"?");
  labels.push("16 110 0 Passport");
  const requests=["0 480 0 Continue","0 480 0 Start Game","0 480 1 Continue","0 480 1 Start Game",...labels];
@@ -52,6 +55,6 @@ async function build(){
    if(!ink)throw Error("Empty label "+i);
  }
  await save("menus",menu,480,1920);await save("type",type,320,labels.length*100);
- fs.writeFileSync(dir+"catalog.json",JSON.stringify({catalog,names,labels:labels.map(l=>l.split(" ").slice(3).join(" ").replace("|","\n"))},null,2)+"\n");
+ fs.writeFileSync(dir+"catalog.json",JSON.stringify({starts,tileHeight,sheetHeight,catalog,names,labels:labels.map(l=>l.split(" ").slice(3).join(" ").replace("|","\n"))},null,2)+"\n");
 }
 build();

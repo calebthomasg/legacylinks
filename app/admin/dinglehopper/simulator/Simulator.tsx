@@ -319,7 +319,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Room":case "Pet":{
         const close=screen==="Pet";
         return <>{roomPicture(close?1:0)}
-          <DressedCat img={sheets["pet-layers.png"]} gear={sheets["closet.webp"]} key={JSON.stringify([close,storageKey,replay,pet?.id,clean])}
+          <DressedCat found={save.found} img={sheets["pet-layers.png"]} gear={sheets["closet.webp"]} key={JSON.stringify([close,storageKey,replay,pet?.id,clean])}
             storage={!clean&&pet?.id?storageKey+":wardrobe:"+pet.id:""} practice={replay?rehearsal:demo?sandbox:undefined} remember={replay?setRehearsal:setSandbox}
             fail={fail} done={()=>go("Room")} cat={pet?.cat??0} close={close} charged={!!pet?.fed} meal={notice==="Fed"} leaving={leaving} bag={!pet?.fed}>
           {close&&<div className={css.fade} style={{background:"rgba(15,29,58,.62745)"}}/>}

@@ -1,4 +1,13 @@
 {
+  "starts": [
+    0,
+    14,
+    25,
+    36,
+    48
+  ],
+  "tileHeight": 130,
+  "sheetHeight": 1430,
   "catalog": [
     {
       "name": "Park ranger",
@@ -71,6 +80,34 @@
       "h": 90
     },
     {
+      "name": "Santa hat",
+      "x": 16,
+      "y": -54,
+      "w": 182,
+      "h": 92
+    },
+    {
+      "name": "2027 headband",
+      "x": -1,
+      "y": -43,
+      "w": 184,
+      "h": 103
+    },
+    {
+      "name": "Funky party hat",
+      "x": 3,
+      "y": -67,
+      "w": 172,
+      "h": 116
+    },
+    {
+      "name": "Diamond ball cap",
+      "x": 10,
+      "y": -45,
+      "w": 147,
+      "h": 83
+    },
+    {
       "name": "Bookworm",
       "x": 32,
       "y": 33,
@@ -139,6 +176,13 @@
       "y": 43,
       "w": 124,
       "h": 29
+    },
+    {
+      "name": "Santa beard",
+      "x": 26,
+      "y": 84,
+      "w": 129,
+      "h": 71
     },
     {
       "name": "Paw bandana",
@@ -211,6 +255,13 @@
       "h": 63
     },
     {
+      "name": "Santa shirt",
+      "x": 20,
+      "y": 111,
+      "w": 142,
+      "h": 113
+    },
+    {
       "name": "Yarn ball",
       "x": -47,
       "y": 169,
@@ -279,6 +330,20 @@
       "y": 160,
       "w": 121,
       "h": 69
+    },
+    {
+      "name": "Santa sack",
+      "x": -50,
+      "y": 103,
+      "w": 113,
+      "h": 130
+    },
+    {
+      "name": "Mini Dinglehopper",
+      "x": -46,
+      "y": 126,
+      "w": 100,
+      "h": 107
     },
     {
       "name": "tab",
@@ -352,6 +417,10 @@
     "Stargazer",
     "Ribbon",
     "Pirate",
+    "Santa hat",
+    "2027 headband",
+    "Funky party hat",
+    "Diamond ball cap",
     "Bookworm",
     "Heart shades",
     "Star shades",
@@ -362,6 +431,7 @@
     "Monocle",
     "Snow goggles",
     "Pixel shades",
+    "Santa beard",
     "Paw bandana",
     "Bow tie",
     "Snow scarf",
@@ -372,6 +442,7 @@
     "Raincoat",
     "Field vest",
     "Flower lei",
+    "Santa shirt",
     "Yarn ball",
     "Windup mouse",
     "Feather wand",
@@ -382,6 +453,8 @@
     "Hideaway",
     "Scratch post",
     "Carrot plush",
+    "Santa sack",
+    "Mini Dinglehopper",
     "No hat",
     "No glasses",
     "No outfit",
