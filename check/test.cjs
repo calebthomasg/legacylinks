@@ -20,7 +20,7 @@ async function screen(name,view,w,h){
 const admin=await screen('owner','/inventory',1280,850), click=(p,name)=>p.getByText(name,{exact:true}).click();
 await admin.getByLabel("Inventory label").fill("Bench 02");
 await click(admin,"Register Dinglehopper");await click(admin,"Prepare for activation");
-let href=await admin.getByText("Open simulator →").getAttribute("href");
+let href=await admin.locator("article").filter({hasText:"Bench 02"}).getByText("Open simulator →").getAttribute("href");
 const sim=await screen('owner',href,1280,850);
 await click(sim,"Activate");
 const qr=sim.getByRole('img'), url=await sim.getByText("Open phone setup ↗").getAttribute("href");
