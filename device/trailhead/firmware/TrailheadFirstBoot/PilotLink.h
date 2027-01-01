@@ -79,11 +79,13 @@ static void screen(){
 }
 static void worker(void*){
   esp_http_client_config_t cfg={};
-  cfg.url="https://legacylinks-git-preview-simulator-0d6bf1-calebthomasgs-projects.vercel.app/api/dinglehopper/pilot";
+  cfg.url="https://sktylwlzmaraifoxtfeh.supabase.co/rest/v1/rpc/dh_pilot_unit";
   cfg.crt_bundle_attach=esp_crt_bundle_attach;cfg.timeout_ms=12000;cfg.disable_auto_redirect=true;cfg.buffer_size=4096;
   auto c=esp_http_client_init(&cfg);reply[0]=0;
   if(c){
     esp_http_client_set_method(c,HTTP_METHOD_POST);
+    // Public application key. The device secret is generated on the board and never compiled in.
+    esp_http_client_set_header(c,"apikey","sb_publishable_qH61z1h1gNH0vogBppLVcw_vqdXtUho");
     esp_http_client_set_header(c,"Content-Type","application/json");
     esp_http_client_set_header(c,"Accept-Encoding","identity");
     int n=strlen(body);

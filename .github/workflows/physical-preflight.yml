@@ -47,6 +47,17 @@ jobs:
           "$RUNNER_TEMP/petopia-adoption-test"
           g++ -std=c++11 -Wall -Wextra -Werror tests/test-screen-power.cpp -o "$RUNNER_TEMP/screen-power-test"
           "$RUNNER_TEMP/screen-power-test"
+          python3 - <<'PY'
+          import json,secrets,urllib.request,re
+          src=open('firmware/TrailheadFirstBoot/PilotLink.h').read()
+          key=re.search(r'"apikey","(sb_publishable_[a-zA-Z0-9_-]+)"',src)[1]
+          endpoint=re.search(r'cfg.url="(https://[^"]+)"',src)[1]
+          body=json.dumps(dict(device_key=secrets.token_hex(32),ticket=secrets.token_hex(16),pin='00000000',proof='',progress='')).encode()
+          req=urllib.request.Request(endpoint,data=body,headers={'Content-Type':'application/json','User-Agent':'Trailhead/0.1.51','Accept-Encoding':'identity','apikey':key})
+          with urllib.request.urlopen(req,timeout=25) as r:
+              assert r.url==endpoint and r.status==200 and json.load(r)=={'state':'waiting'}
+              print('Device handshake passed')
+          PY
           sh tools/build.sh
           cp rebuilt/TrailheadFirstBoot.ino.bin "$RUNNER_TEMP/trailhead-0.1.51-app.bin"
           cd "$RUNNER_TEMP"
