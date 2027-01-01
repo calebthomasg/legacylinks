@@ -1,0 +1,17 @@
+name: Test registration and activation
+on:
+  push:
+    branches: [verify/dinglehopper-registration]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise game with disposable accounts on runner-local PostgreSQL
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          cat check/setup.sql supabase/migrations/20261228000200_simulator_pairing.sql supabase/migrations/20261228000300_simulator_pet_sync.sql supabase/migrations/20261228000400_simulator_devices.sql supabase/migrations/20261228000500_simulator_parent_controls.sql supabase/migrations/20270101000100_simulator_pet_ownership.sql supabase/migrations/20270101000200_simulator_pet_passport.sql supabase/migrations/20270101192000_sim_pet_engine.sql supabase/migrations/20270101200000_sim_passport_distance.sql supabase/migrations/20270101210000_sim_pet_home.sql supabase/migrations/20270101230000_petopia_invitations.sql check/before.sql supabase/migrations/20270102000000_sim_account_ownership.sql supabase/migrations/20270102010000_sim_family_assignment.sql supabase/migrations/20270102020000_sim_registration.sql check/test.sql | sudo -u postgres psql -1 -X -v ON_ERROR_STOP=1
+
