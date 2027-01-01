@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [{
         source: "/firmware/trailhead/test.json",
+        has: [{ type: "header" as const, key: "user-agent", value: "Trailhead/0[.]1[.]50" }],
+        destination: "/firmware/trailhead/pilot54.json",
+      }, {
+        source: "/firmware/trailhead/test.json",
         has: [{ type: "header" as const, key: "user-agent", value: "Trailhead/0[.]1[.]52" }],
         destination: "/firmware/trailhead/pilot53.json",
       }],

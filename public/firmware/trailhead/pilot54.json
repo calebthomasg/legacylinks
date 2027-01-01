@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "channel": "test",
+  "release": {
+    "version": "0.1.54",
+    "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
+    "layout": "trailhead-16m-ota4m-v1",
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.54/trailhead-0.1.54-app.bin",
+    "size": 4165008,
+    "sha256": "fcd15c65854aaa9e5f88708eca9c1f37af19f0aa410c2adae6c987717e1cea3d",
+    "notes": "Second Dinglehopper only. Start fresh with family activation and Petopia Home."
+  }
+}
