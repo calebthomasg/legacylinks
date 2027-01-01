@@ -1,0 +1,15 @@
+name: Test real device protocol in isolated PostgreSQL
+on:
+  push:
+    branches: [verify/physical-pilot-storage]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          sudo systemctl start postgresql
+          cat check/setup.sql check/pilot.sql | sudo -u postgres psql -1 -X -v ON_ERROR_STOP=1
