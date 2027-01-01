@@ -19,8 +19,8 @@ static unsigned coat, pattern, nose, eye;
 // Version 1 stores the four trait indices in the order of the tables above.
 static void restoreCat() {
   uint8_t data[5];
-  if (prefs.getBytesLength("petCat") != sizeof(data) ||
-      prefs.getBytes("petCat", data, sizeof(data)) != sizeof(data)) return;
+  if (prefs.getBytesLength("ownCat1") != sizeof(data) ||
+      prefs.getBytes("ownCat1", data, sizeof(data)) != sizeof(data)) return;
   if (data[0] != 1 || data[1] >= sizeof(coats)/sizeof(*coats) ||
       data[2] >= sizeof(patterns)/sizeof(*patterns) ||
       data[3] >= sizeof(noses)/sizeof(*noses) || data[4] >= sizeof(eyes)/sizeof(*eyes)) return;
@@ -32,7 +32,7 @@ static void restoreCat() {
 
 static void saveCat(lv_event_t *event) {
   const uint8_t data[] = {1, uint8_t(coat), uint8_t(pattern), uint8_t(nose), uint8_t(eye)};
-  bool saved = prefs.putBytes("petCat", data, sizeof(data)) == sizeof(data);
+  bool saved = prefs.putBytes("ownCat1", data, sizeof(data)) == sizeof(data);
   auto *caption = lv_obj_get_child(lv_event_get_current_target(event), 0);
   lv_label_set_text(caption, saved ? "Cat saved" : "Retry save");
 }

@@ -14,6 +14,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libcjson1 libssl-dev
           cd device/trailhead
+          python3 tests/test-first-owner.py
           python3 tests/run-network-tests.py
           python3 tests/run-ota-tests.py
           python3 tests/run-cloud-tests.py

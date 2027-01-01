@@ -7,7 +7,7 @@ namespace petopia {
 constexpr int displaySize = 480;
 constexpr size_t sceneSize = displaySize * displaySize * sizeof(lv_color_t);
 static_assert(sizeof(lv_color_t) == 2, "Petopia scenes use RGB565");
-constexpr char starterKey[] = "starterPet";
+constexpr char starterKey[] = "ownStarter1";
 static StarterAdoption adoption;
 static bool replayingIntro = false;
 static void showEntryMenu();
@@ -573,12 +573,7 @@ static void showEntryMenu() {
   lv_obj_set_style_text_font(heading, &lv_font_montserrat_24, 0);
   lv_obj_set_style_text_color(heading, blue(), 0);
   control(root, prefs.getBytesLength(starterKey) ? "Continue" : "Start Game",
-          117, 162, 246, [](lv_event_t *) { continueGame(); }, 0x087d70);
-  auto *dev = message(root, "Developer Mode", 80, 239, 320);
-  lv_obj_set_style_text_color(dev, blue(), 0);
-  control(root, "Replay Intro", 117, 270, 246, [](lv_event_t *) { startIntro(true); });
-  auto *note = message(root, "Replay won't change your save.", 80, 335, 320);
-  lv_obj_set_style_text_color(note, blue(), 0);
+          117, 208, 246, [](lv_event_t *) { continueGame(); }, 0x087d70);
   addBack();
 }
 

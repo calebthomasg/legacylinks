@@ -177,7 +177,7 @@ static double boxBearing(const Box &box){
   const double x=(box.longitude-gpsDiagnostic.longitudeDegrees)*cos((box.latitude+lat)*(PI/360.0));
   return fmod(atan2(x,y)*180.0/PI+360.0,360.0);
 }
-static uint8_t foundFlags(){return prefs.getUChar("fieldFinds",0);}
+static uint8_t foundFlags(){return prefs.getUChar("ownFinds1",0);}
 constexpr uint32_t autoScanGapMs=240, autoScanWindowMs=650;
 static int scanningBox=-1;
 static uint32_t lastAutoScanAt=0, scanNoticeAt=0;
@@ -223,7 +223,7 @@ static void scanned(const char *value,const char *status){
   }
   const auto flags=foundFlags();
   const uint8_t updated=flags|(1u<<active);
-  if(updated!=flags&&prefs.putUChar("fieldFinds",updated)!=1){
+  if(updated!=flags&&prefs.putUChar("ownFinds1",updated)!=1){
     scanNotice("Find could not be saved. Tap again.");
     return;
   }
@@ -854,7 +854,7 @@ static void draw(View next){
     navLabel("Tap to find",123,320,&nav_row);
     navLabel("When you reach the Treasure Box, hold the NFC reader flat against its tag until the find appears.",177,304,&nav_text);
     navAction("Got it",310,[](lv_event_t*){
-      prefs.putUChar("fieldNfcIntro",1);
+      prefs.putUChar("ownNfcIntro1",1);
       animateBottom=true;
       draw(View::Map);
     });
@@ -926,7 +926,7 @@ static void draw(View next){
       auto *begin=navAction("Begin Adventure",243,[](lv_event_t*){
         active=selected;follow=true;scale=region==&streetsRegion?16384:240;message[0]=0;animateBottom=true;
         lastAutoScanAt=millis()-autoScanGapMs;
-        draw(prefs.getUChar("fieldNfcIntro",0)?View::Map:View::NFCIntro);
+        draw(prefs.getUChar("ownNfcIntro1",0)?View::Map:View::NFCIntro);
       },289);
       lv_obj_set_style_radius(begin,4,0);
       lv_obj_set_style_bg_opa(begin,LV_OPA_COVER,0);
