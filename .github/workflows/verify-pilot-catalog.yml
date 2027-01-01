@@ -1,0 +1,42 @@
+name: Verify pilot catalog and download
+on:
+  push:
+    branches: [verify/wifi-catalog-53]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check both firmware paths
+        run: |
+          python3 - <<'PY'
+          import http.client,hashlib,json,time
+          def get(path,version):
+              c=http.client.HTTPSConnection('legacylinks-ccjq88bup-calebthomasgs-projects.vercel.app',timeout=25)
+              c.request('GET',path,headers={'User-Agent':'Trailhead/'+version,'Accept-Encoding':'identity','Cache-Control':'no-cache'})
+              r=c.getresponse()
+              data=r.read()
+              print(version,r.status,len(data),r.getheader('Content-Length'),r.getheader('Cache-Control'),flush=True)
+              c.close()
+              assert r.status==200 and str(len(data))==r.getheader('Content-Length')
+              return data
+          for attempt in range(22):
+              try:
+                  for agent,expected in [('0.1.52','0.1.53'),('0.1.50','0.1.50'),('0.1.49','0.1.50'),('0.1.52','0.1.53')]:
+                      data=get('/firmware/trailhead/test.json',agent)
+                      assert len(data)<4097
+                      r=json.loads(data)['release']
+                      print('catalog',agent,r['version'],flush=True)
+                      assert r['version']==expected
+                  path='/firmware/trailhead/releases/0.1.53/trailhead-0.1.53-app.bin'
+                  assert r['url']=='https://www.legacylinks.io'+path
+                  image=get(path,'0.1.52')
+                  assert len(image)==r['size']==4165056 and image[0]==233
+                  assert hashlib.sha256(image).hexdigest()==r['sha256']=='a2ab551a9c6cd2ef258fa24452be52b256f2b5868c57a1ef231730adc951be36'
+                  print('Firmware delivery passed')
+                  break
+              except Exception:
+                  if attempt==21: raise
+                  time.sleep(7)
+          PY
