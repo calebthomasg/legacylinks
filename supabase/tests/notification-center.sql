@@ -39,7 +39,18 @@ create table notification_test.mutes (
  recipient uuid references nav_fixture.users on delete cascade,
  scope text, primary key(recipient,scope)
 );
-create function notification_test.emit(target uuid, actor uuid, section text, action_name text, item uuid)
+-- The Realtime payload contains only the viewer's own ID and a revision.
+create table nav_fixture.inbox_revisions (
+ recipient uuid primary key references nav_fixture.users on delete cascade,
+ revision bigint not null
+);
+alter table nav_fixture.inbox_revisions enable row level security;
+revoke all on nav_fixture.inbox_revisions from public, anon, authenticated;
+grant select on nav_fixture.inbox_revisions to authenticated;
+create policy own_revision on nav_fixture.inbox_revisions for select to authenticated using (recipient=(select nav_fixture.uid()));
+
+
+create function notification_test.emit(target uuid, actor uuid, section text, action_name text, item uuid, occurred timestamptz default clock_timestamp())
 returns void language plpgsql set search_path='' as $$
 declare prior uuid[];
 begin
@@ -52,8 +63,10 @@ begin
       and kind=action_name and not opened and happened>now()-interval '1 day' order by id desc limit 1
    ) returning actors into prior;
  end if;
- insert into notification_test.events(recipient,actors,area,kind,subject)
- values(target,array_prepend(actor,array_remove(coalesce(prior,'{}'),actor)),section,action_name,item);
+ insert into notification_test.events(recipient,actors,area,kind,subject,happened)
+ values(target,array_prepend(actor,array_remove(coalesce(prior,'{}'),actor)),section,action_name,item,coalesce(occurred,clock_timestamp()));
+ insert into nav_fixture.inbox_revisions as r values(target,1)
+ on conflict(recipient) do update set revision=r.revision+1;
 end $$;
 
 create function notification_test.capture() returns trigger language plpgsql security definer set search_path='' as $$
@@ -81,7 +94,7 @@ begin
      for target in select user_id from nav_fixture.chat_thread_members where thread_id=new.thread_id and left_at is null and user_id<>new.sender_user_id
        and coalesce(message_alerts,true) and (muted_at is null or muted_until<=now()) order by user_id
      loop
-       perform notification_test.emit(target,new.sender_user_id,'family-chat','message',new.thread_id);
+       perform notification_test.emit(target,new.sender_user_id,'family-chat','message',new.thread_id,new.created_at);
      end loop;
    end if;
  when 'chat_message_reactions' then
@@ -258,6 +271,18 @@ insert into nav_fixture.chat_read_positions(thread_id,user_id,read_through) valu
 if nav_fixture.notification_center()->>'fresh'<>'1' then raise exception 'chat'; end if;
 insert into nav_fixture.family_connection_requests(id,recipient_user_id,requester_user_id,status) values(y,a,b,'pending');
 if nav_fixture.notification_center()->>'tree'<>'1' then raise exception 'family'; end if;
+insert into nav_fixture.home_feed_likes(post_id,user_id) values(x,b),(x,b);
+if nav_fixture.notification_center()->>'home'<>'2' then raise exception 'reaction grouping'; end if;
+result:=nav_fixture.notification_center('list',filter_area=>'home',only_unread=>true,page_size=>1);
+if jsonb_array_length(result->'items')<>1 then raise exception 'page size'; end if;
+perform nav_fixture.notification_center('read',(result->'items'->0->>'id')::bigint);
+if nav_fixture.notification_center()->>'home'<>'1' then raise exception 'read'; end if;
+perform nav_fixture.notification_center('unread',(result->'items'->0->>'id')::bigint);
+perform nav_fixture.notification_center('mute_item',(result->'items'->0->>'id')::bigint);
+insert into nav_fixture.home_feed_comments(post_id,author_id) values(x,b);
+if nav_fixture.notification_center()->>'home'<>'2' then raise exception 'muted post'; end if;
+perform nav_fixture.notification_center('delete',(result->'items'->0->>'id')::bigint);
+if nav_fixture.notification_center()->>'home'<>'1' then raise exception 'delete'; end if;
 end $$;
 select 'passed' as tests;
 rollback;

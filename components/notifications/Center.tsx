@@ -99,7 +99,7 @@ export default function Center({full=false,close,demo=false}:{full?:boolean;clos
     setBox(inbox);setReady(true);setError("");
     if(inbox.fresh && !document.hidden && !area && !unread){
       const result=await client.rpc("notification_center",{command:"seen",item_id:inbox.watermark});
-      if(!result.error)window.dispatchEvent(new Event(signal));
+      if(!result.error&&current)window.dispatchEvent(new Event(signal));
     }
     const names=await peopleFor(inbox.items);
     if(current)setPeople(names);
@@ -107,9 +107,10 @@ export default function Center({full=false,close,demo=false}:{full?:boolean;clos
    function refresh(){if(!document.hidden)void load().catch(()=>{if(current)setError("Couldn’t load notifications. Please try again.");});}
    refresh();
    document.addEventListener("visibilitychange",refresh);
+   if(full)window.addEventListener(signal,refresh);
    const timer=setInterval(refresh,30000);
-   return ()=>{current=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
- },[area,unread,limit,version,demo,example,setExample]);
+   return ()=>{current=false;window.removeEventListener(signal,refresh);clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+ },[area,unread,limit,version,demo,example,setExample,full]);
  const data=demo?example:box;
  const list=(data?.items??[]).filter(n=>(!area||area===n.area)&&(!unread||!n.opened));
  async function act(command:string,id?:number,key?:string){

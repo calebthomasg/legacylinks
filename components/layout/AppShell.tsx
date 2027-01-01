@@ -25,6 +25,7 @@ export default function AppShell({active,demoNotifications=false,userEmail,userN
   const preview:Counts={fresh:example?.fresh??6};
   if(demoNotifications)for(const n of example?.items??[])if(!n.opened)preview[n.area]=(preview[n.area]||0)+1;
   const counts=demoNotifications?preview:live;
+  if(demoNotifications&&example)preview["family-chat"]=1+example.items.filter(n=>n.area==="family-chat"&&n.kind!=="message"&&!n.opened).length;
   const bell=<Bell count={counts.fresh??0} open={open} toggle={()=>{
     if(!open&&demoNotifications)setExample(prev=>({...prev??sample(),fresh:0}));
     setOpen(v=>!v);
@@ -171,6 +172,8 @@ function useNavigationCounts(userEmail: string|null|undefined) {
     }
 
     const channel = supabase.channel("family-chat-navigation-unread")
+      .on("postgres_changes", { schema: "public", table: "inbox_revisions", event: "INSERT" }, scheduleRefresh)
+      .on("postgres_changes", { schema: "public", table: "inbox_revisions", event: "UPDATE" }, scheduleRefresh)
       .on("postgres_changes", { schema: "public", table: "chat_messages", event: "*" }, scheduleRefresh)
       .on("postgres_changes", { schema: "public", table: "chat_thread_members", event: "*" }, scheduleRefresh)
       .subscribe((status) => { if (status === "SUBSCRIBED") scheduleRefresh(); });

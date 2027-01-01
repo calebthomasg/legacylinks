@@ -14,7 +14,18 @@ create table notification_private.mutes (
  recipient uuid references auth.users on delete cascade,
  scope text, primary key(recipient,scope)
 );
-create function notification_private.emit(target uuid, actor uuid, section text, action_name text, item uuid)
+-- The Realtime payload contains only the viewer's own ID and a revision.
+create table public.inbox_revisions (
+ recipient uuid primary key references auth.users on delete cascade,
+ revision bigint not null
+);
+alter table public.inbox_revisions enable row level security;
+revoke all on public.inbox_revisions from public, anon, authenticated;
+grant select on public.inbox_revisions to authenticated;
+create policy own_revision on public.inbox_revisions for select to authenticated using (recipient=(select auth.uid()));
+alter publication supabase_realtime add table public.inbox_revisions;
+
+create function notification_private.emit(target uuid, actor uuid, section text, action_name text, item uuid, occurred timestamptz default clock_timestamp())
 returns void language plpgsql set search_path='' as $$
 declare prior uuid[];
 begin
@@ -27,8 +38,10 @@ begin
       and kind=action_name and not opened and happened>now()-interval '1 day' order by id desc limit 1
    ) returning actors into prior;
  end if;
- insert into notification_private.events(recipient,actors,area,kind,subject)
- values(target,array_prepend(actor,array_remove(coalesce(prior,'{}'),actor)),section,action_name,item);
+ insert into notification_private.events(recipient,actors,area,kind,subject,happened)
+ values(target,array_prepend(actor,array_remove(coalesce(prior,'{}'),actor)),section,action_name,item,coalesce(occurred,clock_timestamp()));
+ insert into public.inbox_revisions as r values(target,1)
+ on conflict(recipient) do update set revision=r.revision+1;
 end $$;
 
 create function notification_private.capture() returns trigger language plpgsql security definer set search_path='' as $$
@@ -56,7 +69,7 @@ begin
      for target in select user_id from public.chat_thread_members where thread_id=new.thread_id and left_at is null and user_id<>new.sender_user_id
        and coalesce(message_alerts,true) and (muted_at is null or muted_until<=now()) order by user_id
      loop
-       perform notification_private.emit(target,new.sender_user_id,'family-chat','message',new.thread_id);
+       perform notification_private.emit(target,new.sender_user_id,'family-chat','message',new.thread_id,new.created_at);
      end loop;
    end if;
  when 'chat_message_reactions' then

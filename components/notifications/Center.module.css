@@ -2,7 +2,7 @@
 .bell:hover,.bell[aria-expanded=true]{background:#d9eefb;color:#125881}
 .bell span{position:absolute;right:-4px;top:-4px;background:var(--brand-coral);color:#162c40;font-size:11px;font-weight:800;min-width:19px;line-height:19px;padding:0 4px;border-radius:20px;box-shadow:0 0 0 2px white}
 .panel,.full{background:white;color:#142e42;border-radius:16px;border:1px solid #1831491a;font-size:15px;line-height:1.35;padding:0 9px 12px;outline:none}
-.panel{position:fixed;right:16px;top:70px;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 92px);overflow-y:auto;overscroll-behavior:contain;z-index:95;box-shadow:0 10px 36px #102f4a26}
+.panel{position:fixed;right:16px;top:70px;width:min(390px,calc(100% - 32px));max-height:calc(100dvh - 92px);overflow-y:auto;overscroll-behavior:contain;z-index:95;box-shadow:0 10px 36px #102f4a26}
 .full{max-width:760px;margin:28px auto;padding:6px 18px 24px}
 .head{position:sticky;top:0;z-index:2;background:white;padding:15px 9px 10px;border-bottom:1px solid #e7edf0}
 .full .head{top:64px}
@@ -31,7 +31,7 @@
 .dot:after{content:"";width:10px;height:10px;border-radius:50%;background:#1075ab}
 .row[data-read=true] .dot:after{background:transparent;border:1px solid #b4bdc4}
 .more{font-size:12px;padding:8px;color:#415f73}
-@media(hover:hover){.row:not(:hover,:focus-within) .more:not([aria-expanded=true]){opacity:0}}
+@media(hover:hover){.row:not(:hover,:focus-within) .more:not([aria-expanded=true]){opacity:.6}}
 .actions{display:grid;padding:5px;margin:0 4px 6px;background:white;border:1px solid #dce4ea;box-shadow:0 4px 18px #12344a12;border-radius:12px}
 .actions button,.actions a,.prefs button{text-align:left;padding:10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px}
 .row:hover,.actions a:hover,.actions button:hover,.head button:hover,.older{background:#f0f5f7}
@@ -40,4 +40,4 @@
 .prefs label{padding:12px 0;border-bottom:1px solid #e7edf0;cursor:pointer;font-weight:600}
 .prefs input{width:19px;height:19px;accent-color:#156955}
 @media(max-width:1023px){.panel{top:78px}.full{margin:10px auto;padding:0 6px 14px}.full .head{top:77px}.full h1{font-size:22px}}
-@media(max-width:400px){.panel{width:calc(100vw - 12px);right:6px}.row{font-size:14px}.avatar{width:40px;height:40px}.tabs button{padding:8px}}
+@media(max-width:400px){.panel{width:calc(100% - 12px);right:6px}.row{font-size:14px}.avatar{width:40px;height:40px}.tabs button{padding:8px}}
