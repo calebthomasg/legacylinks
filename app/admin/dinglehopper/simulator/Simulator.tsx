@@ -1,7 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
-import {usePassports} from "@/components/dashboard/PetPassport";
+import {useMileage} from "./mileage";
+import {milesText,usePassports} from "@/components/dashboard/PetPassport";
 import DressedCat,{Dialogue,Label} from "./DressedCat";
 import DeviceGame,{copyPet,mergeDevice,type DeviceSave} from "./DeviceGame";
 import base from "./firmware/baseline.json";
@@ -157,11 +158,6 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     const timer=setInterval(()=>time(new Date()),10000);
     return ()=>{clearTimeout(init);clearInterval(timer);};
   },[demo,storageKey,clean,accountKey,legacy,trail,lost,petStart]);
-  useEffect(()=>{
-    if(!allowWalk || paused || !walking || screen!=="Walk" || !fix || !distance) return;
-    const timer=setTimeout(()=>move(x=>Math.max(0,x-12)),120);
-    return ()=>clearTimeout(timer);
-  },[allowWalk,paused,walking,screen,fix,distance]);
   function persist(next:Save,reset=false) {
     try{
       if(!demo&&!clean){
@@ -234,7 +230,23 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[reason,allowPet,allowWalk,ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
   const records=usePassports(!!save.pet?.id&&!!ticket&&allowPet&&!demo&&!replay&&connected&&!paused);
-  const passport=save.pet?.id&&records[save.pet.id]?.trail===trail?records[save.pet.id]:null;
+  const origin=save.pet?.id&&records[save.pet.id]?.trail===trail?records[save.pet.id]:null;
+  const moving=allowWalk&&!paused&&walking&&screen==="Walk"&&fix&&distance>0&&!lost&&ready;
+  const mileage=useMileage({scope:storageKey,pet:save.pet?.id,ticket,trail,online:connected,
+    enabled:ready&&allowPet&&allowWalk&&!paused&&!demo&&!clean&&!blocked&&!fail&&!lost,
+    active:moving,cloud:origin?.meters??0});
+  const passport=origin?{...origin,meters:mileage.meters}:null;
+  const addDistance=mileage.step;
+  useEffect(()=>{
+    if(!moving)return;
+    const timer=setTimeout(()=>{
+      const step=Math.min(12,distance);
+      addDistance(step);
+      move(distance-step);
+      if(distance===step)walk(false);
+    },120);
+    return ()=>clearTimeout(timer);
+  },[moving,distance,addDistance]);
   const pendingPet=!!save.pet&&!save.pet.id;
   const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
@@ -293,6 +305,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   }
   function checkIn(){
     if(!allowWalk||lost)return;
+    if(mileage.temporary){say("Practice miles only");return;}
     const result=scan(fix,distance,matching,save.found);
     if(result){say(result);return;}
     if(persist({...save,found:true}))go("Found");
@@ -375,7 +388,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Walk":return panel("The Lost Scout",<>
         <div className={css.compass}><span style={{transform:"rotate("+(45-heading)+"deg)"}}>▲</span></div>
         <b>{notice||status}</b>
-        {!fix?action("Restore GPS",()=>gps(true)):distance>10?action(walking?"Pause":"Walk route",()=>{say("");walk(!walking);}):action("Scan tag",checkIn)}
+        {!fix?action("Restore GPS",()=>gps(true)):distance>10||walking?action(walking?"Pause":"Walk route",()=>{say("");walk(!walking);}):action("Scan tag",checkIn)}
         </>,"Trailhead");
       case "Found":return panel("You found it!",<><strong className={css.star}>★</strong>The Lost Scout<b>Discovery recorded</b>{action("Done",()=>go("Home"))}</>,"Trailhead");
       case "Settings":return panel("Settings",<>{action("Wi-Fi",()=>go("Wi-Fi"))}{action("Firmware Updates",()=>go("Updates"))}{action("Diagnostics",()=>go("Sensors"))}
@@ -446,7 +459,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
           <strong>Petopia · Device test</strong>
           <div>Firmware v{base.version} · 480 × 480 · LVGL</div>
           {source.sha!==base.sha&&<div role="alert">This test uses its own pinned artwork. A rebuild is needed for newer firmware.</div>}
-          {screen==="Firmware"&&engine?.cloud?<><p>{clean?"Read-only cloud restore":"Playing with your LegacyLink save"} · Shared engine</p><div><button onClick={()=>go("Petopia")}>Exit game</button></div></>:screen==="Firmware"?<>
+          {screen==="Firmware"&&engine?.cloud?<><p>{mileage.temporary?"Practice miles · Distance is temporary":clean?"Read-only cloud restore":"Playing with your LegacyLink save"} · Shared engine</p><div><button onClick={()=>go("Petopia")}>Exit game</button></div></>:screen==="Firmware"?<>
             <p>{testName} · Temporary save. Restart keeps this session. Leaving discards it.</p>
             <div><button onClick={()=>runDevice("restart")}>Restart test</button><button onClick={()=>go("Petopia")}>Exit test</button></div>
           </>:<>
@@ -477,6 +490,14 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         </div>
         {allowPet&&<p>{replay?"Practice session · No pet changes saved":save.pet?save.pet.name+(save.pet.fed?" · Charged":" · Snack available"):"Practice shortcuts leave saved pets alone."}</p>}
         {allowWalk&&<><h2>The Lost Scout</h2>
+        {save.pet?.id&&allowPet&&<div className="my-2 text-sm">
+          <b>{save.pet.name} · {milesText(mileage.meters)} mi traveled</b>
+          <p>{mileage.temporary?"Practice miles only · Not saved":mileage.status||"Walk route adds distance to this simulator pet."}</p>
+          {!managed&&!clean&&<div className={css.grid}>
+            {mileage.temporary?<><button onClick={()=>{walk(false);mileage.test(16093);}}>Near 10 miles</button><button onClick={()=>{walk(false);mileage.test(null);}}>End practice</button></>:
+              <button onClick={()=>{walk(false);mileage.test(0);}}>Practice miles</button>}
+          </div>}
+        </div>}
         {slider("Distance to box",distance,966," m",v=>{say("");walk(false);move(v);})}
         {slider("Heading",heading,359,"°",turn)}
         <div className={css.grid}>

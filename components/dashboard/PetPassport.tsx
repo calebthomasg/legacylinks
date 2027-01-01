@@ -2,7 +2,11 @@
 import {useId,useState,useRef,useEffect} from "react";
 import {createClient} from "@/utils/supabase/client";
 
-export type Passport={number:string;adopted:string;days:number;trail:string;discovery:string|null};
+export type Passport={number:string;adopted:string;days:number;trail:string;meters?:number;discovery:string|null};
+export function milesText(meters:number){
+ const hundredths=Math.round(meters*100000/1609344);
+ return ((hundredths===1000&&meters<16094?999:hundredths)/100).toFixed(2);
+}
 export function shortDate(value:string){
  return new Date(value+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 }
@@ -12,7 +16,7 @@ export function usePassports(enabled:boolean){
    if(!enabled)return;
    let alive=true;
    const refresh=async()=>{
-     const {data,error}=await createClient().rpc("sim_pet_records");
+     const {data,error}=await createClient().rpc("sim_passports_v2");
      if(alive)set(error?{}:data??{});
    };
    void refresh();
@@ -33,6 +37,9 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
  const move=(n:number)=>set(i=>(i+n+3)%3);
  const tile=cat;
  const found=!!record.discovery;
+ const miles=milesText(record.meters??0);
+ const earned=(record.meters??0)>=16094;
+ const count=1+Number(earned)+Number(found);
  const age=record.days===0?"Today":record.days===1?"1 day":record.days+" days";
  const title=["Pet passport","Travel log","My badges"][page];
  const portrait=(x:number,y:number,size:number)=><svg x={x} y={y} width={size} height={size} viewBox={[tile*240,0,240,240].join(" ")} overflow="hidden">
@@ -99,18 +106,18 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
        <text x="100" y="139">{found?"North Shore Trail":"Explore Trailhead"}</text>
        <path d="M46 148H154" stroke="#dcd8c9"/>
        <text x="100" y="163">{record.discovery?shortDate(record.discovery):"Find a treasure box"}</text>
-       <text x="100" y="179" fontSize="9" fill="#296369">Miles not tracked</text>
+       <text x="100" y="179" fontSize="9" fill="#296369">{miles} mi traveled</text>
      </>}
      {page===2&&<>
        <text fontSize="11" letterSpacing="1.6"><textPath href={"#"+id+"curve"} startOffset="50%">MY BADGES</textPath></text>
        <g transform="translate(50 86) rotate(-14)"><circle cx="0" cy="0" r="22" fill="#f97370" /><circle cx="0" cy="0" r="20" fill="#fff9eb" /><circle cx="0" cy="0" r="18.5" fill="#f97370" /><path fill="#fff9eb" d="M-9 6 Q0 -11 9 6 Q12 14 3 11 Q0 10 -3 11 Q-12 14 -9 6" /><circle cx="-10" cy="-3" r="3.25" fill="#fff9eb" /><circle cx="-4" cy="-9" r="3.25" fill="#fff9eb" /><circle cx="4" cy="-9" r="3.25" fill="#fff9eb" /><circle cx="10" cy="-3" r="3.25" fill="#fff9eb" /></g>
-       <g opacity=".32"><g transform="translate(100 62) rotate(5)"><circle cx="0" cy="0" r="22" fill="#158c81" /><circle cx="0" cy="0" r="20" fill="#fff9eb" /><circle cx="0" cy="0" r="18.5" fill="#158c81" /><path fill="#fff9eb" d="M-16 9L-5 -11L3 1L8 -6L16 9Z" /></g></g>
+       <g opacity={earned?1:.32}><g transform="translate(100 62) rotate(5)"><circle cx="0" cy="0" r="22" fill="#158c81" /><circle cx="0" cy="0" r="20" fill="#fff9eb" /><circle cx="0" cy="0" r="18.5" fill="#158c81" /><path fill="#fff9eb" d="M-16 9L-5 -11L3 1L8 -6L16 9Z" /></g></g>
        <g opacity={found?1:.3}><g transform="translate(150 86) rotate(14)"><circle cx="0" cy="0" r="22" fill="#356ec2" /><circle cx="0" cy="0" r="20" fill="#fff9eb" /><circle cx="0" cy="0" r="18.5" fill="#356ec2" /><path fill="#fff9eb" d="M-13 -3V-6Q-13 -10 -9 -10H9Q13 -10 13 -6V-3H2V1H-2V-3Z M-13 -1H-4V3H4V-1H13V10H-13Z" /></g></g>
        <g fontSize="9.5"><text x="50" y="120">Adopted</text><text x="100" y="96">10 miles</text><text x="150" y="120">First find</text></g>
        <path fill="#ffcd30" d="M100 102Q100 112 108 112Q100 112 100 121Q100 112 92 112Q100 112 100 102"/>
-       <text x="100" y="146" fontSize="18">{found?"2 badges":"1 badge"}</text>
-       <text x="100" y="164" fontSize="10">{found?"10 miles · Locked":"Next up · First find"}</text>
-       <rect x="62" y="173" width="76" height="4" fill="#d3e6df"/><rect x="62" y="173" width={76*(found?2:1)/3} height="4" fill="#36bfaf"/>
+       <text x="100" y="146" fontSize="18">{count===1?"1 badge":count+" badges"}</text>
+       <text x="100" y="164" fontSize="10">{earned?(found?"10 miles earned":"Next up · First find"):miles+" / 10 miles"}</text>
+       <rect x="62" y="173" width="76" height="4" fill="#d3e6df"/><rect x="62" y="173" width={76*count/3} height="4" fill="#36bfaf"/>
      </>}
      {[0,1,2].map(i=><circle key={i} cx={(close?76:89)+i*11} cy="188" r={i===page?3:2.4} fill={i===page?"#0a264f":"#b5c3c5"}/>)}
      {close&&<path d="M109 186l5 4 5-4" fill="none" stroke="#0a264f" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}

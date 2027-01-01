@@ -41,6 +41,10 @@ export function smoke(module,pack){
      tap(438,240);assert.equal(api.passportPage(),2);snapshot();
      tap(438,240);assert.equal(api.passportPage(),3);snapshot();
      panel.passport({...info,discovery:null});advance(400);snapshot();
+     panel.passport({...info,meters:16093});advance(400);snapshot();
+     panel.passport({...info,meters:16094});advance(400);snapshot();
+     tap(42,240);assert.equal(api.passportPage(),2);snapshot();
+     assert.deepEqual(frames.slice(expected.length),["ce10a3fe","84fa5d78","85329544","823fb243","03d2e9cd","5d8579cf","5059bb86"]);
      console.log("Petopia passport frames",frames.splice(expected.length).join(" "));
      tap(270,451);assert.equal(api.passportPage(),0);
      panel.passport(info,true);advance(100);assert.equal(api.passportPage(),1);

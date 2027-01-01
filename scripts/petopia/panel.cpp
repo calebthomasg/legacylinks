@@ -100,7 +100,7 @@ static void input(lv_indev_drv_t*,lv_indev_data_t *d){
 }
 extern "C" {
 char *passportBuffer(){return reinterpret_cast<char*>(&petopia::passport::info);}
-void passportUpdate(int days,int open){petopia::passport::update(days,open);}
+void passportUpdate(int days,int open,uint32_t meters){petopia::passport::update(days,open,meters);}
 int passportPage(){return petopia::passport::page;}
 void passportMove(int delta){petopia::passport::navigate(delta);}
 uint8_t *packBuffer(){return petopia::pack;}

@@ -1,4 +1,5 @@
 #pragma once
+#include "TravelMiles.h"
 // Include after PetopiaFirstVisit. No network, clock, account or storage dependencies.
 namespace petopia::passport {
 #include "passport-art.inc"
@@ -6,6 +7,7 @@ struct Info {
   char number[32],adopted[32],discovery[32];
 };
 static Info info{};
+static uint32_t meters=0;
 static int days=0,page=0;
 static lv_obj_t *button=nullptr;
 static constexpr uint32_t ink=0x0a264f,paper=0xfff9eb;
@@ -55,6 +57,10 @@ static void show(int next){
   auto *root=lv_scr_act();
   lv_obj_set_style_bg_color(root,lv_color_hex(paper),0);
   const bool found=info.discovery[0];
+  const bool earned=travel::tenMiles(meters);
+  const auto miles=travel::hundredths(meters);
+  char mileage[32];
+  lv_snprintf(mileage,sizeof mileage,"%u.%02u",unsigned(miles/100),unsigned(miles%100));
   const auto &pet=adoption.pet();
   if(page<3){
     if(page==1)art(coverArt,0,0,480);else art(logArt,0,0,480);
@@ -76,21 +82,27 @@ static void show(int next){
     }else{
       label(found?"North Shore Trail":"Explore Trailhead",48,313,384);
       label(found?info.discovery:"Find a treasure box",60,369,360);
-      label("Miles not tracked",90,405,300,&lv_font_montserrat_16,0x296369);
+      lv_label_set_text_fmt(label("",84,403,312,&nav_text,0x296369),"%s mi traveled",mileage);
     }
   }else{
     label("MY BADGES",100,42,280,&lv_font_montserrat_24);
     art(badgeArt,0,84,480);
+    if(!earned){
+      auto *mask=surface(root,185,94,110,110);
+      panel(mask,paper,0);lv_obj_set_style_bg_opa(mask,174,0);
+    }
     if(!found){
       auto *mask=surface(root,303,150,114,112);
       panel(mask,paper,0);lv_obj_set_style_bg_opa(mask,178,0);
     }
     art(navArt,0,222,480,true);
     label("Adopted",60,270,120);label("10 miles",180,212,120);label("First find",300,270,120);
-    label(found?"2 badges":"1 badge",80,319,320,&lv_font_montserrat_24);
-    label(found?"10 miles locked":"Next up: First find",65,367,350);
+    const int count=1+int(found)+int(earned);
+    label(count==3?"3 badges":count==2?"2 badges":"1 badge",80,319,320,&lv_font_montserrat_24);
+    if(!earned)lv_label_set_text_fmt(label("",65,367,350),"%s / 10 miles",mileage);
+    else label(found?"10 miles earned":"Next up: First find",65,367,350);
     panel(surface(root,150,411,180,9),0xd3e6df,4);
-    panel(surface(root,150,411,found?120:60,9),0x36bfaf,4);
+    panel(surface(root,150,411,count*60,9),0x36bfaf,4);
   }
   for(int i=1;i<=3;i++){
     int r=i==page?7:5;
@@ -108,7 +120,8 @@ static void roomButton(){
   lv_obj_add_event_cb(button,[](lv_event_t*){button=nullptr;},LV_EVENT_DELETE,nullptr);
   if(!info.number[0])lv_obj_add_flag(button,LV_OBJ_FLAG_HIDDEN);
 }
-static void update(int age,bool open){
+static void update(int age,bool open,uint32_t distance){
+  meters=distance;
   days=age;
   info.number[31]=info.adopted[31]=info.discovery[31]=0;
   if(button){

@@ -46,7 +46,7 @@ export default function PetHub({compact=false}:{compact?:boolean}){
      if(document.hidden)return;
      const n=++seq;
      try{
-       const [{data,error},records]=await Promise.all([sb.rpc("sim_parent"),compact?null:sb.rpc("sim_pet_records")]);
+       const [{data,error},records]=await Promise.all([sb.rpc("sim_parent"),compact?null:sb.rpc("sim_passports_v2")]);
        if(n===seq)setFamily(!error&&data?.dashboard?.admin?{...data,records:records?.data}:null);
      }catch{if(n===seq)setFamily(null);}
    }

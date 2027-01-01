@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useEffectEvent,useRef,useState,type PointerEvent} from "react";
 import {names,validSlots,type Pet} from "./model";
-import {shortDate,type Passport} from "@/components/dashboard/PetPassport";
+import {milesText,shortDate,type Passport} from "@/components/dashboard/PetPassport";
 import base from "./firmware/baseline.json";
 import css from "./sim.module.css";
 
@@ -81,13 +81,13 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
    return ()=>document.removeEventListener("visibilitychange",visibility);
  },[paused,session]);
  useEffect(()=>{thread.current?.postMessage({fail})},[fail,session,phase]);
- const number=passport?.number,adopted=passport?.adopted,days=passport?.days,discovery=passport?.discovery;
+ const meters=passport?.meters??0,number=passport?.number,adopted=passport?.adopted,days=passport?.days,discovery=passport?.discovery;
  useEffect(()=>{
    if(phase)return;
-   const info=number&&adopted?{number,days,adopted:shortDate(adopted),discovery:discovery?shortDate(discovery):null}:null;
+   const info=number&&adopted?{number,days,meters,adopted:shortDate(adopted),discovery:discovery?shortDate(discovery):null}:null;
    thread.current?.postMessage({passport:info,open:!!open.current});
    open.current=false;
- },[phase,number,adopted,days,discovery]);
+ },[phase,meters,number,adopted,days,discovery]);
  const move=(delta:number)=>thread.current?.postMessage({move:delta});
  function send(event:PointerEvent<HTMLCanvasElement>,count:number){
    if(!event.isPrimary||phase)return;
@@ -99,7 +99,7 @@ export default function DeviceGame({session,passport,startPassport,paused,fail,o
  }
  return <>
    {page>0&&passport&&<section className="sr-only" aria-label="Pet passport">
-     <span aria-live="polite">{["","Pet passport","Travel log","My badges"][page]}, {page} of 3. {page===1?new TextDecoder().decode(session.save.record?.slice(14)).split("\0")[0]+" · "+passport.number+" · Adopted "+shortDate(passport.adopted):page===2?discovery?"The Lost Scout · North Shore Trail · "+shortDate(discovery):"No finds yet":discovery?"Adopted and First find":"Adopted"}</span>
+     <span aria-live="polite">{["","Pet passport","Travel log","My badges"][page]}, {page} of 3. {page===1?new TextDecoder().decode(session.save.record?.slice(14)).split("\0")[0]+" · "+passport.number+" · Adopted "+shortDate(passport.adopted):page===2?discovery?"The Lost Scout · North Shore Trail · "+shortDate(discovery):"No finds yet":discovery?"Adopted and First find":"Adopted"}{page===2?" · "+milesText(meters)+" mi traveled":page===3?(meters>=16094?" · 10 miles earned":" · "+milesText(meters)+" / 10 miles"):""}</span>
      <button onClick={()=>move(-1)}>Previous passport page</button>
      <button onClick={()=>move(1)}>Next passport page</button>
      <button onClick={()=>move(0)}>Back to room</button>

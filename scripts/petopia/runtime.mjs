@@ -31,7 +31,7 @@ export function makePanel(module,pack,{record,look,found,fail,direct,seed}){
        out.set(new TextEncoder().encode(value).slice(0,31),32*i);
      });
    }
-   api.passportUpdate(info?.days||0,+open);
+   api.passportUpdate(info?.days||0,+open,info?.meters||0);
  }
  return {api,pet,gear,advance,passport,get pixels(){return pixels}};
 }
