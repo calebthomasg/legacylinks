@@ -56,12 +56,13 @@ export function smoke(module,pack){
      swipe(70,225);assert.equal(api.passportPage(),1);
      swipe(240,350);assert.equal(api.passportPage(),0);
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);
-     tap(415,206);tap(240,137);api.failSaves(1);tap(380,205);
-     assert.deepEqual([...panel.home],[0,0]);api.failSaves(0);tap(100,205);
+     const row=[100,78,70,78,100];
+     tap(415,206);tap(216,70);api.failSaves(1);tap(391,342);
+     assert.deepEqual([...panel.home],[0,0]);api.failSaves(0);tap(415,274);
      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
        const prior=panel.home.slice();
-       tap(415,206);tap(116+i*62,137);tap(297,70);tap(116+j*62,137);
-       assert.deepEqual(panel.home,prior);tap(380,205);
+       tap(415,206);tap(100+58*i,row[i]);tap(415,206);tap(100+58*j,row[j]);
+       assert.deepEqual(panel.home,prior);tap(391,342);
        assert.deepEqual([...panel.home],[i,j]);assert.equal(api.status(),0);
      }
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);

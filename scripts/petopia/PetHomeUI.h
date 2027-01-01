@@ -1,14 +1,14 @@
 #pragma once
 namespace petopia::home {
-static constexpr uint32_t ink=0x102951,paper=0xfff9eb;
+static constexpr uint32_t ink=0x102951;
 static bool bedTab=false;
 static lv_obj_t *tabs[2],*swatches[5],*name;
 static void refresh(){
   const auto active=bedTab?draft.bed:draft.wall;
   lv_label_set_text(name,(bedTab?bedsNames:wallsNames)[active]);
   for(int i=0;i<2;i++){
-    panel(tabs[i],i==bedTab?ink:paper,23);
-    lv_obj_set_style_text_color(lv_obj_get_child(tabs[i],0),lv_color_hex(i==bedTab?paper:ink),0);
+    lv_obj_set_style_outline_width(tabs[i],i==bedTab?4:0,0);
+    lv_obj_set_style_outline_color(tabs[i],lv_color_hex(ink),0);
   }
   for(int i=0;i<5;i++){
     panel(swatches[i],i==active?ink:0xffffff,26);
@@ -27,38 +27,57 @@ static void choose(lv_event_t *event){
   }
   refresh();
 }
+// Keep all actions on the same arc as the wardrobe categories.
+static lv_obj_t *railKey(int slot,lv_event_cb_t action){
+  return hit(lv_scr_act(),slot==0||slot==3?363:387,110+68*slot,56,56,action);
+}
+static void icon(lv_obj_t *key,int index){
+  static lv_img_dsc_t icons[5]{};
+  panel(key,0xfff9e9,28);
+  auto &src=icons[index];
+  src.header.cf=LV_IMG_CF_TRUE_COLOR;src.header.w=40;src.header.h=40;
+  src.data=reinterpret_cast<const uint8_t*>(menuPixels[index]);
+  src.data_size=sizeof menuPixels[index];
+  auto *image=lv_img_create(key);
+  lv_img_set_src(image,&src);lv_obj_set_pos(image,8,8);
+  lv_obj_clear_flag(image,LV_OBJ_FLAG_CLICKABLE);
+}
 static void edit(){
   draft=saved;bedTab=false;editing=true;
   if(!background("home",showPetHome)){editing=false;return;}
   if(!roomCat(false)){editing=false;showPetHome();return;}
   auto *root=lv_scr_act();
   for(int i=0;i<2;i++){
-    tabs[i]=control(root,i?"Bed":"Room",130+114*i,46,106,[](lv_event_t *e){
+    tabs[i]=railKey(i,[](lv_event_t *e){
       bedTab=lv_event_get_target(e)==tabs[1];refresh();
     });
+    icon(tabs[i],i?4:1);
   }
+  constexpr int centers[]={100,78,70,78,100};
   for(int i=0;i<5;i++){
-    auto *key=swatches[i]=hit(root,90+62*i,111,52,52,choose);
+    auto *key=swatches[i]=hit(root,74+58*i,centers[i]-26,52,52,choose);
     surface(key,5,5,42,42);
   }
-  name=message(root,"",146,192,188);
+  name=message(root,"",122,120,188);
   lv_obj_set_style_text_font(name,&nav_text,0);
   lv_obj_set_style_text_color(name,lv_color_hex(ink),0);
-  for(int i=0;i<2;i++){
-    auto *key=hit(root,i?346:66,171,68,68,[](lv_event_t *e){
-      if(lv_obj_get_x(lv_event_get_target(e))>240){
-        if(!prefs.putBytes("home",&draft,sizeof draft)){
-          lv_label_set_text(name,"Save failed");return;
-        }
+  const lv_event_cb_t actions[]={
+    [](lv_event_t*){editing=false;showPetHome();},
+    [](lv_event_t*){
+      if(!prefs.putBytes("home",&draft,sizeof draft)){
+        lv_label_set_text(name,"Save failed");return;
       }
       editing=false;showPetHome();
-    });
+    }
+  };
+  for(int i=0;i<2;i++){
+    auto *key=railKey(2+i,actions[i]);
     auto *symbol=closet::draw(key,closet::catalog[closet::starts[4]+4+i]);
     if(symbol){
-      lv_img_set_pivot(symbol,0,0);lv_img_set_zoom(symbol,192);lv_obj_set_pos(symbol,4,4);
+      lv_img_set_pivot(symbol,0,0);lv_img_set_zoom(symbol,179);lv_obj_set_pos(symbol,0,0);
     }else{
-      panel(key,i?0x90c97b:0xff7c75,34);
-      auto *text=message(key,i?LV_SYMBOL_OK:LV_SYMBOL_CLOSE,0,20,68);
+      panel(key,i?0x90c97b:0xff7c75,28);
+      auto *text=message(key,i?LV_SYMBOL_OK:LV_SYMBOL_CLOSE,0,15,56);
       lv_obj_set_style_text_font(text,&lv_font_montserrat_24,0);
     }
   }
@@ -66,7 +85,6 @@ static void edit(){
 }
 static void attach(){
   if(replayingIntro){addBack();return;}
-  static lv_img_dsc_t icons[4]{};
   static const lv_event_cb_t actions[]={
     [](lv_event_t*){showDashboard();},
     [](lv_event_t*){edit();},
@@ -74,15 +92,8 @@ static void attach(){
     [](lv_event_t*){showCloseUp();}
   };
   for(int i=0;i<4;i++){
-    auto *key=hit(lv_scr_act(),i==0||i==3?363:387,110+68*i,56,56,actions[i]);
-    panel(key,0xfff9e9,28);
-    auto &src=icons[i];
-    src.header.cf=LV_IMG_CF_TRUE_COLOR;src.header.w=40;src.header.h=40;
-    src.data=reinterpret_cast<const uint8_t*>(menuPixels[i]);
-    src.data_size=sizeof menuPixels[i];
-    auto *image=lv_img_create(key);
-    lv_img_set_src(image,&src);lv_obj_set_pos(image,8,8);
-    lv_obj_clear_flag(image,LV_OBJ_FLAG_CLICKABLE);
+    auto *key=railKey(i,actions[i]);
+    icon(key,i);
     if(i==2)passport::bindButton(key);
   }
 }
