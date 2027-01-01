@@ -5,6 +5,23 @@ import {createClient} from "@/utils/supabase/client";
 import type {ChildRules} from "@/lib/simulatorLink";
 import type {Family,Player} from "@/app/profile/devices/Dashboard";
 
+type Origin={origin:"existing"|"adopted";recordedAt:string;trail:string};
+function Ownership({player,record}:{player:Player;record?:Origin}){
+ if(!player.petId||!record||record.trail!==player.id)return <p role="status">Ownership record unavailable. Refresh to retry.</p>;
+ const adopted=record.origin==="adopted";
+ return <section className="my-4 border-y border-night-sky/15 py-4 text-sm">
+   <h4 className="mb-2 font-bold">Ownership history</h4>
+   <p>Saved to your LegacyLink account for <strong>{player.name}</strong>.</p>
+   <p className="my-2">{adopted?"Adopted":"Earliest known save"} · <time dateTime={record.recordedAt}>{new Date(record.recordedAt).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}</time></p>
+   {!adopted&&<p className="text-xs">This pet predates adoption records. The original adoption date is unknown.</p>}
+   <details className="mt-3">
+     <summary className="cursor-pointer font-bold">Permanent pet ID</summary>
+     <code className="mt-1 block break-all text-xs">{player.petId}</code>
+     <p className="mt-2">After a reset or replacement, link the same account and select {player.name} to bring {player.pet} back.</p>
+   </details>
+ </section>;
+}
+
 const simulator="/admin/dinglehopper/simulator";
 function portrait(cat:number){
  const tile=27+cat;
@@ -21,7 +38,7 @@ function snack(p:Player){
  return p.fed?"Ability charged":"Snack available";
 }
 export default function PetHub({compact=false}:{compact?:boolean}){
- const [family,setFamily]=useState<Family|null>();
+ const [family,setFamily]=useState<(Family & {records?:Record<string,Origin>})|null>();
  const [retry,refresh]=useState(0);
  useEffect(()=>{
    let seq=0;
@@ -30,8 +47,8 @@ export default function PetHub({compact=false}:{compact?:boolean}){
      if(document.hidden)return;
      const n=++seq;
      try{
-       const {data,error}=await sb.rpc("sim_parent");
-       if(n===seq)setFamily(!error&&data?.dashboard?.admin?data:null);
+       const [{data,error},records]=await Promise.all([sb.rpc("sim_parent"),compact?null:sb.rpc("sim_pet_records")]);
+       if(n===seq)setFamily(!error&&data?.dashboard?.admin?{...data,records:records?.data}:null);
      }catch{if(n===seq)setFamily(null);}
    }
    void load();
@@ -39,7 +56,7 @@ export default function PetHub({compact=false}:{compact?:boolean}){
    window.addEventListener("focus",load);
    const timer=setInterval(load,60000);
    return ()=>{seq++;clearInterval(timer);document.removeEventListener("visibilitychange",load);window.removeEventListener("focus",load);};
- },[retry]);
+ },[retry,compact]);
  if(!family)return <div className="home-card text-sm" role="status">{family===null?<>Petopia couldn’t sync. <button className="home-link" onClick={()=>refresh(x=>x+1)}>Retry</button></>:"Checking Petopia…"}</div>;
  const {dashboard:{players,devices},controls}=family;
  const device=devices.find(d=>d.state!=="replaced");
@@ -74,7 +91,7 @@ export default function PetHub({compact=false}:{compact?:boolean}){
        return <article key={p.id} className="home-card break-words">
          <p className="text-xs font-bold uppercase tracking-wide">{p.name} · {assigned?device?.label:status||"Unassigned"}</p>
          <h3 className="my-2 font-serif text-2xl">{p.pet||"No pet adopted"}</h3>
-         {p.pet&&<p>{snack(p)}</p>}
+         {p.pet&&<><p>{snack(p)}</p><Ownership player={p} record={p.petId?family.records?.[p.petId]:undefined}/></>}
          <p className="my-2 text-sm">{p.found?"Discovered The Lost Scout":"No discoveries yet"}</p>
          {assigned&&<p className="mb-3 text-sm">{device?.serial} · {restricted||"Linked"}</p>}
          <Link className="home-link" href={controls[p.id]?"/profile/devices#parental-controls":"/profile/devices"}>{controls[p.id]?"Parental controls":assigned?"Manage device":"Assign a device"} →</Link>

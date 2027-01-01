@@ -20,6 +20,7 @@ function Scan({url}:{url:string}){
 
 export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLink:()=>void){
   const [link,setLink]=useState<LinkState>();
+  const [confirmAction,requestAction]=useState<{op:"reset"|"unlink";ticket:string}|null>(null);
   const [setup,setSetup]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -85,10 +86,17 @@ export function usePairing(enabled:boolean,online:boolean,onReset:()=>void,onLin
       <button disabled={!link||busy} onClick={()=>setSetup(true)}>{state==="active"?"View link":"Start activation"}</button>
       {state==="pair"&&<button disabled={!online||busy} onClick={()=>run("start")}>New QR + PIN</button>}
       {(state==="pair"||state==="pending")&&<button disabled={!online||busy} onClick={()=>run("cancel")}>Cancel setup</button>}
-      {state==="active"&&<button disabled={!online||busy} onClick={()=>run("unlink")}>Unlink device</button>}
-      <button disabled={!online||!link||busy} onClick={()=>run("reset")}>Factory reset</button>
+      {state==="active"&&<button disabled={!online||busy} onClick={()=>requestAction({op:"unlink",ticket:link!.ticket})}>Unlink device</button>}
+      <button disabled={!online||!link||busy} onClick={()=>link&&requestAction({op:"reset",ticket:link.ticket})}>Factory reset</button>
       {setup&&<button onClick={()=>setSetup(false)}>Exit setup</button>}
     </div>
+    {confirmAction&&link&&confirmAction.ticket===link.ticket&&<section role="group" aria-label="Confirm device change">
+      <p>{confirmAction.op==="reset"?"Reset activation":"Unlink this simulator"}? You’ll need to pair again. Your account keeps its pets and discoveries. Reconnect to the same Trailblazer to resume.</p>
+      <div className={css.grid}>
+        <button onClick={()=>requestAction(null)}>Cancel</button>
+        <button disabled={!online||busy} onClick={()=>{requestAction(null);void run(confirmAction.op);}}>Confirm {confirmAction.op}</button>
+      </div>
+    </section>}
     {state==="pair"&&online&&<p><a className="underline" href={url} target="_blank" rel="noreferrer">Open phone setup</a> · PIN valid for 10 minutes. Five wrong tries end setup.</p>}
   </>;
   return {face,controls,link,verified,close:()=>setSetup(false)};

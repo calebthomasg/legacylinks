@@ -41,6 +41,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [now,time]=useState<Date|null>(null);
   const [save,setSave]=useState<Save>(empty);
   const [sync,setSync]=useState("Checking cloud save…");
+  const [confirmed,setConfirmed]=useState<Save|null>(null);
   const [emptyCloud,setEmptyCloud]=useState(false);
   const [retry,retrySync]=useState(0);
   const [blocked,block]=useState(false);
@@ -65,7 +66,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [loaded,setLoaded]=useState("");
   const activation=usePairing(!demo&&!paused,connected,()=>{
     setFail(false);snapshot(null);setPet(null);setReplay(false);walk(false);show("Lock");
-    persist(empty,true);
+    // Reset activation only. Preserve unsynced profile data for re-linking.
+    setSave(empty);
   },()=>go("Home"));
   const trail=activation.link?.trail;
   const lost=activation.link?.lost===true;
@@ -93,7 +95,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         }
         cached=restore(raw);
       }catch{block(true);}
-      setSave(cached);setLoaded(storageKey);snapshot(null);setPet(null);setReplay(false);
+      setConfirmed(null);setSave(cached);setLoaded(storageKey);snapshot(null);setPet(null);setReplay(false);
       setSync("Checking cloud save…");setEmptyCloud(false);show(petStart&&trail?"Petopia":"Lock");walk(false);say("");warn("");
     },0);
     const timer=setInterval(()=>time(new Date()),10000);
@@ -108,6 +110,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     try{
       if(!demo&&!clean){
         if(!ready||lost||!trail)throw Error();
+        if(reset){const latest=restore(localStorage.getItem(storageKey));if(!samePet(latest.pet,save.pet)||latest.found!==save.found)throw Error();}
         if(!reset && (blocked || fail)) throw Error();
         localStorage.setItem(storageKey,JSON.stringify(next));
       }
@@ -126,6 +129,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       try{
         const result=await syncPet(accountKey.split(":")[1],ticket,trail,allowWalk&&!clean&&save.found,clean||!allowPet?null:save.pet);
         if(cancelled)return;
+        setConfirmed(result.status==="saved"||result.status==="empty"?{pet:result.status==="saved"?result.pet:null,found:result.found}:null);
         setEmptyCloud(result.status==="empty"&&!save.pet);
         if(result.found&&!save.found){
           if(!clean){
@@ -166,6 +170,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     window.addEventListener("focus",refresh);
     return ()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[reason,allowPet,allowWalk,ticket,trail,accountKey,save.found,connected,ready,blocked,demo,paused,clean,storageKey,save.pet,replay,retry]);
+  const pendingPet=!!save.pet&&!save.pet.id;
+  const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
   function go(next:Screen){
     activation.close();
@@ -321,6 +327,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         <p>Parent preview only. Stay signed in as the adult and supervise this session.</p></>}
         <h2>Petopia · {clean?"Cloud restore test":"Cloud save"}</h2>
         <p role="status">{reason||(!connected?"Offline · Local changes sync when Wi-Fi returns":!ticket?"Waiting for a linked account":sync)}</p>
+        {allowPet&&!replay&&save.pet&&(save.pet.id?<details className="my-2 text-sm"><summary className="cursor-pointer font-bold">Permanent pet ID</summary><code className="block break-all">{save.pet.id}</code><Link className="underline" href="/petopia">Ownership history →</Link></details>:<p role="alert">Adoption pending. Stay connected until LegacyLink confirms your pet ID.</p>)}
         {clean?<p>Read-only pet test. Local saves are ignored. <a className="underline" href="/admin/dinglehopper/simulator">Return to simulator</a></p>:<>
           <p>Pets and discoveries sync with the assigned Trailblazer.</p>
           <p><button className="underline" disabled={!ticket||!connected} onClick={()=>{setSync("Checking cloud save…");retrySync(v=>v+1);}}>Sync now</button> · <a className="underline" href="?restore=cloud" target="_blank" rel="noreferrer">Test cloud restore</a></p>
@@ -352,10 +359,10 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         {!clean&&!managed&&<><h2>Local progress</h2>
         <div className={css.grid}>
           <button onClick={()=>snapshot(save)}>Bookmark</button>
-          <button disabled={!snap||lost} onClick={()=>{if(snap&&persist(snap))go("Home");}}>Restore</button>
-          <button onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet and discoveries will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
+          <button disabled={!canClear||!snap||lost||pendingPet||snap.pet?.id!==save.pet?.id} onClick={()=>{if(snap&&persist(snap))go("Home");}}>Restore</button>
+          <button disabled={!canClear} onClick={()=>{if(confirm("Clear local progress? Your linked cloud pet and discoveries will return on sync.")&&persist(empty,true)){setFail(false);go("Lock");}}}>Clear</button>
         </div>
-        <p>Bookmark a pet and discovery until you close or reload this page. Present starts fresh each time.</p></>}
+        <p>Bookmarks only restore progress for the same pet. Clearing local data keeps account pets.</p></>}
       </aside>}
     </div>
   </main>;
