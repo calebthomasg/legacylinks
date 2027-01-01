@@ -47,3 +47,48 @@ const rooms=["home","zoom","door"].map((name,i)=>{
  return {input,raw:{width:480,height:480,channels:3},left:i*480,top:0};
 });
 sharp({create:{width:1440,height:480,channels:3,background:"#000"}}).composite(rooms).png({compressionLevel:9}).toFile("public/dinglehopper/rooms.png");
+
+// Second argument is the firmware's IntroBoards.h. Decode in firmware frame order.
+const header=fs.readFileSync(process.argv[3],"utf8");
+const frames=Array.from(header.matchAll(/\{(data\w+),sizeof/g),m=>m[1]);
+if(frames.length!==23)throw Error("Unexpected board count");
+const words=key=>header.split(key+"[]={")[1].split("};")[0].match(/\d+/g).map(Number);
+function decode(key){
+ if(key==="title")return layers.get("title.rgb565");
+ const stream=words(key),raw=Buffer.alloc(480*480*2);
+ let out=0;
+ for(let i=0;i<stream.length;){
+   const token=stream[i++],kind=token>>14,n=token&16383;
+   if(!n||kind>2||out+n>480*480)throw Error(key);
+   for(let j=0;j<n;j++,out++)raw.writeUInt16LE(kind===0?stream[i++]:kind===1?stream[i]:raw.readUInt16LE((out-480)*2),out*2);
+   if(kind===1)i++;
+ }
+ if(out!==480*480)throw Error(key);
+ return raw;
+}
+frames.push("title");
+async function boards(){
+ for(let i=0;i<24;i+=4){
+   const rgb=Buffer.alloc(480*480*3*4);
+   frames.slice(i,i+4).forEach((key,k)=>{
+     const raw=decode(key);
+     for(let j=0;j<480*480;j++){
+       const c=raw.readUInt16LE(2*j),r=c>>11,g=c>>5&63,b=c&31;
+       rgb.set([r<<3|r>>2,g<<2|g>>4,b<<3|b>>2],3*(j+k*480*480));
+     }
+   });
+   const path="public/dinglehopper/boards-"+i/4+".webp";
+   await sharp(rgb,{raw:{width:480,height:1920,channels:3}}).webp({lossless:true}).toFile(path);
+   if(!rgb.equals(await sharp(path).removeAlpha().raw().toBuffer()))throw Error("Round-trip mismatch "+path);
+ }
+ const rgba=Buffer.alloc(32*50*4*2);
+ ["back","next"].forEach((key,k)=>{
+   const raw=Buffer.from(words(key));
+   for(let j=0;j<1600;j++){
+     const c=raw.readUInt16LE(3*j),r=c>>11,g=c>>5&63,b=c&31;
+     rgba.set([r<<3|r>>2,g<<2|g>>4,b<<3|b>>2,raw[3*j+2]],4*(j+k*1600));
+   }
+ });
+ await sharp(rgba,{raw:{width:32,height:100,channels:4}}).png().toFile("public/dinglehopper/nav.png");
+}
+boards();

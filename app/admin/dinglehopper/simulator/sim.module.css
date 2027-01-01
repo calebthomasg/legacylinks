@@ -33,7 +33,7 @@
 .cat {width:45%;left:28%;top:20%;animation:none}
 .slide {animation:slideCat 225ms ease-in-out both}
 @keyframes slideCat {from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
-.fade {position:absolute;inset:0;pointer-events:none;background:black;animation:fadeOut 160ms ease-in-out forwards}
+.fade {position:absolute;inset:0;pointer-events:none;background:#0f1d3a;animation:fadeOut 160ms ease-in-out forwards}
 @keyframes fadeOut {to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.fade{display:none}}
 .name,.gift,.food {font-size:4.05cqw;line-height:1.13;text-align:left;font-weight:650}
@@ -89,3 +89,13 @@
 .demo .stage {margin:0}
 }
 @media(prefers-reduced-motion:reduce){.shell *{animation:none!important;transition:none!important}.love{display:none}}
+
+.titleFade {position:absolute;inset:0;background:#0f1d3a;animation:petTitle 1540ms ease-in-out both}
+@keyframes petTitle {0%,100%{opacity:1}22%,80.5%{opacity:0}}
+.spark {position:absolute;width:5%;height:5%;pointer-events:none;clip-path:polygon(42% 0,58% 0,65% 35%,100% 42%,100% 58%,65% 65%,58% 100%,42% 100%,35% 65%,0 58%,0 42%,35% 35%);animation:rise 650ms ease-in-out forwards}
+@keyframes rise {to{transform:translateY(-12.5cqw);visibility:hidden}}
+.name,.gift,.food {font-size:3.333333cqw;line-height:1.2;font-weight:600}
+.name {left:26.25%;top:10.83333%;width:48.33333%}
+.gift {left:24.16667%;top:12.29167%;width:42.91667%}
+.food {left:19.79167%;top:17.08333%;width:60.41667%}
+@media(prefers-reduced-motion:reduce){.titleFade,.spark{display:none}}

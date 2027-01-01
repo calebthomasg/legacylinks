@@ -32,6 +32,9 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
     const glow=document.createElement("canvas");
     glow.width=glow.height=240;
     const g=glow.getContext("2d")!;
+    const outline=document.createElement("canvas");
+    outline.width=outline.height=240;
+    const edge=outline.getContext("2d")!;
     const [ex,ey,ew,eh]=eyes[cat];
     const col=cat*240;
     c.drawImage(img,col,240,240,240,0,0,240,240);
@@ -75,6 +78,10 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
         const open=eh-div((eh-2)*shut/100);
         c.imageSmoothingEnabled=false;
         c.drawImage(img,col+ex,480+ey,ew,eh,ex,233-div((233-ey)*h/233)+div((eh-open)*2/3),ew,open);
+        if(cat===0){
+          edge.clearRect(0,0,240,240);edge.drawImage(frame,0,0);edge.globalCompositeOperation="source-in";
+          edge.fillStyle="#216eb0";edge.fillRect(0,0,240,240);edge.globalCompositeOperation="source-over";
+        }
         if(charged){
           g.clearRect(0,0,240,240);g.drawImage(frame,0,0);g.globalCompositeOperation="source-in";
           g.fillStyle=colors[cat];g.fillRect(0,0,240,240);g.globalCompositeOperation="source-over";
@@ -91,6 +98,7 @@ export default function RoomCat({cat,charged,close,meal,leaving,bag}:{cat:number
         for(const [x,y] of [[d,0],[-d,0],[0,d],[0,-d]])pen.drawImage(glow,left+x,top+y,size,size);
         pen.globalAlpha=1;
       }
+      if(cat===0)for(const [x,y] of [[3,0],[-3,0],[0,3],[0,-3]])pen.drawImage(outline,left+x,top+y,size,size);
       pen.drawImage(frame,left,top,size,size);
       if(!close){
         pen.fillStyle="#793c00";pen.beginPath();pen.roundRect(100,209,108,10,5);pen.fill();

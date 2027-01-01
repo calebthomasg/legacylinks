@@ -58,6 +58,11 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   },[slide]);
   const [cat,pick]=useState(0);
   const [step,frame]=useState(0);
+  useEffect(()=>{
+    if(screen!=="Intro"||step!==-1)return;
+    const id=window.setTimeout(()=>frame(0),1540);
+    return ()=>window.clearTimeout(id);
+  },[screen,step]);
   const [fix,gps]=useState(true);
   const [connected,wifi]=useState(true);
   const [matching,tag]=useState(true);
@@ -195,7 +200,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     if(next==="Petopia"){setReplay(false);setPet(save.pet);}
   }
   function intro(temporary:boolean,skip=false){
-    setReplay(temporary);setPet(null);pick(0);frame(0);go(skip?"Shop":"Intro");
+    setReplay(temporary);setPet(null);pick(0);frame(skip?0:-1);go(skip?"Shop":"Intro");
   }
   function adopt(){
     if(!allowPet)return;
@@ -221,12 +226,16 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       style={{left:x/4.8+"%",top:y/4.8+"%",width:w/4.8+"%",height:h/4.8+"%"}}
       onClick={()=>{warn("");action();}}>{content}</button>;
   }
-  const back=(dest:Screen="Home")=>hit("Back",4,194,68,92,()=>go(dest),"‹");
-  const arrow=(right:boolean,fn:()=>void)=>hit(right?"Next":"Previous",right?404:0,186,76,108,fn);
+  const navIcon=(next:boolean)=><span style={{display:"block",width:"35.55556%",height:"45.45455%",backgroundImage:"url(/dinglehopper/nav.png)",backgroundSize:"100% 200%",backgroundPosition:next?"0 100%":"0 0",transform:next?"translateX(12.5%)":"translateX(-12.5%)"}}/>;
+  const back=(dest:Screen="Home")=>hit("Back",0,185,90,110,()=>go(dest),navIcon(false));
+  const arrow=(right:boolean,fn:()=>void)=>hit(right?"Next":"Previous",right?390:0,185,90,110,fn);
   const pair=(no:()=>void,yes:()=>void)=> <>{hit("Cancel",114,342,106,106,no)}{hit("Confirm",260,342,106,106,yes)}</>;
   const action=(label:string,fn:()=>void)=><button className={css.action} onClick={fn}>{label}</button>;
   const panel=(title:string,body:ReactNode,dest:Screen="Home")=><><section className={css.panel}><h2>{title}</h2>{body}</section>{back(dest)}</>;
-  const picture=(n:number)=><div className={css.picture} style={art(n)} />;
+  const picture=(n:number)=><div className={css.picture} style={n>=23?art(n):boardStyle(n)} />;
+  function boardStyle(n:number){
+    return {backgroundImage:"url(/dinglehopper/boards-"+Math.floor(n/4)+".webp)",backgroundSize:"100% 400%",backgroundPosition:"0 "+(n%4*100/3)+"%"};
+  }
   const roomPicture=(tile:number)=><div className={css.picture} style={{backgroundImage:"url(/dinglehopper/rooms.png)",backgroundSize:"300% 100%",backgroundPosition:tile*50+"% 0%"}}/>;
   const coat=pet?.cat===4?1:pet?.cat??0;
   const date=now?.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
@@ -248,21 +257,22 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
       case "Petopia":return panel("Petopia",<>
         {save.pet?action("Continue",()=>{setPet(save.pet);go("Room");}):canStart?action("Start Game",()=>intro(false)):<small>{clean?"Waiting for cloud pet":"Connect and sync before adopting"}</small>}
         {!managed&&<><small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>}</>);
-      case "Intro":return <>{picture(step)}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
+      case "Intro":return step<0?<><div className={css.picture} style={boardStyle(23)}/><div className={css.titleFade}/></>:<>{picture(step)}{step===0&&<div className={css.fade} style={{animationDuration:"300ms"}}/>}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
       case "Shop":case "Confirm":{
-        const browse=(dir:number)=>{if(slide||screen==="Confirm")return;slideTo({from:cat,dir});pick((cat+dir+5)%5);go("Shop");};
+        const browse=(dir:number)=>{if(slide)return;if(screen==="Shop")slideTo({from:cat,dir});pick((cat+dir+5)%5);go("Shop");};
         const sprite=(index:number,out:boolean)=><div key={index+"-"+out} className={css.cat+(slide?" "+css.slide:"")}
           style={{left:"28.54167%",width:"45.83333%",backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"500% 400%",backgroundPosition:index*25+"% 0%",
             "--from":(slide&&!out?slide.dir*350/4.8:0)+"cqw","--to":(slide&&out?-slide.dir*350/4.8:0)+"cqw"} as React.CSSProperties}/>;
         return <>{picture(screen==="Shop"?10:11)}{slide&&sprite(slide.from,true)}{sprite(cat,false)}
         {arrow(false,()=>browse(-1))}{arrow(true,()=>browse(1))}
-        {screen==="Shop"?hit("Choose cat",172,335,136,118,()=>{if(!slide)go("Confirm");}):pair(()=>go("Shop"),adopt)}</>;
+        {screen==="Shop"?hit("Choose cat",172,335,136,118,()=>{if(!slide)go("Confirm");}):<>{hit("Cancel",119,348,100,98,()=>go("Shop"))}{hit("Confirm",261,348,100,98,adopt)}</>}</>;
       }
       case "Gift":return <>{picture(step<2?12+step:step===2?14+coat:18+coat)}
+        {step===0&&Array.from({length:6},(_,i)=><span key={i} className={css.spark} style={{left:(i%2?356+i*6:94-i*9)/4.8+"%",top:(198+19*i)/4.8+"%",animationDelay:i*75+"ms",background:(i%2?356+i*6:94-i*9)%3?"#ffdc47":"white"}}/>)}
         {step===1&&<p className={css.name}>That’s {pet?.name}. And yes, {pet?.name} knows exactly how cute they are!</p>}
         {step===3?<><p className={css.gift}>This one’s for {pet?.name}. Tap the bag on the shelf at home for them to enjoy!</p>{hit("Pack ’Em Up",85,308,310,104,()=>go("Door"))}</>:<>
         {step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>frame(step+1))}</>}</>;
-      case "Door":return <>{roomPicture(2)}{hit("Next",390,185,90,110,()=>go("Room"),"›")}<div className={css.fade} style={{animationDuration:"280ms"}}/></>;
+      case "Door":return <>{roomPicture(2)}{hit("Next",390,185,90,110,()=>go("Room"),navIcon(true))}<div className={css.fade} style={{animationDuration:"280ms"}}/></>;
       case "Room":case "Pet":{
         const close=screen==="Pet";
         return <>{roomPicture(close?1:0)}
