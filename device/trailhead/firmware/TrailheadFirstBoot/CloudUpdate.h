@@ -10,7 +10,7 @@
 #include <cJSON.h>
 #include "ReleasePolicy.h"
 #include "UpdateResolver.h"
-#define TRAILHEAD_VERSION "0.1.50"
+#define TRAILHEAD_VERSION "0.1.51"
 static const char *CATALOG_URL="https://www.legacylinks.io/firmware/trailhead/test.json";
 struct CloudRelease { char version[24],url[200],sha256[65],notes[161];uint32_t size; };
 struct CloudEvent { bool done,available,restart; char text[160];CloudRelease release; };
@@ -164,3 +164,4 @@ static bool startCloudJob(bool install){
  cloudJob.backup=prefs.getBool("backupDNS",false);cloudJob.install=install;cloudJob.release=cloudRelease;cloudBusy=true;snprintf(cloudMessage,sizeof(cloudMessage),"%s",install?"Preparing download...":"Checking for updates...");
  if(xTaskCreate(cloudWorker,"cloud-update",12288,nullptr,1,nullptr)!=pdPASS){cloudBusy=false;snprintf(cloudMessage,sizeof(cloudMessage),"Not enough memory. Restart and retry.");return false;}return true;
 }
+

@@ -2,6 +2,7 @@
 
 #include <new>
 
+#include "PetHome.h"
 namespace petopia {
 
 constexpr int displaySize = 480;
@@ -152,6 +153,9 @@ static bool background(const char *fileName, void (*retry)(),unsigned board=0) {
     scene->pixels=static_cast<uint8_t*>(heap_caps_malloc(sceneSize,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     if(scene->pixels && !fileName) {
       loaded=decodeBoard(reinterpret_cast<uint16_t*>(scene->pixels),board);
+    } else if(scene->pixels && (!strcmp(fileName,"home")||!strcmp(fileName,"zoom"))){
+      home::paint(reinterpret_cast<uint16_t*>(scene->pixels),!strcmp(fileName,"zoom"));
+      loaded=true;
     } else if(scene->pixels && mountCard()) {
       ArtworkFile file(String(fileName)+".rgb565","/trailhead/petopia/scenes/");
       loaded=file && file.size()==sceneSize && file.read(scene->pixels,sceneSize)==sceneSize;
@@ -480,7 +484,7 @@ static void showCloseUp() {
 static void showFood();
 static void playMeal(){
   if(!background("home",showPetHome)) return;
-  panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);
+
   auto *cat=roomCat(false,true);
   if(!cat || !cat->timer || !sprite(lv_scr_act(),bags[adoption.pet().appearance.coat],119,144)){
     showPetHome();
@@ -534,7 +538,7 @@ static void showPetHome() {
     return;
   }
   hit(lv_scr_act(),143,288,146,145,[](lv_event_t*){showCloseUp();});
-  panel(surface(lv_scr_act(),100,209,108,10),0x793c00,5);
+
   if(pet.hasStarterFood) {
     if(!sprite(lv_scr_act(),bags[pet.appearance.coat],119,144)){
       errorScreen("Snack artwork unavailable.",showPetHome,true);
@@ -542,7 +546,7 @@ static void showPetHome() {
     }
     hit(lv_scr_act(),107,129,94,90,[](lv_event_t*){showFood();});
   }
-  addBack();
+  home::attach();
 }
 
 static void continueGame() {
@@ -564,22 +568,13 @@ static void continueGame() {
 }
 
 static void showEntryMenu() {
-  replayingIntro = false;
-  adoption = StarterAdoption{};
-  clearPage(PETOPIA_PLAY);
-  auto *root = lv_scr_act();
-  lv_obj_set_style_bg_color(root, navSand(), 0);
-  auto *heading = message(root, "Petopia", 90, 104, 300);
-  lv_obj_set_style_text_font(heading, &lv_font_montserrat_24, 0);
-  lv_obj_set_style_text_color(heading, blue(), 0);
-  control(root, prefs.getBytesLength(starterKey) ? "Continue" : "Start Game",
-          117, 162, 246, [](lv_event_t *) { continueGame(); }, 0x087d70);
-  auto *dev = message(root, "Developer Mode", 80, 239, 320);
-  lv_obj_set_style_text_color(dev, blue(), 0);
-  control(root, "Replay Intro", 117, 270, 246, [](lv_event_t *) { startIntro(true); });
-  auto *note = message(root, "Replay won't change your save.", 80, 335, 320);
-  lv_obj_set_style_text_color(note, blue(), 0);
-  addBack();
+  home::Choice value{};
+  if(prefs.getBytesLength("petHome")!=sizeof value ||
+     prefs.getBytes("petHome",&value,sizeof value)!=sizeof value ||
+     value.wall>=5||value.bed>=5)value={};
+  home::saved=value;
+  home::editing=false;
+  continueGame();
 }
 
 }  // namespace petopia
@@ -597,3 +592,5 @@ static void showPetopia() {
   }
   showEntryMenu();
 }
+
+#include "PetHomeUI.h"
