@@ -16,6 +16,7 @@ struct WIFI{int state=WL_CONNECTED;int status(){return state;}}WiFi;
 struct Upload{int status=0;uint8_t buf[4]={0xe9,1,2,3};size_t currentSize=4;}u;
 struct Server{bool auth=true;String token;int response=0;std::function<void()>get,post,file;bool authenticate(const char*,const char*){return auth;}String header(const char*){return token;}void collectHeaders(const char**,int){}void requestAuthentication(){response=401;}void send(int code,const char*,const String&){response=code;}void sendHeader(const char*,const char*){}Upload&upload(){return u;}void begin(){}void on(const char*,int,std::function<void()>f){get=f;}void on(const char*,int,std::function<void()>p,std::function<void()>f){post=p;file=f;}}server;
 struct Updater{int begins=0,writes=0,ends=0,aborts=0;bool failBegin=false,failWrite=false,failEnd=false;bool begin(size_t,int){begins++;return !failBegin;}size_t write(uint8_t*,size_t n){writes++;return failWrite?0:n;}bool end(bool){ends++;return !failEnd;}void abort(){aborts++;}bool hasError(){return failBegin||failWrite||failEnd;}}Update;
+namespace petopia{bool artworkInstallBusy(){return false;}}
 static bool cloudBusy=false;
 static bool otaEnabled=false,uploadAllowed=false,uploadOK=false,uploadComplete=false,rebootPending=false;
 static uint32_t rebootAt=0;static String otaPassword,otaToken;

@@ -1,0 +1,23 @@
+name: Check physical updater before activation
+on:
+  push:
+    branches: [verify/physical-activation-preflight]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y libcjson1 libssl-dev
+          cd device/trailhead
+          python3 tests/run-network-tests.py
+          python3 tests/run-ota-tests.py
+          python3 tests/run-cloud-tests.py
+          for t in test-petopia-adoption test-screen-power test-gps-reception; do
+            g++ -std=c++17 tests/$t.cpp -o /tmp/$t
+            /tmp/$t
+          done
