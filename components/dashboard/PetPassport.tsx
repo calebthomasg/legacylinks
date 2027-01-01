@@ -28,16 +28,16 @@ export function usePassports(enabled:boolean){
 export default function PetPassport({name,cat,record,close}:{name:string;cat:number;record:Passport;close?:()=>void}){
  const id=useId().replace(/[^a-zA-Z0-9]/g,"");
  const [page,set]=useState(0);
- const start=useRef<number|null>(null);
+ const start=useRef<{x:number;y:number}|null>(null);
  const move=(n:number)=>set(i=>(i+n+3)%3);
- const tile=27+cat;
+ const tile=cat;
  const found=!!record.discovery;
  const age=record.days===0?"Today":record.days===1?"1 day":record.days+" days";
  const title=["Pet passport","Travel log","My badges"][page];
- const portrait=(x:number,y:number,size:number)=><svg x={x} y={y} width={size} height={size} viewBox={[(tile%6)*480+5,Math.floor(tile/6)*480+5,470,470].join(" ")} overflow="hidden">
-   <image href="/dinglehopper/device.webp" width="2880" height="2880"/>
+ const portrait=(x:number,y:number,size:number)=><svg x={x} y={y} width={size} height={size} viewBox={[tile*240,0,240,240].join(" ")} overflow="hidden">
+   <image href="/dinglehopper/pet-layers.png" width="1200" height="960"/>
  </svg>;
- return <div role="region" aria-label={name+"’s passport"} className="relative mx-auto aspect-square w-full overflow-hidden rounded-full" style={{background:"#fff9eb",touchAction:"pan-y"}}
+ return <div role="region" aria-label={name+"’s passport"} className="relative mx-auto aspect-square w-full overflow-hidden rounded-full" style={{background:"#fff9eb",touchAction:close?"none":"pan-y"}}
    onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();move(e.key==="ArrowRight"?1:-1);}if(e.key==="Escape")close?.();}}>
    <svg viewBox="0 0 200 200" className="block size-full" fill="#0a264f" textAnchor="middle" fontFamily="var(--font-dm-sans), sans-serif" fontWeight="800" fontSize="11" role="img" aria-label={title+" · "+(page+1)+" of 3"}>
      <defs>
@@ -52,7 +52,7 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
 <path fill="#80c46d" d="M-2 89 Q41 52 100 93 Q155 56 202 82 V120 H-2Z" />
 <path fill="#36bfaf" d="M-2 78 Q65 76 114 102 Q164 79 202 90 V130 H-2Z" /></>}
      {page===0&&<>
-       {portrait(66,33,70)}
+       {portrait(66,30,77)}
        <path fill="#fff9eb" d="M-2 94 Q100 107 202 94 V204H-2Z" />
 <path fill="#0a264f" transform="translate(100 100) rotate(-36.061953579220784) translate(-4.5773 -77) scale(0.0114 -0.0114)" d="M165 -10Q113 -10 85.0 18.5Q57 47 57 99V596Q57 649 85.5 677.0Q114 705 166 705H415Q537 705 603.5 641.5Q670 578 670 468Q670 358 603.5 294.5Q537 231 415 231H272V99Q272 47 245.0 18.5Q218 -10 165 -10ZM272 395H375Q419 395 442.5 413.0Q466 431 466 468Q466 506 442.5 523.5Q419 541 375 541H272Z" />
 <path fill="#0a264f" transform="translate(100 100) rotate(-29.52567054545455) translate(-4.2068 -77) scale(0.0114 -0.0114)" d="M168 0Q114 0 85.5 28.5Q57 57 57 111V594Q57 648 85.5 676.5Q114 705 168 705H498Q539 705 560.0 684.0Q581 663 581 623Q581 583 560.0 562.0Q539 541 498 541H262V440H475Q516 440 537.0 419.0Q558 398 558 358Q558 318 537.0 297.0Q516 276 475 276H262V164H498Q539 164 560.0 143.0Q581 122 581 82Q581 42 560.0 21.0Q539 0 498 0Z" />
@@ -75,9 +75,12 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
        <text x="100" y="180" fontSize="10" fill="#296369" letterSpacing=".6">{record.number}</text>
      </>}
      {page===1&&<>
-       <path fill="#3978a4" d="M25 90L72 32L101 72L119 48L161 92Z" />
-<path fill="#fff9eb" d="M54 54L72 32L89 55L73 49L67 56L64 50Z M107 64L119 48L132 65L118 60Z" />
-       {portrait(83,45,51)}
+       <clipPath id={id+"peaks"}><path d="M25 90L72 32L101 72L119 48L161 92Z"/></clipPath>
+       <g clipPath={"url(#"+id+"peaks)"}>
+         <path fill="#3978a4" d="M24 30H162V92H24Z"/>
+         <path fill="#fff9eb" d="M48 28H95V57L74 49L67 56L64 50L48 57Z M102 44H139V68L119 60L113 64L109 61L102 66Z"/>
+       </g>
+       {portrait(78,43,63)}
        <path fill="#fff9eb" d="M-2 94 Q100 107 202 94 V204H-2Z" />
 <path fill="#0a264f" transform="translate(100 100) rotate(-29.542636114285713) translate(-4.394900000000001 -77) scale(0.0114 -0.0114)" d="M329 -10Q277 -10 249.0 18.5Q221 47 221 99V531H85Q42 531 19.5 553.5Q-3 576 -3 618Q-3 660 19.5 682.5Q42 705 85 705H572Q615 705 637.5 682.5Q660 660 660 618Q660 576 637.5 553.5Q615 531 572 531H436V99Q436 47 409.0 18.5Q382 -10 329 -10Z" />
 <path fill="#0a264f" transform="translate(100 100) rotate(-22.743386763636362) translate(-4.7426 -77) scale(0.0114 -0.0114)" d="M165 -10Q113 -10 85.0 18.5Q57 47 57 99V596Q57 649 85.5 677.0Q114 705 166 705H415Q537 705 603.5 644.5Q670 584 670 479Q670 410 640.0 359.5Q610 309 553.5 281.5Q497 254 415 254L422 273H479Q523 273 557.0 252.5Q591 232 613 191L648 128Q667 94 665.5 62.5Q664 31 640.5 10.5Q617 -10 570 -10Q525 -10 496.0 8.5Q467 27 445 67L359 224Q351 239 336.0 245.5Q321 252 305 252H272V99Q272 47 245.0 18.5Q218 -10 165 -10ZM272 402H375Q419 402 442.5 419.0Q466 436 466 472Q466 507 442.5 524.0Q419 541 375 541H272Z" />
@@ -108,15 +111,16 @@ export default function PetPassport({name,cat,record,close}:{name:string;cat:num
        <text x="100" y="164" fontSize="10">{found?"10 miles · Locked":"Next up · First find"}</text>
        <rect x="62" y="173" width="76" height="4" fill="#d3e6df"/><rect x="62" y="173" width={76*(found?2:1)/3} height="4" fill="#36bfaf"/>
      </>}
-     {[0,1,2].map(i=><circle key={i} cx={89+i*11} cy="189" r={i===page?3:2.4} fill={i===page?"#0a264f":"#b5c3c5"}/>)}
+     {[0,1,2].map(i=><circle key={i} cx={(close?76:89)+i*11} cy="188" r={i===page?3:2.4} fill={i===page?"#0a264f":"#b5c3c5"}/>)}
+     {close&&<path d="M109 186l5 4 5-4" fill="none" stroke="#0a264f" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
      <path d="M14 95l-5 5 5 5M186 95l5 5-5 5" stroke="#0a264f" fill="none" strokeWidth="2.4" strokeLinecap="round"/>
    </svg>
    <span className="sr-only" aria-live="polite">{title}, {page+1} of 3</span>
    {[-1,1].map(n=><button type="button" key={n} aria-label={n===1?"Next passport page":"Previous passport page"}
      style={{position:"absolute",inset:n===1?"0 0 0 50%":"0 50% 0 0",width:"50%",height:"100%",background:"transparent",border:0}}
-     onPointerDown={e=>{start.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
+     onPointerDown={e=>{start.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}}
      onPointerCancel={()=>{start.current=null}}
-     onClick={e=>{const dx=e.detail&&start.current!==null?start.current-e.clientX:0;start.current=null;move(Math.abs(dx)>20?Math.sign(dx):n)}}/> )}
-   {close&&<button type="button" aria-label="Close passport" onClick={close} style={{position:"absolute",left:"78%",top:"19%",width:"14%",height:"14%",background:"#0a264f",borderRadius:"50%",display:"grid",placeItems:"center",color:"white"}}><svg width="55%" viewBox="0 0 20 20"><path stroke="currentColor" strokeWidth="3" strokeLinecap="round" d="M4 4L16 16M16 4L4 16"/></svg></button>}
+     onClick={e=>{const dx=e.detail&&start.current!==null?start.current.x-e.clientX:0;const dy=start.current?e.clientY-start.current.y:0;start.current=null;if(close&&e.detail&&dy>32&&dy>Math.abs(dx)){close();return;}move(Math.abs(dx)>20?Math.sign(dx):n)}}/> )}
+   {close&&<button type="button" aria-label="Back to room" title="Back to room · Swipe down" onClick={close} style={{position:"absolute",left:"34%",bottom:0,width:"32%",height:"12%",background:"transparent",border:0}}/>}
  </div>;
 }

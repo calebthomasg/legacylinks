@@ -24,8 +24,7 @@ function Ownership({player,record}:{player:Player;record?:Origin}){
 
 const simulator="/admin/dinglehopper/simulator";
 function portrait(cat:number){
- const tile=27+cat;
- return {backgroundImage:"url(/dinglehopper/device.webp)",backgroundSize:"600% 600%",backgroundPosition:(tile%6)*20+"% "+Math.floor(tile/6)*20+"%"};
+ return {backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"500% 400%",backgroundPosition:cat*25+"% 0%"};
 }
 function limit(rule?:ChildRules){
  if(rule?.archived)return "Profile archived";

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
+import RoomCat from "./RoomCat";
 import Link from "next/link";
 import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
 import { usePairing } from "./Pairing";
@@ -49,6 +50,12 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [error,warn]=useState("");
   const [replay,setReplay]=useState(false);
   const [pet,setPet]=useState<Pet|null>(null);
+  const [slide,slideTo]=useState<{from:number;dir:number}|null>(null);
+  useEffect(()=>{
+    if(!slide)return;
+    const id=window.setTimeout(()=>slideTo(null),225);
+    return ()=>window.clearTimeout(id);
+  },[slide]);
   const [cat,pick]=useState(0);
   const [step,frame]=useState(0);
   const [fix,gps]=useState(true);
@@ -60,6 +67,12 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [battery,charge]=useState(86);
   const [brightness,light]=useState(100);
   const [fail,setFail]=useState(false);
+  const [leaving,leave]=useState(false);
+  useEffect(()=>{
+    if(!leaving||screen!=="Pet")return;
+    const timeout=window.setTimeout(()=>{leave(false);show("Room")},220);
+    return ()=>window.clearTimeout(timeout);
+  },[leaving,screen]);
   const [notice,say]=useState("");
   const [snap,snapshot]=useState<Save|null>(null);
   const start=useRef<{x:number;y:number;id:number}|null>(null);
@@ -177,7 +190,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
   function go(next:Screen){
-    activation.close();
+    leave(false);activation.close();
     say("");warn("");walk(false);show(next);
     if(next==="Petopia"){setReplay(false);setPet(save.pet);}
   }
@@ -214,6 +227,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const action=(label:string,fn:()=>void)=><button className={css.action} onClick={fn}>{label}</button>;
   const panel=(title:string,body:ReactNode,dest:Screen="Home")=><><section className={css.panel}><h2>{title}</h2>{body}</section>{back(dest)}</>;
   const picture=(n:number)=><div className={css.picture} style={art(n)} />;
+  const roomPicture=(tile:number)=><div className={css.picture} style={{backgroundImage:"url(/dinglehopper/rooms.png)",backgroundSize:"300% 100%",backgroundPosition:tile*50+"% 0%"}}/>;
   const coat=pet?.cat===4?1:pet?.cat??0;
   const date=now?.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
   const clock=now?.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}).split(" ")[0];
@@ -221,7 +235,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const power=()=>go(screen==="Off"?"Lock":"Off");
   function display(){
     if(reason && screen!=="Off")return <section className={css.panel}><h2>{reason}</h2><small>{needsCheck?"An adult can reconnect Wi-Fi.":rules?.quiet&&!rules.paused?"Play resumes at "+rules.end+" · "+rules.zone:"Ask your parent to resume play."}</small></section>;
-    if(!allowPet&&["Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
+    if(!allowPet&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
     if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
     switch(screen){
@@ -236,26 +250,31 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         {!managed&&<><small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>}</>);
       case "Intro":return <>{picture(step)}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
       case "Shop":case "Confirm":{
-        const browse=(dir:number)=>{pick((cat+dir+5)%5);go("Shop");};
-        return <>{picture(screen==="Shop"?10:11)}<div key={cat} className={css.cat} style={art(27+cat)}/>
+        const browse=(dir:number)=>{if(slide||screen==="Confirm")return;slideTo({from:cat,dir});pick((cat+dir+5)%5);go("Shop");};
+        const sprite=(index:number,out:boolean)=><div key={index+"-"+out} className={css.cat+(slide?" "+css.slide:"")}
+          style={{left:"28.54167%",width:"45.83333%",backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"500% 400%",backgroundPosition:index*25+"% 0%",
+            "--from":(slide&&!out?slide.dir*350/4.8:0)+"cqw","--to":(slide&&out?-slide.dir*350/4.8:0)+"cqw"} as React.CSSProperties}/>;
+        return <>{picture(screen==="Shop"?10:11)}{slide&&sprite(slide.from,true)}{sprite(cat,false)}
         {arrow(false,()=>browse(-1))}{arrow(true,()=>browse(1))}
-        {screen==="Shop"?hit("Choose cat",172,335,136,118,()=>go("Confirm")):pair(()=>go("Shop"),adopt)}</>;
+        {screen==="Shop"?hit("Choose cat",172,335,136,118,()=>{if(!slide)go("Confirm");}):pair(()=>go("Shop"),adopt)}</>;
       }
       case "Gift":return <>{picture(step<2?12+step:step===2?14+coat:18+coat)}
         {step===1&&<p className={css.name}>That’s {pet?.name}. And yes, {pet?.name} knows exactly how cute they are!</p>}
-        {step===3?<><p className={css.gift}>This one’s for {pet?.name}. Tap the bag on the shelf at home for them to enjoy!</p>{hit("Pack ’Em Up",85,308,310,104,()=>go("Room"))}</>:<>
+        {step===3?<><p className={css.gift}>This one’s for {pet?.name}. Tap the bag on the shelf at home for them to enjoy!</p>{hit("Pack ’Em Up",85,308,310,104,()=>go("Door"))}</>:<>
         {step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>frame(step+1))}</>}</>;
+      case "Door":return <>{roomPicture(2)}{hit("Next",390,185,90,110,()=>go("Room"),"›")}<div className={css.fade} style={{animationDuration:"280ms"}}/></>;
       case "Room":case "Pet":{
         const close=screen==="Pet";
-        return <>{picture(close?26:25)}
-          <div className={(close?css.close:css.room)+" "+(pet?.fed?css.glow:"")} style={art(27+(pet?.cat??0))}/>
-          {close?hit("Return to room",0,0,480,480,()=>go("Room")):<>
-            <div className={css.shelf}/>{(!clean||replay)&&!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"),<span className={css.bag} style={art(32+coat)}/>)}
+        return <>{roomPicture(close?1:0)}
+          <RoomCat key={close?"zoom":"room"} cat={pet?.cat??0} close={close} charged={!!pet?.fed} meal={notice==="Fed"} leaving={leaving} bag={!pet?.fed}/>
+          {close&&<div className={css.fade} style={{background:"rgba(0,0,0,.63)"}}/>}
+          {close?hit("Return to room",0,0,480,480,()=>leave(true)):<>
+            {(!clean||replay)&&!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"))}
             {!replay&&passport&&hit("Pet passport",307,285,110,88,()=>go("Passport"),<span style={{font:"bold 3.6cqw sans-serif",padding:"2.1cqw",background:"#fff9eb",borderRadius:"4cqw",color:"#0a264f",boxShadow:"0 2px 6px #0003"}}>Passport</span>)}
             {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
-            {notice==="Fed"&&<span className={css.love}>♥</span>}</>}</>;
+            </>}</>;
       }
-      case "Food":return <>{picture(22)}<p className={css.food}>Do you want to feed<br/>{pet?.name}?</p><div className={css.snack} style={art(32+coat)}/>{pair(()=>go("Room"),feed)}</>;
+      case "Food":return <>{picture(22)}<p className={css.food}>Do you want to feed<br/>{pet?.name}?</p><div className={css.snack} style={{backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"1714.285714% 1454.545455%",backgroundPosition:(coat*240/1130*100)+"% "+(720/894*100)+"%"}}/>{pair(()=>go("Room"),feed)}</>;
       case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
       case "Walk":return panel("The Lost Scout",<>
         <div className={css.compass}><span style={{transform:"rotate("+(45-heading)+"deg)"}}>▲</span></div>
@@ -334,7 +353,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         <p role="status">{reason||(!connected?"Offline · Local changes sync when Wi-Fi returns":!ticket?"Waiting for a linked account":sync)}</p>
         {allowPet&&!replay&&save.pet&&(save.pet.id?<div className="my-2 text-sm">{passport&&<><b>Pet ID · {passport.number}</b><div className={css.grid}><button onClick={()=>{setPet(save.pet);go("Passport");}}>Open passport</button></div></>}<Link className="underline" href="/petopia">Ownership history →</Link></div>:<p role="alert">Adoption pending. Stay connected until LegacyLink confirms your pet ID.</p>)}
         {clean?<p>Read-only pet test. Local saves are ignored. <a className="underline" href="/admin/dinglehopper/simulator">Return to simulator</a></p>:<>
-          <p>Pets and discoveries sync with the assigned Trailblazer.</p>
+          <p>{screen==="Passport"?"Tap the sides to turn pages. Swipe down or tap the bottom chevron to return.":"Pets and discoveries sync with the assigned Trailblazer."}</p>
           <p><button className="underline" disabled={!ticket||!connected} onClick={()=>{setSync("Checking cloud save…");retrySync(v=>v+1);}}>Sync now</button> · <a className="underline" href="?restore=cloud" target="_blank" rel="noreferrer">Test cloud restore</a></p>
         </>}
         {clean||managed?<p>{activation.link?.serial} · {activation.link?.player}</p>:activation.controls}

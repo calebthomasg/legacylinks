@@ -30,8 +30,12 @@
 .panel input {width:28cqw}
 .shell .action {display:block;background:#f5f2e8;color:#0b2b52;border-radius:9cqw;padding:1.8cqw 5cqw;font-size:4.5cqw;font-weight:800}
 .cat,.room,.close,.snack {aspect-ratio:1;clip-path:inset(.2%);filter:drop-shadow(0 0 .4cqw #185682)}
-.cat {width:45%;left:28%;top:20%;animation:enter .22s ease-out}
-@keyframes enter {from{transform:translateX(6cqw);opacity:.35}}
+.cat {width:45%;left:28%;top:20%;animation:none}
+.slide {animation:slideCat 225ms ease-in-out both}
+@keyframes slideCat {from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
+.fade {position:absolute;inset:0;pointer-events:none;background:black;animation:fadeOut 160ms ease-in-out forwards}
+@keyframes fadeOut {to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.fade{display:none}}
 .name,.gift,.food {font-size:4.05cqw;line-height:1.13;text-align:left;font-weight:650}
 .name {left:26%;top:11%;width:48%}
 .gift {left:24%;top:12%;width:43%;font-size:3.75cqw}
@@ -43,7 +47,8 @@
 @keyframes float {to{transform:translateY(-22cqw);opacity:0}}
 .shelf {background:#793c00;top:43.5%;left:20.8%;width:22.5%;height:2.1%;border-radius:1cqw}
 .bag {display:block;width:75%;height:73%}
-.snack {width:32%;left:33%;top:35%}
+.snack {width:14.58333%;height:13.75%;left:41.45833%;top:44.58333%;transform:scale(2.2734375);animation:bagZoom 260ms ease-in-out}
+@keyframes bagZoom {from{transform:scale(1)}}
 .compass {width:25cqw;aspect-ratio:1;border:1.3cqw dotted #fff;border-radius:50%;display:grid;place-items:center;background:#153b46}
 .compass span {font-size:12cqw;color:#ffd44c;transition:transform .12s}
 .star {color:#ffd44c;font-size:16cqw}

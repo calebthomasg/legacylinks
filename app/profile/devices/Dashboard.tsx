@@ -15,12 +15,12 @@ const secondary="rounded-full border border-forest/30 bg-white px-4 py-2 text-sm
 const date=(value:string|null)=>value?new Date(value).toISOString().slice(0,16).replace("T"," ")+" UTC":"Not recorded";
 const simulator="/admin/dinglehopper/simulator";
 function portrait(index:number){
-  return {backgroundImage:"url(/dinglehopper/device.webp)",backgroundSize:"600% 600%",backgroundPosition:(index%6)*20+"% "+Math.floor(index/6)*20+"%"};
+  return {backgroundImage:"url(/dinglehopper/pet-layers.png)",backgroundSize:"500% 400%",backgroundPosition:index*25+"% 0%"};
 }
 function Pet({player}:{player:Player}){
   return <div className="flex items-center gap-3">
     <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-sand" aria-hidden>
-      {player.cat!==null?<div className="size-14" style={portrait(27+player.cat)}/>:<span className="text-xl font-bold">{player.name[0]}</span>}
+      {player.cat!==null?<div className="size-14" style={portrait(player.cat)}/>:<span className="text-xl font-bold">{player.name[0]}</span>}
     </div>
     <div className="min-w-0 break-words"><b className="text-lg">{player.name}</b>
       <p className="text-sm">{player.pet?player.pet+" · "+(player.fed?"Charged":"Snack available"):"No pet adopted"}</p>
