@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
+import {useGpsRoute} from "./gps";
 import {useMileage} from "./mileage";
 import {milesText,usePassports} from "@/components/dashboard/PetPassport";
 import DressedCat,{Dialogue,Label} from "./DressedCat";
@@ -236,17 +237,8 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     enabled:ready&&allowPet&&allowWalk&&!paused&&!demo&&!clean&&!blocked&&!fail&&!lost,
     active:moving,cloud:origin?.meters??0});
   const passport=origin?{...origin,meters:mileage.meters}:null;
-  const addDistance=mileage.step;
-  useEffect(()=>{
-    if(!moving)return;
-    const timer=setTimeout(()=>{
-      const step=Math.min(12,distance);
-      addDistance(step);
-      move(distance-step);
-      if(distance===step)walk(false);
-    },120);
-    return ()=>clearTimeout(timer);
-  },[moving,distance,addDistance]);
+  const receiver=useGpsRoute(moving,distance,storageKey+":"+save.pet?.id+":"+mileage.temporary,
+    mileage.step,move,()=>walk(false));
   const pendingPet=!!save.pet&&!save.pet.id;
   const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
@@ -492,8 +484,13 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
         {allowWalk&&<><h2>The Lost Scout</h2>
         {save.pet?.id&&allowPet&&<div className="my-2 text-sm">
           <b>{save.pet.name} · {milesText(mileage.meters)} mi traveled</b>
-          <p>{mileage.temporary?"Practice miles only · Not saved":mileage.status||"Walk route adds distance to this simulator pet."}</p>
+          <p>{mileage.temporary?"Practice miles only · Not saved":mileage.status||"Walk route tracks simulated GPS movement."}</p>
+          {receiver.report&&<p aria-live="polite">{receiver.report}</p>}
           {!managed&&!clean&&<div className={css.grid}>
+            {mileage.temporary&&<>
+              <button disabled={moving||receiver.running} onClick={()=>void receiver.practice(true)}>120 m loop</button>
+              <button disabled={moving||receiver.running} onClick={()=>void receiver.practice(false)}>GPS drift test</button>
+            </>}
             {mileage.temporary?<><button onClick={()=>{walk(false);mileage.test(16093);}}>Near 10 miles</button><button onClick={()=>{walk(false);mileage.test(null);}}>End practice</button></>:
               <button onClick={()=>{walk(false);mileage.test(0);}}>Practice miles</button>}
           </div>}

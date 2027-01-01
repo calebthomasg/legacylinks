@@ -12,7 +12,7 @@ export function useMileage({scope,pet,ticket,trail,online,active,enabled,cloud}:
  const meters=temporary?practice.meters:Math.max(cloud,confirmed.prefix===prefix?confirmed.meters:0);
  const test=(n:number|null)=>preview(n===null?null:{prefix,meters:n});
  const step=useCallback((amount:number)=>{
-   if(!enabled||!pet||!ticket||!trail||amount<=0||amount>12)return;
+   if(!enabled||!pet||!ticket||!trail||!Number.isSafeInteger(amount)||amount<=0||amount>966)return;
    if(temporary){
      preview(old=>old?.prefix===prefix?{prefix,meters:old.meters+amount}:old);
      return;
