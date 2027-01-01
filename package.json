@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/petopia/build.mjs",
     "build": "next build",
     "start": "node scripts/start-fresh.mjs",
     "start:raw": "next start",
