@@ -1,6 +1,7 @@
 #pragma once
 #include <esp_mac.h>
 #include <esp_random.h>
+#include "FirstLight.h"
 namespace pilot {
 static constexpr char origin[]="https://legacylinks-git-preview-simulator-0d6bf1-calebthomasgs-projects.vercel.app";
 static bool eligible=false,approving=false,ready=false;
@@ -10,7 +11,7 @@ static lv_obj_t *note=nullptr;
 static std::atomic<bool> running(false),finished(false);
 static char body[512],reply[768];
 static String sent;
-static bool restoring=false;
+static bool restoring=false,celebrate=false,setupOptions=false,cancelRequested=false;
 static void screen();
 static String hex(const uint8_t *bytes,size_t n){
   String out;out.reserve(n*2);
@@ -31,11 +32,14 @@ static void init(){
   linked=eligible&&secret.length()==64&&prefs.getBool("pilotActive",false);
 }
 static void reset(){
-  ticket="";pin="";match="";approving=false;due=0;
+  ticket="";pin="";match="";approving=false;cancelRequested=false;due=0;
 }
 static void start(lv_event_t*){
   if(running||finished||!eligible)return;
-  if(!ready){if(note)lv_label_set_text(note,"Connect to Wi-Fi first");return;}
+  if(!ready||secret.length()!=64){
+    setupOptions=true;screen();return;
+  }
+  setupOptions=false;
   reset();ticket=randomString(16);
   char digits[10];snprintf(digits,sizeof(digits),"%08u",unsigned(esp_random()%100000000));
   pin=digits;started=millis();screen();
@@ -43,6 +47,11 @@ static void start(lv_event_t*){
 static void screen(){
   clearPage(PILOT);note=nullptr;
   if(!eligible){label("Different pilot unit",155);button("Updates",255,[](lv_event_t*){showUpdates();});return;}
+  if(linked&&celebrate){
+    if(!firstLight::open(true))label("You are ready!",156);
+    firstLight::pill("Go to Home",360,[](lv_event_t*){celebrate=false;showDashboard();});
+    return;
+  }
   if(linked){
     label("LegacyLink",106);label("LL-DH-000001",155);
     note=label(lastSave.length()?"Cloud save confirmed":"Device linked",208);
@@ -52,30 +61,42 @@ static void screen(){
     button("Home",315,[](lv_event_t*){showDashboard();});return;
   }
   if(!ticket.length()){
-    label("Hello, Trailblazer!",93);label("LL-DH-000001",133);
-    note=label("Link your LegacyLink account",176,380);
-    button("Activate",218,start);
-    button("Wi-Fi",278,[](lv_event_t*){wifiFromHome=true;showConnectionStatus();});
-    button("Updates",338,[](lv_event_t*){showUpdates();},190);return;
+    if(!setupOptions&&firstLight::open(false)){
+      firstLight::pill("Get started  " LV_SYMBOL_RIGHT,361,start,254);
+      return;
+    }
+    setupOptions=true;
+    navBackground();
+    navLabel("Set up Dinglehopper",76,364,&lv_font_montserrat_24);
+    note=navLabel("Checking Wi-Fi...",128,336,&lv_font_montserrat_16);
+    firstLight::pill("Continue",185,start);
+    button("Wi-Fi settings",258,[](lv_event_t*){wifiFromHome=true;showConnectionStatus();});
+    button("Firmware updates",318,[](lv_event_t*){showUpdates();});
+    return;
   }
   if(match.length()){
-    label("Same code on your phone?",98,370);
-    auto *code=label(match.c_str(),158);
-    lv_obj_set_style_text_font(code,&lv_font_montserrat_24,0);
-    note=label(approving?"Connecting...":"Confirm only if it matches",205,390);
-    button("Confirm link",257,[](lv_event_t*){approving=true;due=0;});
-    button("Decline",324,[](lv_event_t*){if(!running&&!finished&&!approving){reset();screen();}});
+    lv_obj_set_style_bg_color(lv_scr_act(),lv_color_hex(0x10274a),0);
+    navLabel("Same code on\nyour phone?",83,325,&lv_font_montserrat_24);
+    auto *code=navLabel(match.c_str(),171,330,&lv_font_montserrat_24);
+    lv_obj_set_style_text_letter_space(code,6,0);
+    lv_obj_set_style_text_color(code,lv_color_hex(0x8aefdc),0);
+    note=navLabel(approving?"Connecting...":"Confirm only if both codes match",222,380,&lv_font_montserrat_16);
+    firstLight::pill("Confirm link",267,[](lv_event_t*){
+      if(!approving){approving=true;due=0;lv_label_set_text(note,"Connecting...");}
+    });
+    auto *no=button("Decline",343,[](lv_event_t*){if(!approving){reset();screen();}},194);
+    lv_obj_set_style_bg_opa(no,LV_OPA_TRANSP,0);lv_obj_set_style_shadow_width(no,0,0);
     return;
   }
   lv_obj_set_style_bg_color(lv_scr_act(),lv_color_white(),0);
-  note=label("Scan with your phone",55);
+  note=label("Scan with your phone",50,278);
   auto *qr=lv_qrcode_create(lv_scr_act(),236,lv_color_black(),lv_color_white());
   String url=String(origin)+"/profile/devices/activate?t="+ticket;
-  if(qr&&lv_qrcode_update(qr,url.c_str(),url.length())==LV_RES_OK)lv_obj_align(qr,LV_ALIGN_TOP_MID,0,98);
-  else {reset();screen();lv_label_set_text(note,"Cannot draw code. Try again.");return;}
-  auto *digits=label(("PIN  "+pin).c_str(),354);
+  if(qr&&lv_qrcode_update(qr,url.c_str(),url.length())==LV_RES_OK)lv_obj_align(qr,LV_ALIGN_TOP_MID,0,94);
+  else {reset();setupOptions=true;screen();return;}
+  auto *digits=label(("PIN  "+pin.substring(0,4)+" "+pin.substring(4)).c_str(),350,312);
   lv_obj_set_style_text_font(digits,&lv_font_montserrat_24,0);
-  button("Cancel",397,[](lv_event_t*){if(!running&&!finished){reset();screen();}},160);
+  button("Cancel",392,[](lv_event_t*){if(!running&&!finished){reset();setupOptions=true;screen();}else cancelRequested=true;},160);
 }
 static void worker(void*){
   esp_http_client_config_t cfg={};
@@ -132,8 +153,14 @@ static bool restoreBackup(const char* saved){
 }
 static void service(uint32_t now){
   if(!eligible)return;
+  firstLight::update(now);
+  if(cancelRequested&&!running&&!finished){reset();setupOptions=true;screen();return;}
+  if(page==PILOT&&setupOptions&&!linked&&!ticket.length()&&note){
+    updateLabel(note,WiFi.status()!=WL_CONNECTED?"Connect to Wi-Fi to continue":time(nullptr)<firstValidClockTime?"Setting the clock. Please wait...":secret.length()!=64?"Preparing your device...":"Wi-Fi connected. Tap Continue.");
+  }
   if(finished.exchange(false)){
     running=false;due=now+4000;
+    if(cancelRequested){reset();setupOptions=true;screen();return;}
     auto root=cJSON_Parse(reply);
     auto state=jsonText(root,"state");auto code=jsonText(root,"match");
     if(restoring){
@@ -148,7 +175,7 @@ static void service(uint32_t now){
       due=now+60000;
     }else if(state&&!strcmp(state,"active")){
       if(!linked){
-        if(prefs.putBool("pilotActive",true)==1){linked=true;reset();if(page==PILOT)screen();}
+        if(prefs.putBool("pilotActive",true)==1){linked=true;celebrate=true;reset();if(page==PILOT)screen();}
       }else if(sent.length()&&cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"saved"))){
         lastSave=sent;if(page==PILOT&&note)lv_label_set_text(note,"Cloud save confirmed");
       }
@@ -164,6 +191,7 @@ static void service(uint32_t now){
   if(!linked&&ticket.length()&&now-started>600000){reset();if(page==PILOT)screen();}
   ready=WiFi.status()==WL_CONNECTED&&time(nullptr)>=firstValidClockTime;
   if(!ready&&restoring){restoring=false;if(page==PILOT&&note)lv_label_set_text(note,"Connect to Wi-Fi first");}
+  if(approving&&page==PILOT&&note&&!ready)updateLabel(note,"Waiting for Wi-Fi...");
   if(!ready||cloudBusy||otaEnabled||uploadAllowed||connecting||scanning||trailheadField::downloading||petopia::artworkInstallBusy())return;
   if(secret.length()!=64){
     if(prefs.isKey("pilotSecret")){ready=false;return;}
