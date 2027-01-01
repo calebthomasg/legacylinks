@@ -35,6 +35,8 @@ jobs:
           cd device/trailhead
           python3 tests/run-network-tests.py
           python3 tests/run-ota-tests.py
+          sudo apt-get update -qq
+          sudo apt-get install -y libcjson1 libssl-dev
           python3 tests/run-cloud-tests.py
           python3 tests/test-first-owner.py
           g++ -std=c++11 -Wall -Wextra -Werror tests/test-clock.cpp -o "$RUNNER_TEMP/clock-test"
