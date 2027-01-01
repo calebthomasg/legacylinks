@@ -2,7 +2,7 @@
 import {useState} from "react";
 import type {ChildRules} from "@/lib/simulatorLink";
 
-type Player={id:string;name:string};
+type Player={family?:boolean;id:string;name:string};
 type Props={
   players:Player[]; assigned?:string; controls:Record<string,ChildRules>;
   busy:boolean;
@@ -46,13 +46,13 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
   }
   const rules=editor?.rules;
   const managed=players.filter(p=>controls[p.id]);
-  const regular=players.filter(p=>!controls[p.id]);
+
   return <section id="parental-controls" className="space-y-4 rounded-3xl border border-night-sky/10 bg-white p-5 sm:p-7">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-extrabold uppercase tracking-widest text-forest">Family · Simulator</p>
       <h2 className="text-2xl">Parental controls</h2></div>
     </div>
-    <p className="max-w-2xl text-sm">Manage play for existing saves from your LegacyLink account.</p>
+    <p className="max-w-2xl text-sm">Choose which apps each child can use and when they can play.</p>
     {managed.map(p=>{
       const c=controls[p.id];
       return <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sand p-4" key={p.id}>
@@ -62,10 +62,7 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
         <button disabled={busy} className={button} onClick={()=>open(p)}>{c.archived?"Restore profile":"Manage "+p.name}</button>
       </div>;
     })}
-    {!!regular.length&&<div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm font-semibold">Choose whose play to manage</span>
-      {regular.map(p=><button key={p.id} disabled={busy} className={button} onClick={()=>open(p)}>Set controls for {p.name}</button>)}
-    </div>}
+    {!managed.length&&<p className="text-sm">Use Assign above to select a child from your family tree. Their controls will appear here.</p>}
     {editor&&<div key={editor.id} className="space-y-4 rounded-2xl bg-sand p-5">
       <h3 className="text-xl">{rules?.archived?"Restore "+editor.name+"?":"Manage "+editor.name}</h3>
       {rules?.archived||confirm?<div className="space-y-3">
@@ -95,7 +92,7 @@ export default function ParentalControls({players,assigned,controls,busy,save}:P
         </div>
         {rules&&<div className="flex flex-wrap gap-4 border-t border-night-sky/15 pt-3 text-sm">
           {editor.id!==assigned?<button type="button" disabled={busy} className="font-bold underline" onClick={()=>setConfirm("archive")}>Archive profile</button>:<span>Reassign the device before archiving.</span>}
-          <button type="button" disabled={busy} className="font-bold underline" onClick={()=>setConfirm("unmanage")}>Remove controls</button>
+          {!players.find(p=>p.id===editor.id)?.family&&<button type="button" disabled={busy} className="font-bold underline" onClick={()=>setConfirm("unmanage")}>Remove controls</button>}
         </div>}
       </form>}
       {error&&<p role="alert" className="text-sm font-bold text-red-800">{error}</p>}
