@@ -4,7 +4,7 @@ import {pairing,type LinkState} from "@/lib/simulatorLink";
 import QRCode from "./qr";
 import css from "./sim.module.css";
 
-function Scan({url}:{url:string}){
+export function Scan({url}:{url:string}){
   const {path,size}=useMemo(()=>{
     const matrix=new QRCode(0,0);
     matrix.addData(url);

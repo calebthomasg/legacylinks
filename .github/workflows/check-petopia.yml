@@ -1,4 +1,4 @@
-name: Test registration and activation
+name: Test activation on phone and simulator
 on:
   push:
     branches: [verify/dinglehopper-registration]
@@ -15,3 +15,9 @@ jobs:
           sudo systemctl start postgresql
           cat check/setup.sql supabase/migrations/20261228000200_simulator_pairing.sql supabase/migrations/20261228000300_simulator_pet_sync.sql supabase/migrations/20261228000400_simulator_devices.sql supabase/migrations/20261228000500_simulator_parent_controls.sql supabase/migrations/20270101000100_simulator_pet_ownership.sql supabase/migrations/20270101000200_simulator_pet_passport.sql supabase/migrations/20270101192000_sim_pet_engine.sql supabase/migrations/20270101200000_sim_passport_distance.sql supabase/migrations/20270101210000_sim_pet_home.sql supabase/migrations/20270101230000_petopia_invitations.sql check/before.sql supabase/migrations/20270102000000_sim_account_ownership.sql supabase/migrations/20270102010000_sim_family_assignment.sql supabase/migrations/20270102020000_sim_registration.sql check/test.sql | sudo -u postgres psql -1 -X -v ON_ERROR_STOP=1
 
+          cd check
+          npm init -y >/dev/null
+          npm install --ignore-scripts esbuild react react-dom jsqr pngjs playwright
+          npx playwright install chromium --only-shell
+          NODE_PATH=$PWD/node_modules npx esbuild ui.jsx --bundle --jsx=automatic --alias:next/link=./client.js --alias:@/lib/simulatorLink=./client.js --alias:@/utils/supabase/client=./client.js --outfile=bundle.js
+          node test.cjs

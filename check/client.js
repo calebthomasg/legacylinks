@@ -1,0 +1,1 @@
+export const createClient=()=>({rpc:(name,args)=>window.rpc(args)});export const pairing=()=>{};export default 'a';
