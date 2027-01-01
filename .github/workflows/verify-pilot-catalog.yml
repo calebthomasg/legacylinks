@@ -21,7 +21,7 @@ jobs:
               c.close()
               assert r.status==200 and str(len(data))==r.getheader('Content-Length')
               return data
-          for attempt in range(22):
+          for attempt in range(1):
               try:
                   for agent,expected in [('0.1.52','0.1.53'),('0.1.50','0.1.50'),('0.1.49','0.1.50'),('0.1.52','0.1.53')]:
                       data=get('/firmware/trailhead/test.json',agent)
@@ -37,6 +37,6 @@ jobs:
                   print('Firmware delivery passed')
                   break
               except Exception:
-                  if attempt==21: raise
+                  if attempt==0: raise
                   time.sleep(7)
           PY
