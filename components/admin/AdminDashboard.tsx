@@ -164,7 +164,8 @@ export default function AdminDashboard({ initialAdmins, isSuperAdmin }: Props) {
         Internal fulfillment, physical-item provisioning, and administrative
         access.
       </p>
-      <Link className="button-primary mt-5 mb-3" href="/admin/dinglehopper/simulator">
+      <Link className="button-primary mt-5 mb-3 mr-4" href="/admin/dinglehopper">Register Dinglehoppers →</Link>
+      <Link className="home-link" href="/admin/dinglehopper/simulator">
         Open Dinglehopper simulator →
       </Link>
       <AdminNotifications />
@@ -466,3 +467,4 @@ function Datum({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

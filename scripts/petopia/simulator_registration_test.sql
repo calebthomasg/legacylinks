@@ -1,0 +1,54 @@
+-- Disposable database only. Two independent users, plus a synthetic dependent.
+do $$
+declare a uuid:=auth.uid(); b uuid; d uuid; r jsonb; t uuid; pin text; proof text; old uuid;
+ me uuid:=gen_random_uuid(); kid uuid:=gen_random_uuid(); fig_before jsonb;
+begin
+ select id into strict b from auth.users where id<>a limit 1;
+ insert into public.people(id,created_by_user_id,linked_user_id,first_name,is_living) values(me,b,b,'Parent',true),(kid,b,null,'River',true);
+ insert into public.family_relationships(created_by_user_id,person_id,related_person_id,relationship_type) values(b,me,kid,'daughter');
+ select jsonb_agg(to_jsonb(p)) into fig_before from progress p;
+ r:=public.sim_registration('register',entry=>'Test unit');d:=(r->>'id')::uuid;
+ if r->>'state'<>'registered' or public.sim_registration('start',d)->>'state'<>'invalid' then raise exception 'initial';end if;
+ begin perform public.sim_registration('register',entry=>'test UNIT');raise exception 'duplicate';exception when unique_violation then null;end;
+ perform public.sim_registration('prepare',d);
+ r:=public.sim_registration('start',d);old:=(r->>'ticket')::uuid;
+ update private.sim_registrations set expires=now()-interval '1 minute' where id=d;
+ if public.sim_registration('check',token=>old)->>'state'<>'expired' then raise exception 'expiry';end if;
+ r:=public.sim_registration('start',d); t:=(r->>'ticket')::uuid;pin:=r->>'pin';
+ for i in 1..5 loop perform public.sim_registration('claim',token=>t,entry=>case when pin='00000000' then '11111111' else '00000000' end);end loop;
+ if public.sim_registration('claim',token=>t,entry=>pin)->>'state'<>'expired' then raise exception 'attempts';end if;
+ r:=public.sim_registration('start',d);old:=(r->>'ticket')::uuid;
+ r:=public.sim_registration('start',d);t:=(r->>'ticket')::uuid;pin:=r->>'pin';
+ if public.sim_registration('check',token=>old)->>'state'<>'unknown' then raise exception 'rotation';end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin perform public.sim_registration('inventory');raise exception 'inventory access';exception when insufficient_privilege then null;end;
+ begin perform public.sim_registration('register',entry=>'Forbidden');raise exception 'registration access';exception when insufficient_privilege then null;end;
+ r:=public.sim_registration('check',token=>t);
+ if r ? 'pin' or jsonb_array_length(r->'choices')<>1 then raise exception 'phone';end if;
+ begin perform public.sim_registration('claim',token=>t,entry=>pin,person=>kid);raise exception 'guardian';exception when insufficient_privilege then null;end;
+ r:=public.sim_registration('claim',token=>t,entry=>pin,person=>kid,guardian=>true);proof:=r->>'match';
+ if r->>'state' is distinct from 'pending' or proof is null then raise exception 'claim';end if;
+ begin perform public.sim_registration('approve',d,t,proof);raise exception 'self approval';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ if public.sim_registration('check',token=>t)->>'state'<>'invalid' then raise exception 'other user';end if;
+ if public.sim_registration('approve',d,t,'WRONG')->>'state'<>'invalid' then raise exception 'mismatch';end if;
+ perform public.sim_registration('cancel',d,t);
+ if public.sim_registration('approve',d,t,proof)->>'state'<>'invalid' then raise exception 'declined';end if;
+ r:=public.sim_registration('start',d);t:=(r->>'ticket')::uuid;pin:=r->>'pin';
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ r:=public.sim_registration('claim',token=>t,entry=>pin,person=>kid,guardian=>true);proof:=r->>'match';
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ r:=public.sim_registration('approve',d,t,proof);
+ if r->>'state' is distinct from 'active' or public.sim_registration('mine')<>'[]'::jsonb then raise exception 'ownership';end if;
+ if public.sim_registration('start',d)->>'state'<>'invalid' or public.sim_registration('claim',token=>t,entry=>pin)->>'state'<>'invalid' then raise exception 'replay';end if;
+ begin perform public.sim_registration('assign',d);raise exception 'wrong owner';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if jsonb_array_length(public.sim_registration('choices'))<>1 then raise exception 'choices';end if;
+ if public.sim_registration('mine')#>>'{0,assigned}' is distinct from 'River' then raise exception 'family';end if;
+ perform public.sim_registration('assign',d);
+ if public.sim_registration('mine')#>>'{0,assigned}' is distinct from 'Myself' or public.is_legacy_link_admin(b) then raise exception 'self';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ if fig_before is null or fig_before is distinct from (select jsonb_agg(to_jsonb(p)) from progress p) then raise exception 'changed Fig';end if;
+end $$;
+select 'registration and activation passed';
+
