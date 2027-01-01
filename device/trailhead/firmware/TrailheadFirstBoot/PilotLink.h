@@ -3,7 +3,7 @@
 #include <esp_random.h>
 #include "FirstLight.h"
 namespace pilot {
-static constexpr char origin[]="https://legacylinks-git-preview-simulator-0d6bf1-calebthomasgs-projects.vercel.app";
+static constexpr char origin[]="https://www.legacylinks.io";
 static bool eligible=false,approving=false,ready=false;
 static String secret,ticket,pin,match,lastSave;
 static uint32_t started=0,due=0;
@@ -27,7 +27,9 @@ static void init(){
   if(esp_efuse_mac_get_default(mac)!=ESP_OK)return;
   auto id=hex(mac,6);
   if(mbedtls_sha256((const unsigned char*)id.c_str(),id.length(),digest,0)!=0)return;
-  eligible=hex(digest,5)=="61e88a13b7";
+  // Pilot one uses its own image. The second slot binds only after QR, PIN,
+  // parent selection and confirmation on this board. No factory secret is shipped.
+  eligible=hex(digest,5)!="61e88a13b7";
   secret=prefs.getString("pilotSecret","");
   linked=eligible&&secret.length()==64&&prefs.getBool("pilotActive",false);
 }
@@ -53,7 +55,7 @@ static void screen(){
     return;
   }
   if(linked){
-    label("LegacyLink",106);label("LL-DH-000001",155);
+    label("LegacyLink",106);label("LL-DH-000002",155);
     note=label(lastSave.length()?"Cloud save confirmed":"Device linked",208);
     if(!prefs.isKey(petopia::starterKey))button("Check backup",245,[](lv_event_t*){
       if(!running&&!finished){restoring=true;due=0;lv_label_set_text(note,"Checking over Wi-Fi...");}
@@ -91,7 +93,7 @@ static void screen(){
   lv_obj_set_style_bg_color(lv_scr_act(),lv_color_white(),0);
   note=label("Scan with your phone",50,278);
   auto *qr=lv_qrcode_create(lv_scr_act(),236,lv_color_black(),lv_color_white());
-  String url=String(origin)+"/profile/devices/activate?t="+ticket;
+  String url=String(origin)+"/profile/devices/activate?unit=LL-DH-000002&t="+ticket;
   if(qr&&lv_qrcode_update(qr,url.c_str(),url.length())==LV_RES_OK)lv_obj_align(qr,LV_ALIGN_TOP_MID,0,94);
   else {reset();setupOptions=true;screen();return;}
   auto *digits=label(("PIN  "+pin.substring(0,4)+" "+pin.substring(4)).c_str(),350,312);

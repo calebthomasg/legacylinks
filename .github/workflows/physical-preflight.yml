@@ -1,7 +1,7 @@
-name: First device only · 0.1.53 Petopia Home
+name: Second activation · 0.1.54 Petopia Home
 on:
   push:
-    branches: [verify/physical-activation-preflight]
+    branches: [verify/second-wifi-activation]
 permissions:
   contents: read
 jobs:
@@ -48,15 +48,15 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror tests/test-screen-power.cpp -o "$RUNNER_TEMP/screen-power-test"
           "$RUNNER_TEMP/screen-power-test"
           sh tools/build.sh
-          cp rebuilt/TrailheadFirstBoot.ino.bin "$RUNNER_TEMP/trailhead-0.1.53-app.bin"
+          cp rebuilt/TrailheadFirstBoot.ino.bin "$RUNNER_TEMP/trailhead-0.1.54-app.bin"
           cd "$RUNNER_TEMP"
-          test "$(wc -c < trailhead-0.1.53-app.bin)" -le 4194304
-          test "$(od -An -tx1 -N1 trailhead-0.1.53-app.bin | tr -d '[:space:]')" = e9
-          sha256sum trailhead-0.1.53-app.bin | tee trailhead-0.1.53-app.bin.sha256
+          test "$(wc -c < trailhead-0.1.54-app.bin)" -le 4194304
+          test "$(od -An -tx1 -N1 trailhead-0.1.54-app.bin | tr -d '[:space:]')" = e9
+          sha256sum trailhead-0.1.54-app.bin | tee trailhead-0.1.54-app.bin.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: dinglehopper-0.1.53-local-upload
+          name: dinglehopper-0.1.54-wifi
           path: |
-            ${{ runner.temp }}/trailhead-0.1.53-app.bin
-            ${{ runner.temp }}/trailhead-0.1.53-app.bin.sha256
+            ${{ runner.temp }}/trailhead-0.1.54-app.bin
+            ${{ runner.temp }}/trailhead-0.1.54-app.bin.sha256
           if-no-files-found: error
