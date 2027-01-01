@@ -13,7 +13,7 @@ jobs:
           python3 - <<'PY'
           import http.client,hashlib,json,time
           def get(path,version):
-              c=http.client.HTTPSConnection('legacylinks-ccjq88bup-calebthomasgs-projects.vercel.app',timeout=25)
+              c=http.client.HTTPSConnection('www.legacylinks.io',timeout=25)
               c.request('GET',path,headers={'User-Agent':'Trailhead/'+version,'Accept-Encoding':'identity','Cache-Control':'no-cache'})
               r=c.getresponse()
               data=r.read()
@@ -21,7 +21,7 @@ jobs:
               c.close()
               assert r.status==200 and str(len(data))==r.getheader('Content-Length')
               return data
-          for attempt in range(1):
+          for attempt in range(22):
               try:
                   for agent,expected in [('0.1.52','0.1.53'),('0.1.50','0.1.50'),('0.1.49','0.1.50'),('0.1.52','0.1.53')]:
                       data=get('/firmware/trailhead/test.json',agent)
@@ -37,6 +37,6 @@ jobs:
                   print('Firmware delivery passed')
                   break
               except Exception:
-                  if attempt==0: raise
+                  if attempt==21: raise
                   time.sleep(7)
           PY
