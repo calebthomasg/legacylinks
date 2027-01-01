@@ -7,7 +7,7 @@ export function prepare(dir){
  if(!source.includes(anchor))throw Error("Room navigation changed");
  const scene="} else if(scene->pixels && mountCard()) {";
  if(!source.includes(scene))throw Error("Scene loader changed");
- fs.writeFileSync(first,source.replace(anchor,"  home::attach();\n  passport::roomButton();\n"+anchor)
+ fs.writeFileSync(first,source.replace(anchor,"  home::attach();\n"+anchor.slice("  addBack();\n".length))
    .replace(scene,` } else if(scene->pixels && (!strcmp(fileName,"home")||!strcmp(fileName,"zoom"))){
       home::paint(reinterpret_cast<uint16_t*>(scene->pixels),!strcmp(fileName,"zoom"));
       loaded=true;

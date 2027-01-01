@@ -65,8 +65,25 @@ static void edit(){
   refresh();
 }
 static void attach(){
-  if(replayingIntro)return;
-  auto *key=control(lv_scr_act(),"Decorate",304,245,116,[](lv_event_t*){edit();},ink);
-  lv_obj_set_style_text_color(lv_obj_get_child(key,0),lv_color_hex(paper),0);
+  if(replayingIntro){addBack();return;}
+  static lv_img_dsc_t icons[4]{};
+  static const lv_event_cb_t actions[]={
+    [](lv_event_t*){showDashboard();},
+    [](lv_event_t*){edit();},
+    [](lv_event_t*){passport::show(1);},
+    [](lv_event_t*){showCloseUp();}
+  };
+  for(int i=0;i<4;i++){
+    auto *key=hit(lv_scr_act(),i==0||i==3?363:387,110+68*i,56,56,actions[i]);
+    panel(key,0xfff9e9,28);
+    auto &src=icons[i];
+    src.header.cf=LV_IMG_CF_TRUE_COLOR;src.header.w=40;src.header.h=40;
+    src.data=reinterpret_cast<const uint8_t*>(menuPixels[i]);
+    src.data_size=sizeof menuPixels[i];
+    auto *image=lv_img_create(key);
+    lv_img_set_src(image,&src);lv_obj_set_pos(image,8,8);
+    lv_obj_clear_flag(image,LV_OBJ_FLAG_CLICKABLE);
+    if(i==2)passport::bindButton(key);
+  }
 }
 }

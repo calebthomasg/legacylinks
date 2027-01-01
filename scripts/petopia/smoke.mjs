@@ -27,7 +27,7 @@ export function smoke(module,pack){
    snapshot();tap(215,357);advance(400);snapshot();tap(390,140);tap(350,55);snapshot();
    tap(305,420);snapshot();assert.equal(gear[0],1);
    tap(145,173);snapshot();tap(310,388);advance(3200);snapshot();assert.equal(pet[13],0);
-   const expected=(saved?"6e2292b0 92e4795b cd86b1dd 05ca154a 1c719b73 58718d1a 219d4e80":"b99619f8 05fa2b63 fecce778 51b78719 b8f93bf8 e39d91dc 35882696 3583221e 21ed07e2 1eeac79d").split(" ");
+   const expected=(saved?"6e2292b0 64dd94f8 cd86b1dd 05ca154a 5c004b94 58718d1a 667a055b":"b99619f8 05fa2b63 fecce778 51b78719 b136cd17 e39d91dc 35882696 ff621d35 21ed07e2 9f545362").split(" ");
    assert.deepEqual(frames,expected);
    const restored=makePanel(module,pack,{record:pet.slice(),look:gear.slice(),seed:43,direct:true});
    restored.advance(100);
@@ -37,7 +37,7 @@ export function smoke(module,pack){
      const before=pet.slice(),look=gear.slice();
      const info={number:"LL-PET-000001",adopted:"Dec 28, 2026",days:4,discovery:"Dec 29, 2026"};
      panel.passport(info);advance(200);
-     tap(360,328);assert.equal(api.passportPage(),1);snapshot();
+     tap(415,274);assert.equal(api.passportPage(),1);snapshot();
      tap(438,240);assert.equal(api.passportPage(),2);snapshot();
      tap(438,240);assert.equal(api.passportPage(),3);snapshot();
      panel.passport({...info,discovery:null});advance(400);snapshot();
@@ -56,15 +56,24 @@ export function smoke(module,pack){
      swipe(70,225);assert.equal(api.passportPage(),1);
      swipe(240,350);assert.equal(api.passportPage(),0);
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);
-     tap(360,269);tap(240,137);api.failSaves(1);tap(380,205);
+     tap(415,206);tap(240,137);api.failSaves(1);tap(380,205);
      assert.deepEqual([...panel.home],[0,0]);api.failSaves(0);tap(100,205);
      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
        const prior=panel.home.slice();
-       tap(360,269);tap(116+i*62,137);tap(297,70);tap(116+j*62,137);
+       tap(415,206);tap(116+i*62,137);tap(297,70);tap(116+j*62,137);
        assert.deepEqual(panel.home,prior);tap(380,205);
        assert.deepEqual([...panel.home],[i,j]);assert.equal(api.status(),0);
      }
      assert.deepEqual(pet,before);assert.deepEqual(gear,look);
+     tap(391,138);assert.equal(api.status(),1);
+     const shortcut=(x,y)=>{
+       restored.api.pointerEvent(1,x,y);restored.advance(80);
+       restored.api.pointerEvent(0,x,y);restored.advance(400);
+     };
+     shortcut(391,342);restored.advance(400);
+     shortcut(390,140);shortcut(350,55);shortcut(305,420);
+     assert.equal(restored.gear[0],2);
+     assert.deepEqual(restored.pet,before);
      console.log("Petopia Home passed 25 combinations and failed-save recovery");
    }
    console.log("Petopia frames",frames.join(" "),frames.filter((h,i)=>h===expected[i]).length+"/"+frames.length);

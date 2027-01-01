@@ -113,10 +113,8 @@ static void show(int next){
   lv_obj_add_flag(area,LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(area,gesture,LV_EVENT_ALL,nullptr);
 }
-static void roomButton(){
-  if(replayingIntro)return;
-  button=control(lv_scr_act(),"Passport",304,305,116,[](lv_event_t*){show(1);},paper);
-  lv_obj_set_style_text_color(lv_obj_get_child(button,0),lv_color_hex(ink),0);
+static void bindButton(lv_obj_t *key){
+  button=key;
   lv_obj_add_event_cb(button,[](lv_event_t*){button=nullptr;},LV_EVENT_DELETE,nullptr);
   if(!info.number[0])lv_obj_add_flag(button,LV_OBJ_FLAG_HIDDEN);
 }

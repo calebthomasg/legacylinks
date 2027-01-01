@@ -86,7 +86,6 @@ static void restoreAssetPack(){}
 static void showAssets(){exited=2;}
 #include "layers.inc"
 }
-namespace petopia::passport {static void roomButton();}
 #include "PetopiaFirstVisit.h"
 #include "PetPassport.h"
 #include "PetHomeUI.h"

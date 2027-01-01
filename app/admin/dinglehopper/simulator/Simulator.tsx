@@ -327,7 +327,7 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
     if(screen==="Firmware"&&engine&&engine.profile===storageKey&&allowPet&&(engine.cloud||(!managed&&!child)))
       return <DeviceGame key={engine.run} session={engine} passport={engine.cloud&&connected&&ticket?passport:null} startPassport={engine.startPassport} paused={paused} fail={fail||(engine.cloud&&(clean||blocked))}
        onSave={engine.cloud?saveCloud:s=>{testSave.current=s;if(s.record)setTestName(new TextDecoder().decode(s.record.slice(14)).split("\0")[0]);}}
-       onExit={()=>go(engine.cloud?"Home":"Petopia")}/>;
+       onExit={()=>go("Home")}/>;
     if(screen==="Firmware")return panel("Petopia",<small>Reopen Petopia to continue.</small>,"Home");
     if(!allowPet&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
