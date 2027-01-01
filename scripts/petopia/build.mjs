@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {gunzipSync} from "node:zlib";
+import {smoke} from "./smoke.mjs";
 import {prepare} from "./prepare.mjs";
 if(process.env.VERCEL_ENV==="production"||(
  process.env.VERCEL_GIT_COMMIT_REF!=="preview/simulator-phone-activation"&&process.env.PETOPIA_WASM!=="1"))process.exit(0);
@@ -29,10 +30,7 @@ async function unpack(url,name,digest){
 }
 async function sdk(){
  if(process.env.WASI_SDK_PATH)return process.env.WASI_SDK_PATH;
- const info=JSON.parse(await fetchFile("https://api.github.com/repos/WebAssembly/wasi-sdk/releases/tags/wasi-sdk-27"));
- const file=info.assets.find(a=>a.name==="wasi-sdk-27.0-x86_64-linux.tar.gz");
- if(!file?.digest)throw Error("Missing WASI SDK digest");
- await unpack(file.browser_download_url,"sdk",file.digest);
+ await unpack("https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-27/wasi-sdk-27.0-x86_64-linux.tar.gz","sdk","sha256:b7d4d944c88503e4f21d84af07ac293e3440b1b6210bfd7fe78e0afd92c23bc2");
  return tmp+"/sdk";
 }
 const files=["Petopia.h","PetopiaAdoption.h","PetopiaFirstVisit.h","PetopiaPack.h","PetopiaTouch.h","PetopiaRoom.h","Wardrobe.h","WardrobeUI.h","WardrobeArt.h","IntroBoards.h","nav_text.c"];
@@ -46,7 +44,7 @@ async function source(file){
  }else fs.writeFileSync(tmp+"/"+file,data);
 }
 console.log("Petopia source",pin.sha);
-const [tool]=await Promise.all([sdk(),unpack("https://codeload.github.com/lvgl/lvgl/tar.gz/06e229cc7679c01119ca5d905a1f9dad96f475f0","lvgl"),...files.concat(["lv_conf.h","artwork/petopia-2.pack.gz"]).map(source)]);
+const [tool]=await Promise.all([sdk(),unpack("https://codeload.github.com/lvgl/lvgl/tar.gz/06e229cc7679c01119ca5d905a1f9dad96f475f0","lvgl","sha256:e20178d21fffe080fa6a46bee76598fe2ed1658716aa4d96b7c6c04376028321"),...files.concat(["lv_conf.h","artwork/petopia-2.pack.gz"]).map(source)]);
 prepare(tmp);
 const panel=process.cwd()+"/scripts/petopia/panel.cpp";
 const target=process.cwd()+"/"+out+"/panel.wasm";
@@ -57,6 +55,7 @@ run("clang",flags.concat(["-c","nav_text.c",...sources]));
 const exports=["packBuffer","recordBuffer","lookBuffer","boot","pointerEvent","status","tick"];
 run("clang++",flags.concat(["-std=c++17","-fno-exceptions","-fno-rtti","-mexec-model=reactor","-Wl,--strip-all","-Wl,-z,stack-size=524288","-Wl,--initial-memory=33554432","-Wl,--max-memory=33554432",...exports.map(n=>"-Wl,--export="+n),panel,...fs.readdirSync(tmp).filter(f=>f.endsWith(".o")),"-o",target]));
 const module=new WebAssembly.Module(fs.readFileSync(target));
-console.log("Petopia WASM imports",WebAssembly.Module.imports(module));
+smoke(module,fs.readFileSync(tmp+"/petopia.pack"));
+for(const f of ["runtime.mjs","worker.mjs"])fs.copyFileSync("scripts/petopia/"+f,out+"/"+f);
 fs.writeFileSync(out+"/source.json",JSON.stringify({version:pin.version,sha:pin.sha,wasm:hash(fs.readFileSync(target)),pack:pin.pack}));
 fs.rmSync(tmp,{recursive:true,force:true});

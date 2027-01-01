@@ -3,6 +3,8 @@
 import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from "react";
 import PetPassport,{usePassports} from "@/components/dashboard/PetPassport";
 import DressedCat,{Dialogue,Label} from "./DressedCat";
+import DeviceGame,{copyPet,type DeviceSave} from "./DeviceGame";
+import base from "./firmware/baseline.json";
 import {FirmwareProvider,FirmwareStatus,useFirmware} from "./Firmware";
 import {labels} from "./catalog.json";
 import Link from "next/link";
@@ -87,6 +89,9 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const [walking,walk]=useState(false);
   const [battery,charge]=useState(86);
   const [brightness,light]=useState(100);
+  const testSave=useRef<DeviceSave|null>(null);
+  const [engine,setEngine]=useState<{save:DeviceSave;fail:boolean;direct:boolean;run:number}|null>(null);
+  const [testName,setTestName]=useState("");
   const [fail,setFail]=useState(false);
   const [leaving,leave]=useState(false);
   useEffect(()=>{
@@ -218,7 +223,16 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const pendingPet=!!save.pet&&!save.pet.id;
   const canClear=ready&&connected&&!lost&&!!ticket&&!!confirmed&&samePet(confirmed.pet,save.pet)&&confirmed.found===save.found;
   const canStart=demo||(!clean&&ready&&emptyCloud&&connected&&!!ticket&&!blocked);
+  function runDevice(mode:"copy"|"fresh"|"restart"){
+    if(managed||child||!allowPet||!ready||lost)return;
+    const state=mode==="restart"&&testSave.current?testSave.current:copyPet(mode==="copy"?save.pet:null,save.found,storageKey);
+    testSave.current=state;
+    setTestName(state.record?new TextDecoder().decode(state.record.slice(14)).split("\0")[0]:"New pet");
+    setEngine(old=>({run:(old?.run??0)+1,save:state,fail,direct:mode==="copy"}));
+    go("Firmware");
+  }
   function go(next:Screen){
+    if(next!=="Firmware"){setEngine(null);testSave.current=null;}
     leave(false);activation.close();
     say("");warn("");walk(false);show(next);
     if(next==="Petopia"){setReplay(false);setPet(save.pet);}
@@ -267,6 +281,10 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
   const power=()=>go(screen==="Off"?"Lock":"Off");
   function display(){
     if(reason && screen!=="Off")return <section className={css.panel}><h2>{reason}</h2><small>{needsCheck?"An adult can reconnect Wi-Fi.":rules?.quiet&&!rules.paused?"Play resumes at "+rules.end+" · "+rules.zone:"Ask your parent to resume play."}</small></section>;
+    if(screen==="Firmware"&&engine&&allowPet&&!managed&&!child)
+      return <DeviceGame key={engine.run} session={engine} paused={paused}
+       onSave={s=>{testSave.current=s;if(s.record)setTestName(new TextDecoder().decode(s.record.slice(14)).split("\0")[0]);}}
+       onExit={()=>go("Petopia")}/>;
     if(!allowPet&&["Door","Passport","Petopia","Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return panel("Petopia",<small>Ask your parent to turn on Petopia.</small>);
     if(!allowWalk&&["Trailhead","Walk","Found"].includes(screen))return panel("Trailhead",<small>Ask your parent to turn on Trailhead.</small>);
     if(managed&&["Friends","Settings","Updates","Sensors","Wi-Fi"].includes(screen))return panel("Parent settings",<small>Ask your parent for help.</small>);
@@ -382,11 +400,24 @@ function Device({storageKey:accountKey,demo,paused,toggle,clean=false,child,petS
           </div>
         </div>
         <nav>{demo||child?shortcuts:<><button onClick={power}>{screen==="Off"?"Power on":"Power off"}</button>
-          <button onClick={()=>window.location.reload()}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
+          <button onClick={()=>screen==="Firmware"?runDevice("restart"):window.location.reload()}>Restart</button><button onClick={()=>go("Home")}>Home</button></>}</nav>
       </section>
       {!demo&&!child&&<aside>
         <div className={css.status}><b>Developer controls</b><span>{screen}</span></div>
         <FirmwareStatus/>
+        {!managed&&allowPet&&ready&&!lost&&<section className={css.engine}>
+          <strong>Petopia · Device test</strong>
+          <div>Firmware v{base.version} · 480 × 480 · LVGL</div>
+          {source.sha!==base.sha&&<div role="alert">This test uses its own pinned artwork. A rebuild is needed for newer firmware.</div>}
+          {screen==="Firmware"?<>
+            <p>{testName} · Temporary save. Restart keeps this session. Leaving discards it.</p>
+            <div><button onClick={()=>runDevice("restart")}>Restart test</button><button onClick={()=>go("Petopia")}>Exit test</button></div>
+          </>:<>
+            <p>Test the device code without changing your account pet.</p>
+            <div>{save.pet&&<button onClick={()=>runDevice("copy")}>Test with {save.pet.name}</button>}
+            <button onClick={()=>runDevice("fresh")}>Fresh start</button></div>
+          </>}
+        </section>}
         <Link className="mt-3 block font-bold text-forest underline" href="/profile/devices">Manage devices &amp; Trailblazers →</Link>
         {managed&&<><h2>Managed play · {activation.link?.player}</h2>
         <p>{reason||[allowPet?"Petopia on":"Petopia off",allowWalk?"Trailhead on":"Trailhead off"].join(" · ")}</p>

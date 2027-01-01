@@ -105,3 +105,10 @@
 .firmware [data-ok] {color:#8d4b16;font-weight:700}
 .firmware [data-ok=true] {color:#08715f}
 .firmware a {color:#086e64}
+
+.engine {border:1px solid #c7dfdc;background:#f3faf9;color:#123e46;border-radius:14px;padding:12px 14px;font-size:12px;margin-top:10px}
+.engine strong {font-size:15px;color:#102951}
+.engine div:has(button) {display:flex;gap:8px;margin-top:10px}
+.engine button {flex:1;border:1px solid #087d70;border-radius:10px;padding:8px;color:#076257;background:white}
+.engine button:first-child {background:#087d70;color:white}
+.engine [role=alert] {color:#904916;margin:6px 0}

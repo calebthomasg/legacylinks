@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import {makePanel} from "./runtime.mjs";
+// Same taps, RNG seed and timer steps as the host LVGL regression run.
+export function smoke(module,pack){
+ for(const saved of [false,true]){
+   const record=new Uint8Array(38);
+   record.set([1,1,0,0,0,0,0,0,0,0,4,3,5,1,70,105,103]);
+   const panel=makePanel(module,pack,{seed:42,record:saved?record:null});
+   const {api,pet,gear,advance}=panel;
+   const tap=(x,y)=>{api.pointerEvent(1,x,y);advance(80);api.pointerEvent(0,x,y);advance(400)};
+   const frames=[];
+   function snapshot(){
+     assert.equal(api.status(),0);
+     let hash=2166136261;
+     for(const pixel of panel.pixels)hash=Math.imul(hash^pixel,16777619);
+     frames.push((hash>>>0).toString(16).padStart(8,"0"));
+   }
+   advance(100);snapshot();tap(235,188);
+   if(!saved){
+     advance(2000);snapshot();
+     for(let i=0;i<10;i++)tap(430,240);
+     snapshot();tap(430,240);tap(240,390);tap(309,399);snapshot();
+     for(let i=0;i<3;i++)tap(430,240);
+     tap(240,360);tap(430,240);
+   }
+   assert.equal(pet[0],1);assert.equal(pet[13],1);
+   snapshot();tap(215,357);advance(400);snapshot();tap(390,140);tap(350,55);snapshot();
+   tap(305,420);snapshot();assert.equal(gear[0],1);
+   tap(145,173);snapshot();tap(310,388);advance(3200);snapshot();assert.equal(pet[13],0);
+   const expected=(saved?"6e2292b0 d8c9ebc5 a02fc9cd fcf0ff05 101a09a2 58718d1a c23d7382":"b99619f8 05fa2b63 fecce778 51b78719 a1049daa caceed3e bbd567ef 6495cca2 21ed07e2 be4fce7d").split(" ");
+   console.log("Petopia frames",frames.join(" "),frames.filter((h,i)=>h===expected[i]).length+"/"+frames.length);
+ }
+}

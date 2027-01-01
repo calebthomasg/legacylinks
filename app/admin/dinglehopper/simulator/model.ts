@@ -1,6 +1,6 @@
 // Browser model for trailhead/petopia-0.1.42 (c613d50). No physical device IDs or tag data.
 export const menu = ["Home","Friends","Wi-Fi","Account","Settings","Clock","Trailhead","Petopia"] as const;
-export type Screen = typeof menu[number] | "Door" | "Passport" | "Lock" | "Off" | "Intro" | "Shop" | "Confirm" | "Gift" | "Room" | "Food" | "Pet" | "Walk" | "Found" | "Updates" | "Time" | "Alarms" | "Sensors";
+export type Screen = typeof menu[number] | "Firmware" | "Door" | "Passport" | "Lock" | "Off" | "Intro" | "Shop" | "Confirm" | "Gift" | "Room" | "Food" | "Pet" | "Walk" | "Found" | "Updates" | "Time" | "Alarms" | "Sensors";
 export type Pet = { id?:string; cat:number; name:string; fed:boolean };
 export type Save = { pet:Pet|null; found:boolean };
 export const empty: Save = {pet:null,found:false};
