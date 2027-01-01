@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type PointerEvent} from "react";
 import {cropRect,dragCrop,zoomCrop,normalizeCrop,DEFAULT_PHOTO_CROP,type PhotoCrop} from "@/utils/images/photoCrop";
-export default function ProfilePhotoCrop({photo,initialCrop,busy,error,onCancel,onSave}:{photo:Blob;initialCrop:PhotoCrop;busy:boolean;error:string;onCancel:()=>void;onSave:(avatar:Blob,crop:PhotoCrop)=>Promise<void>}){
+export default function ProfilePhotoCrop({shareChoice,photo,initialCrop,busy,error,onCancel,onSave}:{shareChoice?:React.ReactNode;photo:Blob;initialCrop:PhotoCrop;busy:boolean;error:string;onCancel:()=>void;onSave:(avatar:Blob,crop:PhotoCrop)=>Promise<void>}){
  const dialog=useRef<HTMLDialogElement>(null),frame=useRef<HTMLDivElement>(null),image=useRef<HTMLImageElement>(null);
  const drag=useRef<{x:number;y:number;crop:PhotoCrop;size:number}|null>(null);
  const [url,setUrl]=useState(""),[dimensions,setDimensions]=useState<{w:number;h:number}|null>(null),[crop,setCrop]=useState(()=>normalizeCrop(initialCrop)),[preparing,setPreparing]=useState(false),[localError,setLocalError]=useState("");
@@ -43,6 +43,8 @@ export default function ProfilePhotoCrop({photo,initialCrop,busy,error,onCancel,
    <button type="button" disabled={disabled||!dimensions} onClick={()=>setCrop({...DEFAULT_PHOTO_CROP})} className="text-sm font-semibold text-night-sky underline">Reset framing</button>
   </div>
   {(error||localError)&&<p role="alert" className="mt-3 rounded-lg bg-coral/10 p-3 text-sm">{error||localError}</p>}
+  {shareChoice}
   <div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" disabled={disabled} onClick={onCancel} className="rounded-full border border-night-sky/20 px-4 py-2.5 text-sm font-semibold">Cancel</button><button type="button" onClick={()=>void save()} disabled={!dimensions||disabled} className="rounded-full bg-sky px-6 py-2.5 text-sm font-semibold text-night-sky disabled:opacity-50">{disabled?"Saving…":"Save photo"}</button></div>
  </dialog>
 }
+

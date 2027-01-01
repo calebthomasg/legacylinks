@@ -30,6 +30,7 @@ type GalleryImage = {
 };
 
 type ImageGalleryProps = {
+  initialImage?:string;
   images: GalleryImage[];
   currentUserId: string;
   currentUserName: string;
@@ -83,13 +84,14 @@ function EllipsisIcon() {
 }
 
 export default function ImageGallery({
+  initialImage,
   images,
   currentUserId,
   currentUserName,
 }: ImageGalleryProps) {
   const supabase = createClient();
   const [galleryImages, setGalleryImages] = useState(images);
-  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  const [selectedImageId, setSelectedImageId] = useState<string | null>(initialImage??null);
   const [groupMode, setGroupMode] = useState<GalleryGroupMode>("all");
   const [commentText, setCommentText] = useState("");
   const [replyTexts, setReplyTexts] = useState<Record<string, string>>({});
@@ -760,3 +762,4 @@ export default function ImageGallery({
     </>
   );
 }
+

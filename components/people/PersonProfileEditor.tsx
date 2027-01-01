@@ -213,6 +213,37 @@ export default function PersonProfileEditor({
   );
 }
 
+// Only the approved photo or milestone title is copied to the family feed.
+async function shareFamilyUpdate(author_id:string,body:string,photo?:Blob){
+  const sb=createClient(),id=crypto.randomUUID();
+  const media_paths:string[]=[];
+  try{
+    if(photo){
+      // Re-encode to omit EXIF location data and keep cover images lightweight.
+      const bitmap=await createImageBitmap(photo);
+      const canvas=document.createElement("canvas");
+      const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext("2d");
+      if(!ctx){bitmap.close();return false;}
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+      const image=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/webp",0.9));
+      if(!image)return false;
+      const path=author_id+"/"+id+"/"+crypto.randomUUID()+(image.type==="image/webp"?".webp":".png");
+      const upload=await sb.storage.from("home-feed-private").upload(path,image,{contentType:image.type});
+      if(upload.error)return false;
+      media_paths.push(path);
+    }
+    const result=await sb.from("home_feed_posts").insert({id,author_id,body,media_paths});
+    if(result.error&&media_paths.length)await sb.storage.from("home-feed-private").remove(media_paths);
+    return !result.error;
+  }catch{return false;}
+}
+
+function ShareChoice({checked,change,label}:{checked:boolean;change:(v:boolean)=>void;label:string}){
+ return <label className="flex items-start gap-2 px-3 py-2 text-sm font-medium text-night-sky"><input className="mt-1 shrink-0" type="checkbox" checked={checked} onChange={e=>change(e.target.checked)}/>{label} Share a separate post with connected family.</label>;
+}
+
 export function ProfileHeader({
   person,
   userId,
@@ -240,6 +271,9 @@ export function ProfileHeader({
 }) {
   const router = useRouter();
   const supabase = createClient();
+  const [shareCover,setShareCover]=useState(false);
+  const [sharePhoto,setSharePhoto]=useState(false);
+  const ownProfile=person.linked_user_id===userId&&person.created_by_user_id===userId;
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const profileInputRef = useRef<HTMLInputElement | null>(null);
   const coverFrameRef = useRef<HTMLDivElement | null>(null);
@@ -311,6 +345,8 @@ export function ProfileHeader({
       return;
     }
 
+    if(ownProfile&&shareCover&&!await shareFamilyUpdate(userId,"Updated my cover photo.",file))setMessage("Cover saved, but the feed post could not be shared.");
+    setShareCover(false);
     setIsSavingCover(false);
     setCoverPosition({ x: 50, y: 50 });
     setDraftCoverPosition({ x: 50, y: 50 });
@@ -478,7 +514,8 @@ export function ProfileHeader({
       if(uploaded.error)throw uploaded.error;
       const {data,error}=await supabase.rpc("save_profile_photo_crop",{target_person:person.id,avatar_path:avatarPath,original_path:sourcePath,original_name:cropDraft.name,position_x:crop.x,position_y:crop.y,zoom:crop.zoom});
       if(error||!data)throw error??new Error("Crop save could not be verified");
-      setCropDraft(null);setMessage("Profile photo saved.");setFailedProfilePhotoUrl(null);router.refresh();
+      const shared=!ownProfile||!sharePhoto||await shareFamilyUpdate(userId,"Updated my profile picture.",avatar);
+      setSharePhoto(false);setCropDraft(null);setMessage(shared?"Profile photo saved.":"Photo saved, but the feed post could not be shared.");setFailedProfilePhotoUrl(null);router.refresh();
     }catch{
       // Do not delete the source or an avatar after an uncertain database response.
       // Both objects are private; the previous current photo remains until an atomic save succeeds.
@@ -580,6 +617,7 @@ export function ProfileHeader({
 
               {isCoverMenuOpen && (
                 <div className="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-night-sky/10 bg-white py-2 text-sm text-night-sky shadow-lg">
+                  {ownProfile&&<ShareChoice label="Include cover photo." checked={shareCover} change={setShareCover}/>}
                   <button
                     type="button"
                     onClick={() => coverInputRef.current?.click()}
@@ -745,7 +783,7 @@ export function ProfileHeader({
           </div>
         </div>
 
-        {cropDraft&&<ProfilePhotoCrop photo={cropDraft.blob} initialCrop={cropDraft.initialCrop} busy={isSavingProfilePhoto} error={cropError} onSave={saveProfileCrop} onCancel={()=>{if(!isSavingProfilePhoto){setCropDraft(null);setCropError("");}}}/>}
+        {cropDraft&&<ProfilePhotoCrop shareChoice={ownProfile?<ShareChoice label="Include cropped photo." checked={sharePhoto} change={setSharePhoto}/>:null} photo={cropDraft.blob} initialCrop={cropDraft.initialCrop} busy={isSavingProfilePhoto} error={cropError} onSave={saveProfileCrop} onCancel={()=>{if(!isSavingProfilePhoto){setSharePhoto(false);setCropDraft(null);setCropError("");}}}/>}
         {message && (
           <p className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-night-sky/75">
             {message}
@@ -1148,6 +1186,7 @@ export function OtherInformationCard({
 }) {
   const router = useRouter();
   const supabase = createClient();
+  const [shareEvent,setShareEvent]=useState(false);
   const [notes, setNotes] = useState(person.notes ?? "");
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [message, setMessage] = useState("");
@@ -1244,7 +1283,9 @@ export function OtherInformationCard({
       setCurrentEvents(rows=>upsertLifeEvent(rows,saved));
       window.dispatchEvent(new CustomEvent("legacylink:life-event",{detail:{personId:person.id,saved}}));
       setEventForm({id:"",event_type:"occupation",title:"",event_date:"",event_place:"",description:""});
-      setEventNotice(saved.title+" saved to Life milestones.");
+      const shared=eventForm.id||!shareEvent||person.linked_user_id!==userId||person.created_by_user_id!==userId||await shareFamilyUpdate(userId,"Added a milestone — "+saved.title);
+      setShareEvent(false);
+      setEventNotice(saved.title+" saved to Life milestones."+(shared?"":" The feed post could not be shared."));
     } catch {setEventNotice("Could not save the event. Check your connection and try again.");}
     finally {eventSaving.current=false;setSavingEvent(false);}
   }
@@ -1470,6 +1511,7 @@ export function OtherInformationCard({
                   className="mt-2"
                 />
               </div>
+              {!eventForm.id&&person.linked_user_id===userId&&person.created_by_user_id===userId&&<div className="md:col-span-2"><ShareChoice checked={shareEvent} change={setShareEvent} label="Include milestone title only."/></div>}
               <div className="flex gap-3 md:col-span-2">
                 <button type="submit" disabled={savingEvent} className="button-primary px-4 py-2 text-xs">
                   {savingEvent?"Saving…":eventForm.id ? "Save event" : "Add event"}
@@ -1680,3 +1722,4 @@ function EmptyState({ children }: { children: React.ReactNode }) {
     </p>
   );
 }
+

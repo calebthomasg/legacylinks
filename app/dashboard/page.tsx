@@ -21,7 +21,9 @@ type Membership={thread_id:string;chat_threads:ChatThread|ChatThread[]|null};
 function dateText(date:string,options:Intl.DateTimeFormatOptions) {return new Date(date+"T12:00:00Z").toLocaleDateString("en-US",{...options,timeZone:"UTC"});}
 const mediaPaths=(p:PostRow)=>[...new Set([...(p.media_paths??[]),...(p.image_path?[p.image_path]:[])])];
 const isVideo=(path:string)=>/\.(mp4|webm|mov)$/i.test(path);
-export default async function DashboardPage(){
+export default async function DashboardPage({searchParams}:{searchParams:Promise<{post?:string}>}){
+ const requested=(await searchParams).post;
+ const focusPost=requested&&/^[0-9a-f-]{36}$/i.test(requested)?requested:undefined;
  const sb=await createClient();
  const {data:{user},error:authError}=await sb.auth.getUser();
  if(!user&&isTemporarySessionError(authError))return <SessionRetry href="/dashboard"/>;
@@ -65,7 +67,11 @@ export default async function DashboardPage(){
  const trophyRows=[...trophies({journal:entries.length,photos:images.count??0,finds:distinctFinds,connections:connectionIds.length},awardKeys).map(t=>({...t,earnedAt:awardDate.get(t.key)})),...monthlyTrophies(entries,today,awardRows)];
  const newTrophies=trophyRows.filter(t=>t.earned&&!awardKeys.has(t.key)&&(!t.challenge||enhanced));
  if(!awardsResult.error&&newTrophies.length){const {error}=await sb.from("home_trophy_awards").upsert(newTrophies.map(t=>({user_id:user.id,trophy_key:t.key})),{onConflict:"user_id,trophy_key",ignoreDuplicates:true});if(!error)for(const t of newTrophies)t.earnedAt=new Date().toISOString();}
- const posts=(oldPosts?.data??postResult.data??[]) as PostRow[];const postIds=posts.map(p=>p.id);
+ const posts=(oldPosts?.data??postResult.data??[]) as PostRow[];if(focusPost&&!posts.some(p=>p.id===focusPost)){
+   const {data}=await sb.from("home_feed_posts").select("id,author_id,body,image_path,media_paths,highlight_theme,created_at").eq("id",focusPost).maybeSingle();
+   if(data)posts.push(data as PostRow);
+ }
+ const postIds=posts.map(p=>p.id);
  const threads=((memberships.data??[]) as Membership[]).flatMap(m=>{const t=Array.isArray(m.chat_threads)?m.chat_threads[0]:m.chat_threads;return t&&!t.deleted_at&&t.last_message_at?[t]:[];}).sort((a,b)=>(b.last_message_at??"").localeCompare(a.last_message_at??"")).slice(0,5);
  const [likes,comments,photo,cover,feedImages,threadMembers]=await Promise.all([
   postIds.length?sb.from("home_feed_likes").select(enhanced?"post_id,user_id,kind":"post_id,user_id").in("post_id",postIds):Promise.resolve({data:[],error:null}),
@@ -109,7 +115,8 @@ export default async function DashboardPage(){
  <TrophyCase items={trophyRows} href={trophyHref}/>
  <section className="home-card"><div className="home-card-heading"><h2>Upcoming moments</h2></div>{special.length?special.slice(0,5).map(e=><Link href={e.personId?`/moments/${e.personId}?occasion=${e.kind}`:e.accountId?`/moments/${e.accountId}?account=1&occasion=${e.kind}`:"/family/connect"} key={e.id} className="mb-3 flex items-center gap-3 last:mb-0"><span className={`grid w-11 shrink-0 place-items-center rounded-lg p-1.5 ${e.kind==="remembrance"?"bg-night-sky/5":e.kind==="anniversary"?"bg-coral/15":"bg-sunshine/60"}`}><span className="text-[10px] font-bold uppercase">{dateText(e.date,{month:"short"})}</span><span className="text-lg font-bold">{Number(e.date.slice(-2))}</span></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{e.label}</span><span className="text-xs text-night-sky/65">{e.days===0?"Today":e.days===1?"Tomorrow":`In ${e.days} days`} · {e.kind==="remembrance"?"In remembrance":e.kind}</span></span></Link>):<p className="home-muted">Birthdays, anniversaries and remembrance dates from your family tree and connected family appear here.</p>}</section>
  </aside>
- <div className="home-center min-w-0"><HomeFeed userId={user.id} name={name} avatar={avatar} posts={feed} activities={activities} available={!(oldPosts?.error??postResult.error)&&!likes.error&&!comments.error} enhanced={enhanced} stickersAvailable={!stickerResult.error}/></div>
+ <div className="home-center min-w-0">{focusPost&&!postIds.includes(focusPost)&&<p role="status" className="home-card">This post is no longer available.</p>}<HomeFeed key={focusPost||"feed"} focusPost={focusPost} userId={user.id} name={name} avatar={avatar} posts={feed} activities={activities} available={!(oldPosts?.error??postResult.error)&&!likes.error&&!comments.error} enhanced={enhanced} stickersAvailable={!stickerResult.error}/></div>
  <aside className="home-right min-w-0 space-y-5 md:space-y-7"><Friends people={friends}/><TrailheadWidget finds={finds} caches={(cachesResult.data??[]) as HuntCandidate[]} today={today} available={!findResult.error&&!cachesResult.error}/><PetopiaAd/></aside>
  </div></div></AppShell>;
 }
+

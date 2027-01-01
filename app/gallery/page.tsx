@@ -21,6 +21,11 @@ export default async function GalleryPage({searchParams}:{searchParams:Promise<R
   const imageRows=(allRows??[]).slice(0,PAGE_SIZE);
   if (error) console.error("Gallery image query error:", error.message);
 
+  const focus=typeof params.image==="string"&&/^[a-f0-9-]{36}$/i.test(params.image)?params.image:undefined;
+  if(focus&&!imageRows.some(row=>row.id===focus)){
+    const {data}=await supabase.from("journal_entry_images").select(`id, storage_path, file_name, created_at, journal_entries (id, title, entry_date, created_at)`).eq("user_id",user.id).eq("id",focus).maybeSingle();
+    if(data)imageRows.unshift(data);
+  }
   const imageIds = (imageRows ?? []).map((image) => image.id);
   const [{data:imageLikes},{data:commentRows}]=await Promise.all([imageIds.length ? supabase.from("journal_image_likes").select("image_id, user_id").in("image_id", imageIds) : { data: [] },imageIds.length ? supabase.from("journal_image_comments").select("id, image_id, user_id, parent_comment_id, body, created_at").in("image_id", imageIds).order("created_at", { ascending: true }) : { data: [] }]);
   const commentIds = (commentRows ?? []).map((comment) => comment.id);
@@ -58,7 +63,8 @@ export default async function GalleryPage({searchParams}:{searchParams:Promise<R
   return <AppShell active="gallery" userEmail={user.email} profileHref={profileHref}>
     <section className="mx-auto max-w-6xl px-6 py-10">
       <div><p className="text-sm font-semibold uppercase tracking-wide text-night-sky/60">Gallery</p><h1 className="mt-2 text-4xl font-bold tracking-tight text-night-sky">Your photos</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-night-sky/70">The pictures you collect across LegacyLink, from journal entries to the adventures you find on Trailhead.</p></div>
-      <div className="mt-10"><TrailheadGallery images={trailheadImages} /><ImageGallery key={page} images={galleryImages} currentUserId={user.id} currentUserName={currentUserName} /><nav aria-label="Journal photo pages" className="mt-6 flex gap-3">{page>0&&<Link prefetch={false} className="button-secondary" href={`/gallery?page=${page-1}`}>Previous photos</Link>}{(allRows?.length??0)>PAGE_SIZE&&<Link prefetch={false} className="button-secondary" href={`/gallery?page=${page+1}`}>More photos</Link>}</nav></div>
+      <div className="mt-10"><TrailheadGallery images={trailheadImages} />{focus&&!imageIds.includes(focus)&&<p role="status">This image is unavailable.</p>}<ImageGallery key={focus??page} initialImage={focus} images={galleryImages} currentUserId={user.id} currentUserName={currentUserName} /><nav aria-label="Journal photo pages" className="mt-6 flex gap-3">{page>0&&<Link prefetch={false} className="button-secondary" href={`/gallery?page=${page-1}`}>Previous photos</Link>}{(allRows?.length??0)>PAGE_SIZE&&<Link prefetch={false} className="button-secondary" href={`/gallery?page=${page+1}`}>More photos</Link>}</nav></div>
     </section>
   </AppShell>;
 }
+

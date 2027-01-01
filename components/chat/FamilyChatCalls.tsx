@@ -1,5 +1,6 @@
 "use client";
 
+import { createClient } from "@/utils/supabase/client";
 import ChatAvatarPhoto from "./ChatAvatarPhoto";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -479,6 +480,12 @@ function CallSession({ client, request, threadId, groupThread, photoUrls, onCall
         const actualMode = mode ?? request.mode;
         if (actualMode === "audio" || request.mode === "audio") await outgoing.camera.disable();
         const { call } = await outgoing.get({ ring: !group || ring === true, video: actualMode === "video" });
+        if (!group || ring) {
+          // Never delay or fail a call because of the navigation badge.
+          void Promise.resolve().then(async () => {
+            await createClient().rpc("record_navigation_ring", { thread_uuid: request.threadId, call_uuid: id });
+          }).catch(() => undefined);
+        }
         if (group && !ring) {
           if (!outgoing.ringing) await outgoing.accept().catch(() => undefined);
           await outgoing.join();
@@ -580,3 +587,4 @@ export default function FamilyChatCalls({ userId, request, threadId, groupThread
     </StreamVideo>
   );
 }
+
