@@ -91,7 +91,7 @@ end $$;
 revoke all on function public.dh_pilot_unit(text,text,text,text,text) from public,authenticated;
 grant execute on function public.dh_pilot_unit(text,text,text,text,text) to anon;
 
-create function public.get_connected_family_profile_facts() returns table(account_id uuid,first_name text,last_name text,display_name text) language sql as $select null::uuid,null::text,null::text,null::text where false$;
+create function public.get_connected_family_profile_facts() returns table(account_id uuid,first_name text,last_name text,display_name text) language sql as $$select null::uuid,null::text,null::text,null::text where false$$;
 -- Keep the physical device and its saves owned by the parent.
 alter table private.dh_pilot add column managed_name text check(length(managed_name) between 1 and 48),
  add column verified_key bytea, add column mismatch boolean not null default false,
