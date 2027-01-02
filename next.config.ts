@@ -1,10 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Only the first pilot runs 0.1.52. Keep the standard test catalog for older units.
+  // Keep each activated pilot on its own image. Earlier setup hops stay unchanged.
   async rewrites() {
     return {
-      beforeFiles: [{
+      beforeFiles: [
+        ...[53, 54, 55].map(build => ({
+          source: "/firmware/trailhead/test.json",
+          has: [{ type: "header" as const, key: "user-agent", value: "Trailhead/0[.]1[.]" + build }],
+          destination: "/firmware/trailhead/pilot" + (build + 3) + ".json",
+        })),
+        {
         source: "/firmware/trailhead/test.json",
         has: [{ type: "header" as const, key: "user-agent", value: "Trailhead/0[.]1[.]50" }],
         destination: "/firmware/trailhead/pilot55.json",

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "channel": "test",
+  "release": {
+    "version": "0.1.57",
+    "hardware": "waveshare-esp32s3-touch-lcd-2.8c",
+    "layout": "trailhead-16m-ota4m-v1",
+    "url": "https://www.legacylinks.io/firmware/trailhead/releases/0.1.57/trailhead-0.1.57-app.bin",
+    "size": 4165008,
+    "sha256": "c075e387a51ef45cd47fb564f6dad459261936f9313ebb0239acbb43f9d944be",
+    "notes": "Updated Dinglehopper logo and opening screen. Your device pairing, pet and settings stay the same."
+  }
+}

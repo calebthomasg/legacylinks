@@ -84,3 +84,9 @@
 .demo .stage {margin:0}
 }
 @media(prefers-reduced-motion:reduce){.shell *{animation:none!important;transition:none!important}.love{display:none}}
+
+.opening {position:absolute;inset:0;background:#f5f1e6 url("/dinglehopper/open-2027.svg") center / contain no-repeat}
+.shell .brand {display:flex;align-items:center;gap:14px}
+.brand i {display:block;width:clamp(78px,20vw,110px);aspect-ratio:158.09/83.33;background:url("/dinglehopper/logo-2027.svg") center / contain no-repeat}
+.demo .brand i {background-color:#f5f1e6;border-radius:8px;background-size:90%}
+.shell .swipe {top:78%;color:#0f1d3a}

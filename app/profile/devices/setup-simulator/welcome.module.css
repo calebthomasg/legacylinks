@@ -29,3 +29,10 @@
 .hint button{margin-top:18px;padding:14px 24px;font-size:16px;background:#087669;color:#fff}
 @media(max-width:760px){.shell nav{font-size:13px}.pair{display:flex;flex-direction:column;gap:22px;padding:24px 14px 42px}.unit,.phone{width:100%}.dial{width:min(74vw,340px);margin-bottom:16px}.hint{text-align:center}.hint button{margin:16px auto}.hint p{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.sun,.star,.face h1,.face .start{animation:none}}
+
+.shell nav {padding-block:8px;display:grid;grid-template-columns:1fr auto 1fr}
+.shell nav button {justify-self:end}
+.brand {display:block;width:clamp(72px,22vw,108px);aspect-ratio:158.09/83.33;background:url("/dinglehopper/logo-2027.svg") center / contain no-repeat}
+.opening {position:absolute;inset:0;background:#f5f1e6 url("/dinglehopper/open-2027.svg") center / contain no-repeat;color:#0f1d3a}
+.opening span {position:absolute;top:78%;left:0;width:100%;font-size:4cqw;line-height:1;font-weight:800}
+.switchView {font-weight:700;color:#097568;text-decoration:underline;text-underline-offset:4px}

@@ -122,7 +122,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
   function display(){
     switch(screen){
       case "Off":return hit("Power on",50,50,380,380,power);
-      case "Lock":return <>{picture(23)}<button className={css.swipe} aria-label="Swipe up" onClick={e=>{if(e.detail===0)go("Home");}}>⌃<br/>Swipe up</button></>;
+      case "Lock":return <><div role="img" aria-label="Dinglehopper by LegacyLink" className={css.opening}/><button className={css.swipe} aria-label="Swipe up" onClick={e=>{if(e.detail===0)go("Home");}}>⌃<br/>Swipe up</button></>;
       case "Home":return <>{picture(24)}
         <div className={css.clock}>{date}　{battery}%<strong>{clock}</strong>What will you discover today?</div>
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
@@ -184,7 +184,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
     <button onClick={route}>Trailhead</button>
   </>;
   return <main className={css.shell+" "+(demo?css.demo:"")}>
-    <header>{!demo&&<Link href="/admin">‹ Admin</Link>}<h1>Dinglehopper <span>Simulator</span></h1>
+    <header>{!demo&&<Link href="/admin">‹ Admin</Link>}<h1 className={css.brand}><i role="img" aria-label="Dinglehopper by LegacyLink"/> <span>Simulator</span></h1>
       <button onClick={toggle}>{demo?"Exit presentation":"Present ↗"}</button></header>
     <div className={css.layout}>
       <section className={css.stage}>

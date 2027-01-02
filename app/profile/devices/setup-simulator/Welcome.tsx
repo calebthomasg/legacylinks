@@ -37,18 +37,20 @@ export default function Welcome(){
  const [phase,set]=useState<"welcome"|"scan"|"pin"|"confirm"|"done">("welcome");
  const [person,assign]=useState("");
  const [cycle,restart]=useState(0);
- const reset=()=>{restart(c=>c+1);set("welcome");assign("")};
+ const [opening,showOpening]=useState(false);
+ const reset=()=>{showOpening(false);restart(c=>c+1);set("welcome");assign("")};
  const done=phase==="done",qr=phase==="scan"||phase==="pin",confirming=phase==="confirm";
  return <main className={s.shell}>
-  <nav><Link href="/profile/devices">‹ My Devices</Link><b>Setup preview</b><button onClick={reset}>Start over</button></nav>
+  <nav><Link href="/profile/devices">‹ My Devices</Link><b className={s.brand} aria-label="Dinglehopper setup preview"/><button onClick={reset}>Start over</button></nav>
   <div className={s.pair}>
    <section className={s.unit}>
     <div className={s.dial}><div className={s.face} key={qr?"qr":phase+cycle}>
-     {qr?<div className={s.scan}><b>Scan to set up</b><svg aria-label="Demo QR code" role="img" viewBox="-4 -4 29 29" style={{width:"49cqw",height:"49cqw"}} shapeRendering="crispEdges"><path d={practiceCode}/></svg><strong>PIN 4827 1306</strong></div>:
+     {done&&opening?<div className={s.opening} role="img" aria-label="Dinglehopper by LegacyLink"><span>⌃<br/>Swipe up</span></div>:qr?<div className={s.scan}><b>Scan to set up</b><svg aria-label="Demo QR code" role="img" viewBox="-4 -4 29 29" style={{width:"49cqw",height:"49cqw"}} shapeRendering="crispEdges"><path d={practiceCode}/></svg><strong>PIN 4827 1306</strong></div>:
      confirming?<div className={s.confirm}><h2>Same code on<br/>your phone?</h2><strong>A4F209</strong><button onClick={()=>set("done")}>Confirm link</button><button className={s.decline} onClick={()=>{assign("");set("scan")}}>Decline</button></div>:
      <><Valley/><h1>{done?<>You’re ready!</>:<>Hello,<br/>Trailblazer!</>}</h1>
       {done?<p>Setup complete.</p>:<button className={s.start} onClick={()=>set("scan")}>Get started <span>→</span></button>}</>}
     </div></div>
+    {done&&<button className={s.switchView} onClick={()=>showOpening(value=>!value)}>{opening?"Back to setup complete":"View opening screen"}</button>}
    </section>
    <section className={s.phone}>
     {phase==="welcome"||phase==="scan"?<div className={s.hint}>
