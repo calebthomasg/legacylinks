@@ -160,6 +160,7 @@ export default function AdminDashboard({ initialAdmins, isSuperAdmin }: Props) {
         LegacyLink Admin
       </p>
       <h1 className="mt-2 text-3xl font-bold">Operations</h1>
+      <Link href="/admin/analytics" className="button-secondary mt-5 mr-3 mb-3">Homepage analytics</Link>
       <p className="mt-2 text-sm text-night-sky/60">
         Internal fulfillment, physical-item provisioning, and administrative
         access.

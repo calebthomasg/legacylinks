@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        { source: "/", destination: "/welcome.html" },
         ...[53, 54, 55].map(build => ({
           source: "/firmware/trailhead/test.json",
           has: [{ type: "header" as const, key: "user-agent", value: "Trailhead/0[.]1[.]" + build }],
