@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Bed" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 201.39 201.39">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: none;
+      }
+
+      .cls-2 {
+        fill: #597eb2;
+      }
+
+      .cls-3 {
+        fill: #89a4d3;
+      }
+
+      .cls-4 {
+        clip-path: url(#clippath);
+      }
+    </style>
+    <clipPath id="clippath">
+      <circle class="cls-1" cx="100.7" cy="100.7" r="100.7"/>
+    </clipPath>
+  </defs>
+  <g class="cls-4">
+    <g id="Bed-2" data-name="Bed">
+      <rect class="cls-3" x="37.18" y="178.4" width="97.96" height="23.04" rx="5.11" ry="5.11"/>
+      <rect class="cls-2" x="36.24" y="178.24" width="99.84" height="4.73" rx="2.34" ry="2.34"/>
+    </g>
+  </g>
+</svg>

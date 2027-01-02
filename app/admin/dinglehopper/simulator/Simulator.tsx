@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { empty, menu, names, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
+import { empty, menu, restore, scan, unlock, type Pet, type Save, type Screen } from "./model";
+import DeviceGame,{copyPet,mergeDevice,type Session} from "./DeviceGame";
 import css from "./sim.module.css";
 
 function art(index:number) {
@@ -40,10 +41,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
   const [save,setSave]=useState<Save>(empty);
   const [blocked,block]=useState(false);
   const [error,warn]=useState("");
-  const [replay,setReplay]=useState(false);
-  const [pet,setPet]=useState<Pet|null>(null);
-  const [cat,pick]=useState(0);
-  const [step,frame]=useState(0);
+  const [session,startSession]=useState<Session|null>(null);
   const [fix,gps]=useState(true);
   const [connected,wifi]=useState(true);
   const [matching,tag]=useState(true);
@@ -56,7 +54,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
   const [notice,say]=useState("");
   const [snap,snapshot]=useState<Save|null>(null);
   const start=useRef<{x:number;y:number;id:number}|null>(null);
-  const last=useRef(0);
+
   useEffect(()=>{
     const init=setTimeout(()=>{
       time(new Date());
@@ -82,21 +80,12 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
   }
   function go(next:Screen){
     say("");warn("");walk(false);show(next);
-    if(next==="Petopia"){setReplay(false);setPet(save.pet);}
+    if(next==="Petopia")launch(save.pet,false);
+    else startSession(null);
   }
-  function intro(temporary:boolean,skip=false){
-    setReplay(temporary);setPet(null);pick(0);frame(0);go(skip?"Shop":"Intro");
-  }
-  function adopt(){
-    const next={cat,name:names[Math.floor(Math.random()*names.length)],fed:false};
-    if(!replay && !persist({...save,pet:next})) return;
-    setPet(next);frame(0);go("Gift");
-  }
-  function feed(){
-    if(!pet || pet.fed)return;
-    const next={...pet,fed:true};
-    if(!replay && !persist({...save,pet:next})) return;
-    setPet(next);go("Room");say("Fed");
+  function launch(pet:Pet|null,practice:boolean,mode=1){
+    warn("");walk(false);show("Petopia");
+    startSession({save:copyPet(pet,save.found,storageKey),practice,mode,fail:fail||blocked});
   }
   function checkIn(){
     const result=scan(fix,distance,matching,save.found);
@@ -109,12 +98,9 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       onClick={()=>{warn("");action();}}>{content}</button>;
   }
   const back=(dest:Screen="Home")=>hit("Back",4,194,68,92,()=>go(dest),"‹");
-  const arrow=(right:boolean,fn:()=>void)=>hit(right?"Next":"Previous",right?404:0,186,76,108,fn);
-  const pair=(no:()=>void,yes:()=>void)=> <>{hit("Cancel",114,342,106,106,no)}{hit("Confirm",260,342,106,106,yes)}</>;
   const action=(label:string,fn:()=>void)=><button className={css.action} onClick={fn}>{label}</button>;
   const panel=(title:string,body:ReactNode,dest:Screen="Home")=><><section className={css.panel}><h2>{title}</h2>{body}</section>{back(dest)}</>;
   const picture=(n:number)=><div className={css.picture} style={art(n)} />;
-  const coat=pet?.cat===4?1:pet?.cat??0;
   const date=now?.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
   const clock=now?.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}).split(" ")[0];
   const status=fix?distance<=10?"In range":distance+" m":"No GPS fix";
@@ -126,30 +112,14 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       case "Home":return <>{picture(24)}
         <div className={css.clock}>{date}　{battery}%<strong>{clock}</strong>What will you discover today?</div>
         {menu.map((item,i)=>hit(item,206-Math.round(200*Math.sin(i*Math.PI/4)),206+Math.round(200*Math.cos(i*Math.PI/4)),68,68,()=>go(item)))}</>;
-      case "Petopia":return panel("Petopia",<>
-        {action(save.pet?"Continue":"Start Game",()=>save.pet?go("Room"):intro(false))}
-        <small>Developer Mode</small>{action("Replay Intro",()=>intro(true))}<small>Replay won’t change your save.</small></>);
-      case "Intro":return <>{picture(step)}{step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>step===9?go("Shop"):frame(step+1))}</>;
-      case "Shop":case "Confirm":{
-        const browse=(dir:number)=>{pick((cat+dir+5)%5);go("Shop");};
-        return <>{picture(screen==="Shop"?10:11)}<div key={cat} className={css.cat} style={art(27+cat)}/>
-        {arrow(false,()=>browse(-1))}{arrow(true,()=>browse(1))}
-        {screen==="Shop"?hit("Choose cat",172,335,136,118,()=>go("Confirm")):pair(()=>go("Shop"),adopt)}</>;
-      }
-      case "Gift":return <>{picture(step<2?12+step:step===2?14+coat:18+coat)}
-        {step===1&&<p className={css.name}>That’s {pet?.name}. And yes, {pet?.name} knows exactly how cute they are!</p>}
-        {step===3?<><p className={css.gift}>This one’s for {pet?.name}. Tap the bag on the shelf at home for them to enjoy!</p>{hit("Pack ’Em Up",85,308,310,104,()=>go("Room"))}</>:<>
-        {step>0&&arrow(false,()=>frame(step-1))}{arrow(true,()=>frame(step+1))}</>}</>;
-      case "Room":case "Pet":{
-        const close=screen==="Pet";
-        return <>{picture(close?26:25)}
-          <div className={(close?css.close:css.room)+" "+(pet?.fed?css.glow:"")} style={art(27+(pet?.cat??0))}/>
-          {close?hit("Return to room",0,0,480,480,()=>go("Room")):<>
-            <div className={css.shelf}/>{!pet?.fed&&hit("Food bag",107,129,94,90,()=>go("Food"),<span className={css.bag} style={art(32+coat)}/>)}
-            {hit("Visit pet",143,288,146,145,()=>go("Pet"))}{back(replay?"Petopia":"Home")}
-            {notice==="Fed"&&<span className={css.love}>♥</span>}</>}</>;
-      }
-      case "Food":return <>{picture(22)}<p className={css.food}>Do you want to feed<br/>{pet?.name}?</p><div className={css.snack} style={art(32+coat)}/>{pair(()=>go("Room"),feed)}</>;
+      case "Petopia":return session&&<DeviceGame session={session} paused={paused} fail={fail||blocked}
+        onExit={()=>go("Home")} onSave={state=>{
+          if(session.practice||!state.record)return;
+          try{
+            if(!demo&&JSON.stringify(restore(localStorage.getItem(storageKey)))!==JSON.stringify(save))throw Error();
+            if(!persist({...save,pet:mergeDevice(save.pet,state)}))startSession(null);
+          }catch{startSession(null);warn("Save changed. Reload the simulator to continue.");}
+        }}/>;
       case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered · 1 stamp":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
       case "Walk":return panel("The Lost Scout",<>
         <div className={css.compass}><span style={{transform:"rotate("+(45-heading)+"deg)"}}>▲</span></div>
@@ -160,7 +130,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       case "Settings":return panel("Settings",<>{action("Wi-Fi",()=>go("Wi-Fi"))}{action("Firmware Updates",()=>go("Updates"))}{action("Diagnostics",()=>go("Sensors"))}
         <label>Brightness <input aria-label="Brightness" type="range" min="30" max="100" value={brightness} onChange={e=>light(+e.target.value)}/></label></>);
       case "Wi-Fi":return panel("Wi-Fi",<>{connected?"Demo network · Connected":"Offline"}{action(connected?"Disconnect":"Connect",()=>wifi(!connected))}</>);
-      case "Updates":return panel("Firmware Updates",<>Simulation · 0.1.42{action("Check for updates",()=>say(connected?"Up to date":"Cannot reach update catalog"))}<small>{notice}</small></>,"Settings");
+      case "Updates":return panel("Firmware Updates",<>Browser simulator{action("Check for updates",()=>say(connected?"Up to date":"Cannot reach update catalog"))}<small>{notice}</small></>,"Settings");
       case "Sensors":return panel("Diagnostics",<>GPS · {status}<br/>Heading · {heading}°<br/>Battery · {battery}%<br/>NFC · {matching?"Test tag":"Unknown tag"}</>,"Settings");
       case "Clock":return panel("Clock",<>{action("Time",()=>go("Time"))}{action("Alarm Clock",()=>go("Alarms"))}</>);
       case "Time":return panel("Clock",<>{date}<b>{clock}</b></>,"Clock");
@@ -205,11 +175,7 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
               const b=e.currentTarget.getBoundingClientRect();
               if(unlock(p.x,p.y,(e.clientX-b.left)*480/b.width,(e.clientY-b.top)*480/b.height))go("Home");
             }}
-            onClickCapture={e=>{
-              if(!["Intro","Shop","Confirm","Gift","Room","Food","Pet"].includes(screen))return;
-              if(e.detail && performance.now()-last.current<290)e.stopPropagation();
-              else last.current=performance.now();
-            }}>
+            >
             {now&&display()}
             {error&&<p role="alert" className={css.error}>{error}</p>}
           </div>
@@ -219,15 +185,16 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
       </section>
       {!demo&&<aside>
         <div className={css.status}><b>Test controls</b><span>{screen}</span></div>
-        <p>0.1.42 simulation · Local data only</p>
+        <p>Petopia · 480 × 480 · Local saves</p>
         {blocked&&<p role="alert">Save unavailable. Check browser storage or reset the simulator.</p>}
         <h2>Open a screen</h2>
         <div className={css.grid}>{shortcuts}
-          <button onClick={()=>intro(true,true)}>Try adoption</button>
-          <button onClick={()=>{setReplay(true);setPet({cat:3,name:"Maple",fed:false});go("Room");}}>Try feeding</button>
+          <button onClick={()=>launch(null,true)}>Replay Intro</button>
+          <button onClick={()=>launch(null,true,2)}>Try adoption</button>
+          <button onClick={()=>{launch({cat:3,name:"Maple",fed:false},true);}}>Try feeding</button>
           <button onClick={()=>go("Settings")}>Settings</button>
         </div>
-        <p>{replay?"Practice session · No pet changes saved":save.pet?save.pet.name+(save.pet.fed?" · Charged":" · Snack available"):"Practice shortcuts leave saved pets alone."}</p>
+        <p>{session?.practice?"Practice session · No pet changes saved":save.pet?save.pet.name+(save.pet.fed?" · Charged":" · Snack available"):"Practice shortcuts leave saved pets alone."}</p>
         <h2>The Lost Scout</h2>
         {slider("Distance to box",distance,966," m",v=>{say("");walk(false);move(v);})}
         {slider("Heading",heading,359,"°",turn)}

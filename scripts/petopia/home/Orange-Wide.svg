@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Bed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 358.22 201.39">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #ffaf78;
+      }
+
+      .cls-2 {
+        fill: #f98130;
+      }
+    </style>
+  </defs>
+  <g id="Bed-2" data-name="Bed">
+    <rect class="cls-2" x="107.92" y="178.4" width="97.96" height="23.04" rx="5.11" ry="5.11"/>
+    <rect class="cls-1" x="106.98" y="178.24" width="99.84" height="4.73" rx="2.34" ry="2.34"/>
+  </g>
+</svg>
