@@ -19,6 +19,7 @@ export default function Pilot({unit,ticket,initial,email,demo}:{unit:string;tick
  const version=useRef(0);
  const {state,choices=[]}=step;
  const pick=choices.find(c=>c.id===selected&&!c.assigned);
+ const self=unit==="LL-DH-000003"&&selected==="self";
  const other=selected==="other";
  const waiting=state==="checking"||state==="pending";
  const index=state==="choose"?2:state==="active"||state==="pending"?3:1;
@@ -58,7 +59,7 @@ export default function Pilot({unit,ticket,initial,email,demo}:{unit:string;tick
        ...(op==="verify"?{digits}:{}),...(op==="assign"?{member_id:pick?.id??null,guardian,other_name:other?name.trim():null}:{})});
      if(error?.code==="23505"){report("This child already has a device or a setup in progress. Choose another person.");return}
      if(error)throw error;
-     if(data.state==="ready"&&op==="assign")report("This pairing expired. Scan a new code on the Dinglehopper.");
+     if(data.state==="ready"&&(op==="assign"||op==="self"))report("This pairing expired. Scan a new code on the Dinglehopper.");
      show(data);select("");rename("");confirm(false);
    }catch{report("Couldn’t complete this step. Refresh to check your connection and try again.")}
    finally{lock(false)}
@@ -70,16 +71,20 @@ export default function Pilot({unit,ticket,initial,email,demo}:{unit:string;tick
    </header>
    {state!=="unavailable"&&<div className={css.progress} aria-hidden="true">{[1,2,3].map(n=><i key={n} data-on={index>=n}/>)}</div>}
    <div className={css.inner}>
-    {state==="unavailable"?<><h1>Check your account</h1><p>Sign in with the LegacyLink account registered for this pilot device.</p></>:
-    state==="active"?<><h1>All linked!</h1><p>You manage this Dinglehopper for <b>{step.assigned}</b>. Tap Go to Home on the Dinglehopper, then open Petopia to adopt a pet.</p>{!demo&&<a href="/profile/devices" className={css.primary}>My devices</a>}</>:
-    state==="pending"?<><h1>Do the codes match?</h1><p>You’ll manage this device for <b>{step.assigned}</b>.</p>
+    {state==="unavailable"?<><h1>Check your account</h1><p>Sign in with the LegacyLink account registered for this Dinglehopper.</p></>:
+    state==="active"?<><h1>All linked!</h1><p><b>{step.assigned}</b>’s Dinglehopper is linked to your account. Tap Go to Home on the Dinglehopper, then open Petopia to adopt a pet.</p>{!demo&&<a href="/profile/devices" className={css.primary}>My devices</a>}</>:
+    state==="pending"?<><h1>Do the codes match?</h1><p>You’re linking <b>{step.assigned}</b>’s Dinglehopper to your account.</p>
      <div className={css.code}>{step.match}</div><p>Choose <b>Confirm link</b> on the Dinglehopper only if the same code appears there.</p>
      <p role="status">Waiting for confirmation…</p>
      <small>Wrong person? Tap Decline on the Dinglehopper and scan the new QR code.</small></>:
     state==="choose"?<><h1>Who will use this device?</h1>
      <p>You’ll manage it from your account. Choosing a child here won’t change their login.</p>
-     <form onSubmit={e=>{e.preventDefault();void run("assign")}}>
+     <form onSubmit={e=>{e.preventDefault();void run(self?"self":"assign")}}>
       <fieldset disabled={busy} aria-label="Device user">
+       {unit==="LL-DH-000003"&&<label className={css.person} data-selected={self}>
+         <span className={css.avatar}>Me</span><b>For myself</b>
+         <input type="radio" name="person" checked={self} onChange={()=>choose("self")}/>
+       </label>}
        {choices.map(c=><label className={css.person} key={c.id} data-selected={selected===c.id} data-used={c.assigned}>
         <span className={css.avatar}>{c.name.split(/\s+/).slice(0,2).map(n=>n[0]).join("")}</span>
         <span><b>{c.name}</b><small>{c.linked?"LegacyLink account":"Family tree"}</small></span>
@@ -93,7 +98,7 @@ export default function Pilot({unit,ticket,initial,email,demo}:{unit:string;tick
         <small>This name stays with the device under your account. No new login or family tree entry is created.</small>
       </label>}
       {(pick||other)&&<label className={css.consent}><input required type="checkbox" checked={guardian} onChange={e=>confirm(e.target.checked)}/>I’m their parent or guardian and will manage this device.</label>}
-      <button className={css.primary} disabled={busy||!guardian||(!pick&&!(other&&name.trim()))}>Show matching code</button>
+      <button className={css.primary} disabled={busy||(!self&&(!guardian||(!pick&&!(other&&name.trim()))))}>Show matching code</button>
      </form></>:
     state==="checking"?<><h1>Checking the PIN</h1><p role="status">Keep the QR code on your Dinglehopper screen while we check the PIN.</p>
      {slow&&<p>Check that your Dinglehopper is on Wi-Fi. If the QR code is gone, tap Get started on the device and scan the new code.</p>}

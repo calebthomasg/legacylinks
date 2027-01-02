@@ -3,7 +3,7 @@ import {createClient} from "@/utils/supabase/server";
 import Pilot from "./Pilot";
 export default async function Page({searchParams}:{searchParams:Promise<{t?:string;unit?:string}>}){
  const {t,unit}=await searchParams;
- if(unit!=="LL-DH-000002"||typeof t!=="string"||!/^[0-9a-f]{32}$/.test(t))return <main className="p-8">Scan the QR code on your Dinglehopper.</main>;
+ if((unit!=="LL-DH-000002"&&unit!=="LL-DH-000003")||typeof t!=="string"||!/^[0-9a-f]{32}$/.test(t))return <main className="p-8">Scan the QR code on your Dinglehopper.</main>;
  const client=await createClient();
  const {data:{user}}=await client.auth.getUser();
  if(!user)redirect("/login?next="+encodeURIComponent("/profile/devices/activate?unit="+unit+"&t="+t));
