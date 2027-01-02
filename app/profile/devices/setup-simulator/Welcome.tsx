@@ -44,18 +44,17 @@ export default function Welcome(){
   <div className={s.pair}>
    <section className={s.unit}>
     <div className={s.dial}><div className={s.face} key={qr?"qr":phase+cycle}>
-     {qr?<div className={s.scan}><b>Practice QR code</b><svg aria-label="Practice code" role="img" viewBox="-4 -4 29 29" style={{width:"49cqw",height:"49cqw"}} shapeRendering="crispEdges"><path d={practiceCode}/></svg><strong>PIN 4827 1306</strong></div>:
+     {qr?<div className={s.scan}><b>Scan to set up</b><svg aria-label="Demo QR code" role="img" viewBox="-4 -4 29 29" style={{width:"49cqw",height:"49cqw"}} shapeRendering="crispEdges"><path d={practiceCode}/></svg><strong>PIN 4827 1306</strong></div>:
      confirming?<div className={s.confirm}><h2>Same code on<br/>your phone?</h2><strong>A4F209</strong><button onClick={()=>set("done")}>Confirm link</button><button className={s.decline} onClick={()=>{assign("");set("scan")}}>Decline</button></div>:
      <><Valley/><h1>{done?<>You’re ready!</>:<>Hello,<br/>Trailblazer!</>}</h1>
       {done?<p>Setup complete.</p>:<button className={s.start} onClick={()=>set("scan")}>Get started <span>→</span></button>}</>}
     </div></div>
-    <small>Practice Dinglehopper</small>
    </section>
    <section className={s.phone}>
     {phase==="welcome"||phase==="scan"?<div className={s.hint}>
-     <small>Practice mode</small>
-     <h2>{qr?"Try the phone step":"A first look at setup"}</h2>
-     <p>{qr?"Select Simulate scan below. Then type the eight digits shown on the round display.":"Tap Get started on the round display. This preview uses sample names and won’t connect a real device."}</p>
+     <small>Demo</small>
+     <h2>{qr?"Setup with your phone":"A first look at setup"}</h2>
+     <p>{qr?"Scan the QR code with your cell phone. Then type the eight digits shown on the display.":"Tap Get started on the round display to begin the setup sequence."}</p>
      {qr&&<button onClick={()=>set("pin")}>Simulate scan</button>}
     </div>:<Pilot unit="practice" key={done?"done":"practice"} demo={name=>{assign(name);set("confirm")}} initial={done?{state:"active",assigned:person}:{state:"ready",choices}} email="parent@example.com" ticket="practice"/>}
    </section>

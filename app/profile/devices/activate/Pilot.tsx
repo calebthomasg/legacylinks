@@ -66,13 +66,13 @@ export default function Pilot({unit,ticket,initial,email,demo}:{unit:string;tick
  }
  function choose(id:string){select(id);confirm(false);report("")}
  return <main className={demo?css.demo:css.page}><section className={css.card}>
-   <header><span className={css.badge}><Device/></span><div><b>Dinglehopper</b><small>{demo?"Practice device":unit}</small></div>
+   <header><span className={css.badge}><Device/></span><div><b>Dinglehopper</b><small>{demo?"Demo":unit}</small></div>
     {state!=="active"&&state!=="unavailable"&&<span className={css.count}>Step {index} of 3</span>}
    </header>
    {state!=="unavailable"&&<div className={css.progress} aria-hidden="true">{[1,2,3].map(n=><i key={n} data-on={index>=n}/>)}</div>}
    <div className={css.inner}>
     {state==="unavailable"?<><h1>Check your account</h1><p>Sign in with the LegacyLink account registered for this Dinglehopper.</p></>:
-    state==="active"&&demo?<><h1>Practice complete!</h1><p>You finished setup for <b>{step.assigned}</b>. No device was linked.</p></>:state==="active"?<><h1>All linked!</h1><p><b>{step.assigned}</b>’s Dinglehopper is linked to your account. Tap Go to Home on the Dinglehopper, then open Petopia to adopt a pet.</p>{!demo&&<a href="/profile/devices" className={css.primary}>My devices</a>}</>:
+    state==="active"&&demo?<><h1>Demo complete!</h1><p>You finished setup for <b>{step.assigned}</b>. No device was linked.</p></>:state==="active"?<><h1>All linked!</h1><p><b>{step.assigned}</b>’s Dinglehopper is linked to your account. Tap Go to Home on the Dinglehopper, then open Petopia to adopt a pet.</p>{!demo&&<a href="/profile/devices" className={css.primary}>My devices</a>}</>:
     state==="pending"?<><h1>Do the codes match?</h1><p>You’re linking <b>{step.assigned}</b>’s Dinglehopper to your account.</p>
      <div className={css.code}>{step.match}</div><p>Choose <b>Confirm link</b> on the Dinglehopper only if the same code appears there.</p>
      <p role="status">Waiting for confirmation…</p>

@@ -36,7 +36,7 @@ export default async function DevicesPage(){
      <div className="mt-4 grid gap-5 sm:grid-cols-2">
       {[
        {title:"Dinglehopper Simulator", description:"Explore the home screen, play Petopia or test a Trailhead search.", href:"/admin/dinglehopper/simulator", label:"Open simulator"},
-       {title:"Setup Simulator", description:"Replay the opening animation and practice pairing with a sample account.", href:"/profile/devices/setup-simulator", label:"Start setup practice"},
+       {title:"Setup Simulator", description:"Replay the opening animation and walk through device setup.", href:"/profile/devices/setup-simulator", label:"Start setup demo"},
       ].map(({title,description,href,label})=>(
        <article key={href} className="home-card flex flex-col items-start gap-3">
         <HomeIcon name="device"/>
