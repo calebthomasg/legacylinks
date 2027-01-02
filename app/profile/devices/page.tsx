@@ -30,6 +30,24 @@ export default async function DevicesPage(){
       </div>
      </article>
     )) : <div className="home-card mt-5"><h2 className="text-xl font-semibold">No devices linked yet</h2><p className="mt-2">When you activate a Dinglehopper with this account, it will appear here.</p></div>}
+   {admin.data===true && (
+    <section aria-labelledby="simulators" className="mt-9">
+     <h2 id="simulators" className="home-section-title text-2xl">Simulators</h2>
+     <div className="mt-4 grid gap-5 sm:grid-cols-2">
+      {[
+       {title:"Dinglehopper Simulator", description:"Explore the home screen, play Petopia or test a Trailhead search.", href:"/admin/dinglehopper/simulator", label:"Open simulator"},
+       {title:"Setup Simulator", description:"Replay the opening animation and practice pairing with a sample account.", href:"/profile/devices/setup-simulator", label:"Start setup practice"},
+      ].map(({title,description,href,label})=>(
+       <article key={href} className="home-card flex flex-col items-start gap-3">
+        <HomeIcon name="device"/>
+        <h3 className="text-xl font-semibold">{title}</h3>
+        <p className="mb-2 text-sm text-night-sky/75">{description}</p>
+        <Link href={href} prefetch={false} className="home-action mt-auto inline-flex">{label} →</Link>
+       </article>
+      ))}
+     </div>
+    </section>
+   )}
   </section>
  </AppShell>;
 }
