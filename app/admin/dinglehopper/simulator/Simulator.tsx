@@ -117,8 +117,8 @@ function Device({storageKey,demo,paused,toggle}:{storageKey:string;demo:boolean;
           if(session.practice||!state.record)return;
           try{
             if(!demo&&JSON.stringify(restore(localStorage.getItem(storageKey)))!==JSON.stringify(save))throw Error();
-            if(!persist({...save,pet:mergeDevice(save.pet,state)}))startSession(null);
-          }catch{startSession(null);warn("Save changed. Reload the simulator to continue.");}
+            if(!persist({...save,pet:mergeDevice(save.pet,state)})){startSession(null);show("Home");}
+          }catch{startSession(null);show("Home");warn("Save changed. Reload the simulator to continue.");}
         }}/>;
       case "Trailhead":return panel("Trailhead",<><small>North Shore Trail · Demo</small><b>The Lost Scout</b><span>{save.found?"Discovered · 1 stamp":"0.6 mi · Grapevine Lake"}</span>{action("Open compass",()=>go("Walk"))}</>);
       case "Walk":return panel("The Lost Scout",<>

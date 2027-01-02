@@ -12,14 +12,34 @@ import {prepare} from "./prepare.mjs";
 
 
 const pin=JSON.parse(fs.readFileSync("app/admin/dinglehopper/simulator/firmware/baseline.json"));
-const tmp=fs.mkdtempSync("/tmp/petopia-wasm-");
+
 const out="public/dinglehopper/core";
 fs.mkdirSync(out,{recursive:true});
 const hash=data=>createHash("sha256").update(data).digest("hex");
+// Only rebuild when the pinned sources, artwork, adapter or build environment change.
+const key=createHash("sha256").update(JSON.stringify(pin)).update(process.version).update(fs.readFileSync("package-lock.json"));
+for(const file of fs.readdirSync("scripts/petopia",{recursive:true}).sort()){
+ const path="scripts/petopia/"+file;
+ if(fs.statSync(path).isFile())key.update(file).update(fs.readFileSync(path));
+}
+const cache=".next/cache/petopia/"+key.digest("hex");
+const outputs=["worker.mjs","runtime.mjs","source.json","art.gz","panel.wasm"];
+if(process.env.VERCEL && outputs.every(file=>fs.existsSync(cache+"/"+file))){
+ const meta=JSON.parse(fs.readFileSync(cache+"/source.json"));
+ if(meta.sha===pin.sha && hash(fs.readFileSync(cache+"/panel.wasm"))===meta.wasm && hash(fs.readFileSync(cache+"/art.gz"))===pin.pack){
+   smoke(new WebAssembly.Module(fs.readFileSync(cache+"/panel.wasm")),gunzipSync(fs.readFileSync(cache+"/art.gz")));
+   for(const file of outputs)fs.copyFileSync(cache+"/"+file,out+"/"+file);
+   console.log("Verified cached Petopia engine");
+   process.exit(0);
+ }
+}
+const tmp=fs.mkdtempSync("/tmp/petopia-wasm-");
 async function fetchFile(url){
+ for(let attempt=1;attempt<=3;attempt++)try{
  const res=await fetch(url,{headers:{"User-Agent":"LegacyLink-preview"},signal:AbortSignal.timeout(90000)});
  if(!res.ok)throw Error(url+" "+res.status);
  return Buffer.from(await res.arrayBuffer());
+ }catch(error){if(attempt===3)throw error;await new Promise(resolve=>setTimeout(resolve,attempt*1000));}
 }
 async function unpack(url,name,digest){
  const path=tmp+"/"+name;
@@ -33,6 +53,7 @@ async function unpack(url,name,digest){
 }
 async function sdk(){
  if(process.env.WASI_SDK_PATH)return process.env.WASI_SDK_PATH;
+ if(process.platform!=="linux"||process.arch!=="x64")throw Error("Set WASI_SDK_PATH to a local WASI SDK 27 installation to build the simulator.");
  await unpack("https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-27/wasi-sdk-27.0-x86_64-linux.tar.gz","sdk","sha256:b7d4d944c88503e4f21d84af07ac293e3440b1b6210bfd7fe78e0afd92c23bc2");
  return tmp+"/sdk";
 }
@@ -67,4 +88,5 @@ const module=new WebAssembly.Module(fs.readFileSync(target));
 smoke(module,fs.readFileSync(tmp+"/petopia.pack"));
 for(const f of ["runtime.mjs","worker.mjs"])fs.copyFileSync("scripts/petopia/"+f,out+"/"+f);
 fs.writeFileSync(out+"/source.json",JSON.stringify({version:pin.version,sha:pin.sha,wasm:hash(fs.readFileSync(target)),pack:pin.pack}));
+if(process.env.VERCEL){fs.mkdirSync(cache,{recursive:true});for(const file of outputs)fs.copyFileSync(out+"/"+file,cache+"/"+file)}
 fs.rmSync(tmp,{recursive:true,force:true});
